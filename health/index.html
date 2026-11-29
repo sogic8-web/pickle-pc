@@ -2944,9 +2944,9 @@ async function groqListModels(key){
   return (r.json.data || []).map(function(m){ return m.id; }).filter(Boolean);
 }
 
-async function analyzeGroqText(rawText, key){
-  var promptText = '다음 건강검진 결과지 텍스트에서 검진일, 병원명, 모든 검사항목과 수치·단위·참고치·소견을 추출해 JSON으로만 답해줘.\n\n' + String(rawText || '').slice(0, 22000);
-  var preferred = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
+async function analyzeGroqTextOnce(chunkText, key){
+  var promptText = '다음 건강검진 결과지 텍스트에서 검진일, 병원명, 모든 검사항목과 수치·단위·참고치·소견을 추출해 JSON으로만 답해줘.\n\n' + String(chunkText || '');
+  var preferred = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant', 'qwen/qwen3-32b'];
   var tried = {};
   var tryModel = async function(modelId){
     tried[modelId] = true;
@@ -2963,7 +2963,7 @@ async function analyzeGroqText(rawText, key){
     });
   };
   var res = await tryModel(preferred[0]);
-  if(res.status === 404){
+  if(res.status === 404 || res.status === 429){
     var ids = await groqListModels(key);
     var candidates = preferred.slice(1).concat(ids.filter(function(id){
       return !tried[id] && !/whisper|tts|guard|safeguard|embed|orpheus|playai/i.test(id);
@@ -2973,12 +2973,53 @@ async function analyzeGroqText(rawText, key){
       if(!cid || tried[cid]) continue;
       if(ids.length && ids.indexOf(cid) < 0) continue;
       res = await tryModel(cid);
-      if(res.status !== 404) break;
+      if(res.status !== 404 && res.status !== 429) break;
     }
   }
   if(!res.ok) throw new AIError(res.status, res.text);
   var text = res.json.choices && res.json.choices[0] && res.json.choices[0].message ? res.json.choices[0].message.content : '';
   return parseAIJson(text);
+}
+
+function splitTextChunks(rawText, maxLen){
+  var s = String(rawText || '').trim();
+  if(s.length <= maxLen) return [s];
+  var lines = s.split('\n');
+  var chunks = [], cur = '';
+  for(var i=0; i<lines.length; i++){
+    var ln = lines[i];
+    if(cur && (cur.length + ln.length + 1) > maxLen){
+      chunks.push(cur);
+      cur = ln;
+    } else {
+      cur = cur ? (cur + '\n' + ln) : ln;
+    }
+    while(cur.length > maxLen){
+      chunks.push(cur.slice(0, maxLen));
+      cur = cur.slice(maxLen);
+    }
+  }
+  if(cur) chunks.push(cur);
+  return chunks;
+}
+
+async function analyzeGroqText(rawText, key){
+  var chunks = splitTextChunks(String(rawText || '').slice(0, 24000), 4800);
+  if(chunks.length === 1) return analyzeGroqTextOnce(chunks[0], key);
+  var merged = { examDate:'', hospital:'', examType:'기타', title:'', memo:'', items:[] };
+  var memos = [];
+  for(var i=0; i<chunks.length; i++){
+    if(i > 0) await new Promise(function(r){ setTimeout(r, 1200); });
+    var part = await analyzeGroqTextOnce(chunks[i], key);
+    if(!merged.examDate && part.examDate) merged.examDate = part.examDate;
+    if(!merged.hospital && part.hospital) merged.hospital = part.hospital;
+    if((!merged.examType || merged.examType === '기타') && part.examType) merged.examType = part.examType;
+    if(!merged.title && part.title) merged.title = part.title;
+    if(part.memo) memos.push(part.memo);
+    if(Array.isArray(part.items)) merged.items = merged.items.concat(part.items);
+  }
+  merged.memo = memos.join(' / ');
+  return merged;
 }
 
 async function analyzeGroqImages(dataUrls, key){
@@ -2990,7 +3031,7 @@ async function analyzeGroqImages(dataUrls, key){
     method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key },
     body: JSON.stringify({ model: visionModels[0], temperature:0.1, messages:[{ role:'system', content: AI_SCHEMA_PROMPT }, { role:'user', content: userContent }] })
   });
-  if(res.status === 404){
+  if(res.status === 404 || res.status === 429){
     var ids = await groqListModels(key);
     var vis = visionModels.slice(1).concat(ids.filter(function(id){ return /llama-4|vision|scout|maverick/i.test(id) && visionModels.indexOf(id) < 0; }));
     for(var i=0; i<vis.length; i++){
@@ -2999,10 +3040,10 @@ async function analyzeGroqImages(dataUrls, key){
         method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key },
         body: JSON.stringify({ model: vis[i], temperature:0.1, messages:[{ role:'system', content: AI_SCHEMA_PROMPT }, { role:'user', content: userContent }] })
       });
-      if(res.status !== 404) break;
+      if(res.status !== 404 && res.status !== 429) break;
     }
   }
-  if(res.status === 404){
+  if(res.status === 404 || res.status === 429){
     var ocrParts = [];
     for(var j=0; j<dataUrls.slice(0,3).length; j++){
       var t = await ocrImageWithTesseract(dataUrls[j]);
@@ -3068,9 +3109,18 @@ function friendlyAIError(err, eng){
     if(err.status === 401) return n + ' API 키가 올바르지 않습니다(401). 설정에서 키를 다시 확인해 주세요.';
     if(err.status === 403) return n + ' 키에 이 모델을 쓸 권한이 없습니다(403). 다른 엔진을 선택해 보세요.';
     if(err.status === 404) return n + ' 모델을 찾을 수 없습니다(404). 엔진을 바꾸거나 다시 시도해 주세요.';
-    if(err.status === 429) return eng === 'gemini' ? 'Gemini 무료 한도를 넘었습니다(429). 잠시 뒤 다시 시도하거나 Groq 무료 엔진으로 바꿔 주세요.' :
-      eng === 'groq' ? 'Groq 무료 사용량을 넘었습니다(429). 잠시 후 다시 시도해 주세요.' :
-      'OpenAI 사용 한도/크레딧이 부족합니다(429). 결제 크레딧을 확인해 주세요.';
+    if(err.status === 429){
+      if(eng === 'gemini') return 'Gemini 무료 한도를 넘었습니다(429). 잠시 뒤 다시 시도하거나 Groq 무료 엔진으로 바꿔 주세요.';
+      if(eng === 'groq'){
+        var b = String(err.body || '');
+        if(/TPM|tokens per minute|Request too large|413/i.test(b)){
+          var waitM = b.match(/try again in\s+([0-9.]+s)/i);
+          return 'Groq 1분당 글자(토큰) 한도를 넘었습니다(429).' + (waitM ? ' ' + waitM[1] + ' 뒤 다시 시도해 주세요.' : ' 잠시 후 다시 시도하거나 파일을 나누어 올려 주세요.');
+        }
+        return 'Groq 무료 사용량(분당/일일 한도)을 넘었습니다(429). 잠시 후 다시 시도해 주세요.';
+      }
+      return 'OpenAI 사용 한도/크레딧이 부족합니다(429). 결제 크레딧을 확인해 주세요.';
+    }
     if(err.status >= 500) return n + ' 서버가 잠시 응답하지 않습니다(' + err.status + '). 조금 뒤 다시 시도해 주세요.';
     return n + ' 오류(' + err.status + ')가 발생했습니다.';
   }
@@ -3199,7 +3249,7 @@ function viewSettings(){
         }).join('') +
       '</div>' +
       '<div class="field" style="margin-bottom:12px"><label for="key-gemini">Gemini API 키</label><div class="key-input"><input class="input" id="key-gemini" type="password" data-key="geminiKey" placeholder="AIza…" value="' + esc(state.cfg.geminiKey) + '" autocomplete="off"><button class="btn btn-ghost btn-sm" data-action="toggle-secret" data-target="key-gemini">보기</button><button class="btn btn-ghost btn-sm" data-action="ai-test" data-engine="gemini">테스트</button></div><span class="hint">기본 <span class="mono">gemini-4-hydrogen</span> · 404면 /v1beta/models에서 대체 모델을 찾습니다. 무료 한도는 분당 5회·하루 20회 수준입니다.</span></div>' +
-      '<div class="field" style="margin-bottom:12px"><label for="key-groq">Groq API 키</label><div class="key-input"><input class="input" id="key-groq" type="password" data-key="groqKey" placeholder="gsk_…" value="' + esc(state.cfg.groqKey) + '" autocomplete="off"><button class="btn btn-ghost btn-sm" data-action="toggle-secret" data-target="key-groq">보기</button><button class="btn btn-ghost btn-sm" data-action="ai-test" data-engine="groq">테스트</button></div><span class="hint">비전 기본 <span class="mono">meta-llama/llama-4-scout-17b-16e-instruct</span> · 카드 없이 하루 1,000회 수준. PDF는 지원하지 않습니다.</span></div>' +
+      '<div class="field" style="margin-bottom:12px"><label for="key-groq">Groq API 키</label><div class="key-input"><input class="input" id="key-groq" type="password" data-key="groqKey" placeholder="gsk_…" value="' + esc(state.cfg.groqKey) + '" autocomplete="off"><button class="btn btn-ghost btn-sm" data-action="toggle-secret" data-target="key-groq">보기</button><button class="btn btn-ghost btn-sm" data-action="ai-test" data-engine="groq">테스트</button></div><span class="hint">사진·PDF 모두 지원(필요 시 OCR·텍스트 모델 자동 전환) · 무료 분당 토큰 한도가 있어 긴 PDF는 자동으로 나누어 처리합니다.</span></div>' +
       '<div class="field"><label for="key-openai">OpenAI API 키</label><div class="key-input"><input class="input" id="key-openai" type="password" data-key="openaiKey" placeholder="sk-…" value="' + esc(state.cfg.openaiKey) + '" autocomplete="off"><button class="btn btn-ghost btn-sm" data-action="toggle-secret" data-target="key-openai">보기</button><button class="btn btn-ghost btn-sm" data-action="ai-test" data-engine="openai">테스트</button></div><span class="hint">기본 <span class="mono">gpt-4o-mini</span> · 429면 크레딧 잔액을 먼저 확인하세요.</span></div>' +
       '<div id="aiTestMsg" class="small" style="margin-top:10px;color:var(--muted)"></div>' +
       '<div class="callout" style="margin-top:14px">' + ICONS.lock + '<p>키는 이 브라우저(localStorage)에만 저장되며 공개 저장소에는 올라가지 않습니다. AI 키가 없어도 텍스트 붙여넣기·직접 입력으로 모든 기록을 관리할 수 있습니다.</p></div>' +
