@@ -1875,9 +1875,9 @@ function niceTicks(lo, hi, n){
   return { ticks:ticks, step:step };
 }
 function tickLabel(v, step){
-  if(step >= 1) return fmtNum(Math.round(v));
-  if(step >= 0.1) return fmtNum(Math.round(v * 10) / 10);
-  return fmtNum(Math.round(v * 100) / 100);
+  var d = (String(step).split('.')[1] || '').length;
+  if(d > 2) d = 2;
+  return fmtNum(Number(v.toFixed(d)));
 }
 function refIn(v, rr){
   if(!rr || isNaN(v)) return null;
@@ -2154,7 +2154,7 @@ function drawTrendChart(){
     }
   }
 
-  var nt = niceTicks(lo, hi, 3);
+  var nt = niceTicks(lo, hi, 4);
   nt.ticks.forEach(function(gv){
     var gy = yOf(gv);
     if(gy < T - 1 || gy > T + ih + 1) return;
@@ -2181,13 +2181,13 @@ function drawTrendChart(){
   var legend = [];
   if(names.length > 1){
     var allPath = pts.map(function(p, k){ return (k ? 'L' : 'M') + xOf(p).toFixed(1) + ' ' + yOf(p.value).toFixed(1); }).join(' ');
-    svg += '<path d="' + allPath + '" fill="none" stroke="#c6d3d7" stroke-width="1.5" stroke-dasharray="4 5" stroke-linejoin="round"/>';
+    svg += '<path d="' + allPath + '" fill="none" stroke="#0f9d76" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>';
   }
   names.forEach(function(nm, si){
     var color = SERIES_COLORS[si % SERIES_COLORS.length];
     var arr = series[nm];
     legend.push('<span class="legend-item"><i class="legend-sw" style="background:' + color + '"></i>' + esc(nm) + '</span>');
-    if(arr.length > 1){
+    if(arr.length > 1 && names.length === 1){
       var dpath = arr.map(function(p, k){ return (k ? 'L' : 'M') + xOf(p).toFixed(1) + ' ' + yOf(p.value).toFixed(1); }).join(' ');
       if(names.length === 1){
         var area = dpath + ' L' + xOf(arr[arr.length - 1]).toFixed(1) + ' ' + (T + ih) + ' L' + xOf(arr[0]).toFixed(1) + ' ' + (T + ih) + ' Z';
@@ -2219,7 +2219,7 @@ function drawTrendChart(){
 
   host.innerHTML = svg + '<div class="trend-tip" id="trendTip"></div>';
   var lg = $('#trendLegend');
-  if(lg) lg.innerHTML = (names.length > 1 ? legend.join('') + '<span class="legend-item"><i class="legend-sw" style="background:#c6d3d7"></i>전체 흐름</span>' : '') +
+  if(lg) lg.innerHTML = (names.length > 1 ? legend.join('') + '<span class="legend-item"><i class="legend-sw" style="background:#0f9d76;width:14px;height:3px;border-radius:2px"></i>연도 연결선</span>' : '') +
     '<span class="legend-item" style="color:var(--muted)">점 위 숫자 = 검진 수치' + (rr ? ' · 초록 밴드 = 정상 범위' : '') + '</span>';
 }
 
