@@ -1794,7 +1794,7 @@ function captureAI(){
         '<div class="guide-step"><i>3</i><span>원본 사진은 이 기기(IndexedDB)에 보관하고, 원하시면 비공개 저장소에도 함께 저장합니다.</span></div>' +
         '<div class="callout" style="margin-top:4px">' + ICONS.lock + '<p><b>사진은 AI 제공사로만 전송됩니다.</b> Gemini·Groq·OpenAI 중 선택한 엔진에 한해 분석을 요청하며, 이 사이트 자체 서버로는 아무것도 보내지 않습니다.</p></div>' +
         '<div class="hr"></div>' +
-        '<p class="tiny muted">PDF는 Gemini 엔진에서 바로 읽을 수 있습니다. Groq·OpenAI는 이미지(JPG/PNG)만 지원합니다.</p>' +
+        '<p class="tiny muted">사진(JPG·PNG)과 PDF 모두 Gemini·Groq·OpenAI 세 엔진에서 바로 읽을 수 있습니다.</p>' +
       '</div></section>' +
   '</div>';
 }
@@ -2315,10 +2315,9 @@ var AI_SCHEMA_PROMPT = '너는 한국 건강검진 결과지에서 데이터를 
 
 async function analyzeOne(file, eng, key){
   var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-  if(isPdf && eng !== 'gemini') throw new Error('PDF는 Gemini 엔진에서만 읽을 수 있습니다. Groq·OpenAI는 이미지로 저장해 올려 주세요.');
   if(eng === 'gemini') return analyzeGemini(file, key, isPdf);
-  if(eng === 'groq') return analyzeGroq(file, key);
-  return analyzeOpenAI(file, key);
+  if(eng === 'groq') return analyzeGroq(file, key, isPdf);
+  return analyzeOpenAI(file, key, isPdf);
 }
 
 function parseAIJson(text){
@@ -2405,56 +2404,173 @@ async function geminiPickModel(key){
   }catch(e){ return ''; }
 }
 
-async function analyzeGroq(file, key){
-  var dataUrl = await resizeImage(file, 1500);
-  if(!dataUrl) throw new Error('이미지를 읽지 못했습니다.');
-  var body = {
-    model:'meta-llama/llama-4-scout-17b-16e-instruct',
-    temperature:0.1,
-    messages:[
-      { role:'system', content: AI_SCHEMA_PROMPT },
-      { role:'user', content:[ { type:'text', text:'이 검진 결과지에서 항목을 추출해 JSON으로만 답해줘.' }, { type:'image_url', image_url:{ url:dataUrl } } ] }
-    ]
-  };
-  var res = await fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
-    method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key }, body: JSON.stringify(body)
+function loadScriptOnce(src, globalCheck){
+  if(globalCheck && globalCheck()) return Promise.resolve();
+  window.__loadedScripts = window.__loadedScripts || {};
+  if(window.__loadedScripts[src]) return window.__loadedScripts[src];
+  window.__loadedScripts[src] = new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = function(){ resolve(); };
+    s.onerror = function(){ reject(new Error('외부 라이브러리 로드 실패: ' + src)); };
+    document.head.appendChild(s);
   });
-  if(res.status === 404){
-    var alt = await groqPickModel(key);
-    if(!alt) throw new AIError(404, '사용 가능한 Groq 비전 모델을 찾지 못했습니다.');
-    body.model = alt;
-    res = await fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
-      method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key }, body: JSON.stringify(body)
-    });
+  return window.__loadedScripts[src];
+}
+
+async function ensurePdfJs(){
+  await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', function(){ return !!window.pdfjsLib; });
+  if(window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions){
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   }
-  if(res.status === 400 && /response_format|json/i.test(res.text || '')){
-    res = await fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
+}
+
+async function extractPdfContent(file){
+  await ensurePdfJs();
+  var buf = await file.arrayBuffer();
+  var pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+  var maxPages = Math.min(pdf.numPages || 1, 8);
+  var texts = [];
+  for(var p=1; p<=maxPages; p++){
+    var page = await pdf.getPage(p);
+    var tc = await page.getTextContent();
+    var line = (tc.items || []).map(function(it){ return it.str || ''; }).join(' ').replace(/\s+/g, ' ').trim();
+    if(line) texts.push('[Page ' + p + '] ' + line);
+  }
+  var fullText = texts.join('\n').trim();
+  if(fullText.replace(/\s+/g,'').length >= 40){
+    return { kind:'text', text: fullText.slice(0, 24000) };
+  }
+  var imgs = [];
+  var renderPages = Math.min(pdf.numPages || 1, 3);
+  for(var p2=1; p2<=renderPages; p2++){
+    var pg = await pdf.getPage(p2);
+    var vp = pg.getViewport({ scale: 1.6 });
+    var c = document.createElement('canvas');
+    c.width = vp.width; c.height = vp.height;
+    await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    imgs.push(c.toDataURL('image/jpeg', 0.9));
+  }
+  return { kind:'images', images: imgs };
+}
+
+async function ocrImageWithTesseract(dataUrl){
+  await loadScriptOnce('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', function(){ return !!window.Tesseract; });
+  var res = await window.Tesseract.recognize(dataUrl, 'kor+eng');
+  return (res && res.data && res.data.text ? res.data.text : '').trim();
+}
+
+async function groqListModels(key){
+  var r = await fetchJSON('https://api.groq.com/openai/v1/models', { method:'GET', headers:{ Authorization:'Bearer ' + key } });
+  if(!r.ok) return [];
+  return (r.json.data || []).map(function(m){ return m.id; }).filter(Boolean);
+}
+
+async function analyzeGroqText(rawText, key){
+  var promptText = '다음 건강검진 결과지 텍스트에서 검진일, 병원명, 모든 검사항목과 수치·단위·참고치·소견을 추출해 JSON으로만 답해줘.\n\n' + String(rawText || '').slice(0, 22000);
+  var preferred = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
+  var tried = {};
+  var tryModel = async function(modelId){
+    tried[modelId] = true;
+    var body = {
+      model: modelId,
+      temperature: 0.1,
+      messages: [
+        { role:'system', content: AI_SCHEMA_PROMPT },
+        { role:'user', content: promptText }
+      ]
+    };
+    return fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
       method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key }, body: JSON.stringify(body)
     });
+  };
+  var res = await tryModel(preferred[0]);
+  if(res.status === 404){
+    var ids = await groqListModels(key);
+    var candidates = preferred.slice(1).concat(ids.filter(function(id){
+      return !tried[id] && !/whisper|tts|guard|safeguard|embed|orpheus|playai/i.test(id);
+    }));
+    for(var i=0; i<candidates.length; i++){
+      var cid = candidates[i];
+      if(!cid || tried[cid]) continue;
+      if(ids.length && ids.indexOf(cid) < 0) continue;
+      res = await tryModel(cid);
+      if(res.status !== 404) break;
+    }
   }
   if(!res.ok) throw new AIError(res.status, res.text);
   var text = res.json.choices && res.json.choices[0] && res.json.choices[0].message ? res.json.choices[0].message.content : '';
   return parseAIJson(text);
 }
-async function groqPickModel(key){
-  try{
-    var r = await fetchJSON('https://api.groq.com/openai/v1/models', { method:'GET', headers:{ Authorization:'Bearer ' + key } });
-    if(!r.ok) return '';
-    var ids = (r.json.data || []).map(function(m){ return m.id; });
-    var pref = ['meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct','meta-llama/llama-4-scout','llama-3.2-90b-vision-preview','llama-3.2-11b-vision-preview'];
-    for(var i=0;i<pref.length;i++) if(ids.indexOf(pref[i]) >= 0) return pref[i];
-    return ids.filter(function(id){ return /llama-4|vision|scout|maverick/i.test(id); })[0] || '';
-  }catch(e){ return ''; }
+
+async function analyzeGroqImages(dataUrls, key){
+  var visionModels = ['meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct'];
+  var userContent = [{ type:'text', text:'이 검진 결과지에서 항목을 추출해 JSON으로만 답해줘.' }].concat(
+    dataUrls.slice(0,3).map(function(u){ return { type:'image_url', image_url:{ url:u } }; })
+  );
+  var res = await fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
+    method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key },
+    body: JSON.stringify({ model: visionModels[0], temperature:0.1, messages:[{ role:'system', content: AI_SCHEMA_PROMPT }, { role:'user', content: userContent }] })
+  });
+  if(res.status === 404){
+    var ids = await groqListModels(key);
+    var vis = visionModels.slice(1).concat(ids.filter(function(id){ return /llama-4|vision|scout|maverick/i.test(id) && visionModels.indexOf(id) < 0; }));
+    for(var i=0; i<vis.length; i++){
+      if(ids.length && ids.indexOf(vis[i]) < 0) continue;
+      res = await fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
+        method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key },
+        body: JSON.stringify({ model: vis[i], temperature:0.1, messages:[{ role:'system', content: AI_SCHEMA_PROMPT }, { role:'user', content: userContent }] })
+      });
+      if(res.status !== 404) break;
+    }
+  }
+  if(res.status === 404){
+    var ocrParts = [];
+    for(var j=0; j<dataUrls.slice(0,3).length; j++){
+      var t = await ocrImageWithTesseract(dataUrls[j]);
+      if(t) ocrParts.push(t);
+    }
+    var joined = ocrParts.join('\n').trim();
+    if(!joined) throw new Error('이미지에서 글자를 읽지 못했습니다. 텍스트 붙여넣기 또는 Gemini 엔진을 이용해 보세요.');
+    return analyzeGroqText(joined, key);
+  }
+  if(!res.ok) throw new AIError(res.status, res.text);
+  var text = res.json.choices && res.json.choices[0] && res.json.choices[0].message ? res.json.choices[0].message.content : '';
+  return parseAIJson(text);
 }
 
-async function analyzeOpenAI(file, key){
+async function analyzeGroq(file, key, isPdf){
+  if(isPdf){
+    var pdfData = await extractPdfContent(file);
+    if(pdfData.kind === 'text') return analyzeGroqText(pdfData.text, key);
+    return analyzeGroqImages(pdfData.images, key);
+  }
   var dataUrl = await resizeImage(file, 1500);
   if(!dataUrl) throw new Error('이미지를 읽지 못했습니다.');
+  return analyzeGroqImages([dataUrl], key);
+}
+
+async function analyzeOpenAI(file, key, isPdf){
+  var userContent;
+  if(isPdf){
+    var pdfData = await extractPdfContent(file);
+    if(pdfData.kind === 'text'){
+      userContent = '다음 건강검진 결과지 텍스트에서 항목을 추출해 JSON으로만 답해줘.\n\n' + pdfData.text;
+    } else {
+      userContent = [{ type:'text', text:'이 검진 결과지에서 항목을 추출해 JSON으로만 답해줘.' }].concat(
+        pdfData.images.map(function(u){ return { type:'image_url', image_url:{ url:u, detail:'high' } }; })
+      );
+    }
+  } else {
+    var dataUrl = await resizeImage(file, 1500);
+    if(!dataUrl) throw new Error('이미지를 읽지 못했습니다.');
+    userContent = [ { type:'text', text:'이 검진 결과지에서 항목을 추출해 JSON으로만 답해줘.' }, { type:'image_url', image_url:{ url:dataUrl, detail:'high' } } ];
+  }
   var body = {
     model:'gpt-4o-mini', temperature:0.1, response_format:{ type:'json_object' },
     messages:[
       { role:'system', content: AI_SCHEMA_PROMPT },
-      { role:'user', content:[ { type:'text', text:'이 검진 결과지에서 항목을 추출해 JSON으로만 답해줘.' }, { type:'image_url', image_url:{ url:dataUrl, detail:'high' } } ] }
+      { role:'user', content: userContent }
     ]
   };
   var res = await fetchJSON('https://api.openai.com/v1/chat/completions', {
@@ -2802,7 +2918,8 @@ async function aiTest(eng){
       if(r2.ok){
         var ids = (r2.json.data || []).map(function(m){ return m.id; });
         var vis = ids.filter(function(id){ return /llama-4|vision|scout|maverick/i.test(id); });
-        if(box) box.innerHTML = '<b style="color:var(--ok)">연결됨</b> · 모델 ' + ids.length + '개 · 비전 모델 ' + (vis.length ? '<span class="mono">' + esc(vis[0]) + '</span>' : '없음');
+        var txt = ['openai/gpt-oss-120b','llama-3.3-70b-versatile','qwen/qwen3-32b','llama-3.1-8b-instant'].filter(function(id){ return ids.indexOf(id) >= 0; })[0] || ids[0] || '';
+        if(box) box.innerHTML = '<b style="color:var(--ok)">연결됨</b> · 텍스트 <span class="mono">' + esc(txt) + '</span> · ' + (vis.length ? '비전 <span class="mono">' + esc(vis[0]) + '</span>' : '사진은 OCR+텍스트 자동 전환');
       }
       else if(r2.status === 401) box.innerHTML = '<span style="color:var(--danger)">Groq 키가 올바르지 않습니다(401).</span>';
       else box.innerHTML = '<span style="color:var(--danger)">오류(' + r2.status + '): ' + esc((r2.text||'').slice(0,160)) + '</span>';
