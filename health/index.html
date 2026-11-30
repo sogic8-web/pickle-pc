@@ -2713,6 +2713,7 @@ async function analyzeFiles(){
     var results = [];
     for(var i=0;i<state.pendingFiles.length;i++){
       var f = state.pendingFiles[i];
+      if(status) status.innerHTML = '<span style="display:inline-flex;gap:8px;align-items:center"><span class="spin dark"></span>' + (i + 1) + '/' + state.pendingFiles.length + '번째 파일(' + esc(f.name) + ')을 ' + ({gemini:'Gemini',groq:'Groq',openai:'OpenAI'})[eng] + '로 분석 중…</span>';
       results.push(await analyzeOne(f, eng, key));
     }
     var merged = mergeAnalyses(results);
@@ -2944,6 +2945,10 @@ async function groqListModels(key){
   return (r.json.data || []).map(function(m){ return m.id; }).filter(Boolean);
 }
 
+function isGroqRetryable(status){
+  return status === 404 || status === 429 || status >= 500;
+}
+
 async function analyzeGroqTextOnce(chunkText, key){
   var promptText = '다음 건강검진 결과지 텍스트에서 검진일, 병원명, 모든 검사항목과 수치·단위·참고치·소견을 추출해 JSON으로만 답해줘.\n\n' + String(chunkText || '');
   var preferred = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant', 'qwen/qwen3-32b'];
@@ -2960,10 +2965,10 @@ async function analyzeGroqTextOnce(chunkText, key){
     };
     return fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
       method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key }, body: JSON.stringify(body)
-    });
+    }, 45000);
   };
   var res = await tryModel(preferred[0]);
-  if(res.status === 404 || res.status === 429){
+  if(isGroqRetryable(res.status)){
     var ids = await groqListModels(key);
     var candidates = preferred.slice(1).concat(ids.filter(function(id){
       return !tried[id] && !/whisper|tts|guard|safeguard|embed|orpheus|playai/i.test(id);
@@ -2973,7 +2978,7 @@ async function analyzeGroqTextOnce(chunkText, key){
       if(!cid || tried[cid]) continue;
       if(ids.length && ids.indexOf(cid) < 0) continue;
       res = await tryModel(cid);
-      if(res.status !== 404 && res.status !== 429) break;
+      if(!isGroqRetryable(res.status)) break;
     }
   }
   if(!res.ok) throw new AIError(res.status, res.text);
@@ -3030,8 +3035,8 @@ async function analyzeGroqImages(dataUrls, key){
   var res = await fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
     method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key },
     body: JSON.stringify({ model: visionModels[0], temperature:0.1, messages:[{ role:'system', content: AI_SCHEMA_PROMPT }, { role:'user', content: userContent }] })
-  });
-  if(res.status === 404 || res.status === 429){
+  }, 35000);
+  if(isGroqRetryable(res.status)){
     var ids = await groqListModels(key);
     var vis = visionModels.slice(1).concat(ids.filter(function(id){ return /llama-4|vision|scout|maverick/i.test(id) && visionModels.indexOf(id) < 0; }));
     for(var i=0; i<vis.length; i++){
@@ -3039,11 +3044,13 @@ async function analyzeGroqImages(dataUrls, key){
       res = await fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
         method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key },
         body: JSON.stringify({ model: vis[i], temperature:0.1, messages:[{ role:'system', content: AI_SCHEMA_PROMPT }, { role:'user', content: userContent }] })
-      });
-      if(res.status !== 404 && res.status !== 429) break;
+      }, 35000);
+      if(!isGroqRetryable(res.status)) break;
     }
   }
-  if(res.status === 404 || res.status === 429){
+  if(isGroqRetryable(res.status)){
+    var st = $('#aiStatus');
+    if(st) st.innerHTML = '<span style="display:inline-flex;gap:8px;align-items:center"><span class="spin dark"></span>이미지 서버 응답이 지연되어 글자 인식(OCR)으로 전환해 분석 중…</span>';
     var ocrParts = [];
     for(var j=0; j<dataUrls.slice(0,3).length; j++){
       var t = await ocrImageWithTesseract(dataUrls[j]);
@@ -3064,7 +3071,7 @@ async function analyzeGroq(file, key, isPdf){
     if(pdfData.kind === 'text') return analyzeGroqText(pdfData.text, key);
     return analyzeGroqImages(pdfData.images, key);
   }
-  var dataUrl = await resizeImage(file, 1500);
+  var dataUrl = await resizeImage(file, 1280);
   if(!dataUrl) throw new Error('이미지를 읽지 못했습니다.');
   return analyzeGroqImages([dataUrl], key);
 }
@@ -3130,9 +3137,9 @@ function friendlyAIError(err, eng){
   return (err && err.message) ? err.message : '분석 중 알 수 없는 오류가 발생했습니다.';
 }
 
-async function fetchJSON(url, opts){
+async function fetchJSON(url, opts, timeoutMs){
   var ctrl = new AbortController();
-  var timer = setTimeout(function(){ ctrl.abort(); }, 90000);
+  var timer = setTimeout(function(){ ctrl.abort(); }, timeoutMs || 90000);
   try{
     var r = await fetch(url, Object.assign({ signal: ctrl.signal }, opts || {}));
     var text = await r.text();
@@ -3140,7 +3147,7 @@ async function fetchJSON(url, opts){
     try{ json = text ? JSON.parse(text) : null; }catch(e){}
     return { ok:r.ok, status:r.status, text:text, json:json };
   }catch(e){
-    if(e.name === 'AbortError') throw new AIError(504, '응답 시간이 초과되었습니다.');
+    if(e.name === 'AbortError') return { ok:false, status:504, text:'응답 시간이 초과되었습니다.', json:null };
     throw e;
   }finally{ clearTimeout(timer); }
 }
