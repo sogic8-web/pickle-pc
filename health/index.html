@@ -3052,7 +3052,10 @@ function viewSettings(){
       return '<div class="field"><label class="field-l">' + engineName(e) + ' API 키</label>' +
         '<input class="input" type="password" data-key="' + e + '" value="' + esc(cfg.aiKey[e] || '') + '" placeholder="' + (e === 'groq' ? 'gsk_…' : e === 'gemini' ? 'AIza…' : 'sk-…') + '"></div>';
     }).join('') +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
     '<button class="btn btn-primary btn-sm" data-act="save-ai">' + ic('key') + '키 저장</button>' +
+    '<button class="btn btn-ghost btn-sm" data-act="test-ai">' + ic('check') + '연결 테스트</button>' +
+    '</div><div id="aiTestResult" class="tiny muted" style="margin-top:8px;line-height:1.5"></div>' +
     '</div></div>';
 
   h += '<div class="sect"><div class="sect-head"><div><div class="sect-kicker">DATA</div><div class="sect-title">내 기록</div>' +
@@ -3465,6 +3468,66 @@ document.addEventListener('click', function(e){
     if(sel) state.cfg.engine = sel.value;
     saveCfg();
     toast('AI 설정을 저장했습니다.', 'ok');
+  }else if(act === 'test-ai'){
+    $$('[data-key]').forEach(function(inp){ state.cfg.aiKey[inp.getAttribute('data-key')] = inp.value.trim(); });
+    var selE = $('#cfgEngine');
+    if(selE) state.cfg.engine = selE.value;
+    saveCfg();
+    var out = $('#aiTestResult');
+    var eng = state.cfg.engine === 'auto'
+      ? (state.cfg.aiKey.groq ? 'groq' : state.cfg.aiKey.gemini ? 'gemini' : state.cfg.aiKey.openai ? 'openai' : '')
+      : state.cfg.engine;
+    if(!eng || !state.cfg.aiKey[eng]){
+      if(out){ out.style.color = 'var(--danger)'; out.textContent = '먼저 테스트할 엔진의 API 키를 입력해 주세요.'; }
+      return;
+    }
+    t.disabled = true;
+    if(out){ out.style.color = 'var(--ink-3)'; out.textContent = engineName(eng) + ' 키 연결 확인 중…'; }
+    (function(){
+      var key = state.cfg.aiKey[eng];
+      if(eng === 'groq'){
+        return groqPickModels(key, false).then(function(models){
+          var tryOne = function(idx){
+            if(idx >= models.length) throw new Error('사용 가능한 Groq 모델을 찾지 못했습니다.');
+            return fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
+              method:'POST',
+              headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + key },
+              body:JSON.stringify({ model:models[idx], messages:[{ role:'user', content:'Reply OK' }], max_tokens:5, temperature:0 })
+            }, 20000).then(function(res){
+              if(res.ok) return models[idx];
+              if(res.status === 404 || res.status === 429 || res.status >= 500) return tryOne(idx + 1);
+              throw new AIError(res.status, res.text, 'groq');
+            });
+          };
+          return tryOne(0);
+        });
+      }
+      if(eng === 'gemini'){
+        return fetchJSON('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key), {
+          method:'POST',
+          headers:{ 'Content-Type':'application/json' },
+          body:JSON.stringify({ contents:[{ parts:[{ text:'Reply OK' }] }], generationConfig:{ maxOutputTokens:5 } })
+        }, 20000).then(function(res){
+          if(res.ok) return 'gemini-2.5-flash';
+          throw new AIError(res.status, res.text, 'gemini');
+        });
+      }
+      return fetchJSON('https://api.openai.com/v1/chat/completions', {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + key },
+        body:JSON.stringify({ model:'gpt-4o-mini', messages:[{ role:'user', content:'Reply OK' }], max_tokens:5 })
+      }, 20000).then(function(res){
+        if(res.ok) return 'gpt-4o-mini';
+        throw new AIError(res.status, res.text, 'openai');
+      });
+    })().then(function(model){
+      if(out){ out.style.color = 'var(--ok)'; out.textContent = '✓ ' + engineName(eng) + ' 연결 성공 (모델: ' + model + ')'; }
+      toast(engineName(eng) + ' 연결 성공!', 'ok');
+    }).catch(function(err){
+      var msg = friendlyAIError(err);
+      if(out){ out.style.color = 'var(--danger)'; out.textContent = '✕ ' + msg; }
+      toast(msg, 'err');
+    }).finally(function(){ t.disabled = false; });
   }else if(act === 'toggle-autosync'){
     state.cfg.autoSync = !state.cfg.autoSync;
     saveCfg();
