@@ -2172,7 +2172,7 @@ function homeTasks(rec){
       flag:it.flag, title:label + ' — ' + (it.v != null ? fmtVal(it) : it.value),
       sub:msg.length > 96 ? msg.slice(0, 94) + '…' : msg,
       icon:/초음파|내시경/.test(label) ? 'scan' : (it.cat === 'lipid' ? 'droplet' : (it.cat === 'body' ? 'activity' : 'warn')),
-      w:(ORDER[it.flag] || 9) * 10 + (CATW[it.cat] == null ? 5 : CATW[it.cat])
+      w:(ORDER[it.flag] == null ? 9 : ORDER[it.flag]) * 10 + (CATW[it.cat] == null ? 5 : CATW[it.cat])
     });
   });
   var seen = {};
