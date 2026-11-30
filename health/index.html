@@ -2706,10 +2706,45 @@ function syncEditDraftFromDom(){
   });
 }
 
+function existingItemCatalog(){
+  var seen = {};
+  var list = [];
+  state.records.forEach(function(r){
+    (r.items || []).forEach(function(it){
+      var d = it.key ? defOf(it.key) : null;
+      var label = d ? d.label : (it.label || it.name || '').trim();
+      if(!label || seen[label]) return;
+      seen[label] = true;
+      list.push({
+        label: label,
+        unit: (d && d.unit) || it.unit || '',
+        cat: (d && d.cat) || it.cat || 'etc',
+        order: d ? d.order : 5000
+      });
+    });
+  });
+  (typeof DICT !== 'undefined' ? DICT : []).forEach(function(d){
+    if(d.detailOnly || seen[d.label]) return;
+    seen[d.label] = true;
+    list.push({ label: d.label, unit: d.unit || '', cat: d.cat || 'etc', order: d.order || 5000 });
+  });
+  list.sort(function(a, b){ return (a.order - b.order) || String(a.label).localeCompare(String(b.label)); });
+  return list;
+}
+
 function renderRecordEdit(){
   var ed = state.editDraft;
   if(!ed) return;
-  var body = '';
+  var catalog = existingItemCatalog();
+  var byCat = {};
+  catalog.forEach(function(c){
+    var cn = catName(c.cat);
+    if(!byCat[cn]) byCat[cn] = [];
+    byCat[cn].push(c);
+  });
+  var body = '<datalist id="healthItemChoices">' + catalog.map(function(c){
+    return '<option value="' + esc(c.label) + '">';
+  }).join('') + '</datalist>';
   body += '<div class="row-2">' +
     '<div class="field"><label class="field-l">검진일</label><input class="input" type="date" value="' + esc(ed.examDate) + '" data-ed="examDate"></div>' +
     '<div class="field"><label class="field-l">검진기관</label><input class="input" type="text" value="' + esc(ed.hospital) + '" data-ed="hospital" placeholder="병원명"></div>' +
@@ -2720,12 +2755,21 @@ function renderRecordEdit(){
     '</div>';
   body += '<div class="sect-head" style="margin:10px 0 8px"><div><div class="sect-kicker">EDIT ITEMS</div>' +
     '<div class="sect-title" style="font-size:14px">항목 ' + ed.items.length + '개</div></div>' +
-    '<button class="btn btn-ghost btn-sm" data-act="ed-add-item">+ 항목 추가</button></div>';
+    '<button class="btn btn-ghost btn-sm" data-act="ed-add-item">+ 직접 빈칸 추가</button></div>';
+  body += '<div style="margin-bottom:10px">' +
+    '<select class="input" style="font-size:13px;padding:8px 10px" data-ed-pick="1">' +
+    '<option value="">기존 검진 항목에서 골라 추가하기…</option>' +
+    Object.keys(byCat).map(function(cn){
+      return '<optgroup label="' + esc(cn) + '">' + byCat[cn].map(function(c){
+        return '<option value="' + esc(c.label) + '" data-unit="' + esc(c.unit) + '">' + esc(c.label) + (c.unit ? ' (' + esc(c.unit) + ')' : '') + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('') +
+    '</select></div>';
   body += '<div style="display:grid;gap:8px">';
   ed.items.forEach(function(it, idx){
     body += '<div class="card" style="padding:8px 10px" data-ed-row="' + idx + '">' +
       '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">' +
-        '<input class="input" style="flex:1;min-width:0;padding:6px 8px;font-size:13px" type="text" value="' + esc(it.name) + '" data-edf="name" placeholder="항목명">' +
+        '<input class="input" list="healthItemChoices" style="flex:1;min-width:0;padding:6px 8px;font-size:13px" type="text" value="' + esc(it.name) + '" data-edf="name" placeholder="항목명 (입력 또는 선택)">' +
         '<button class="btn btn-ghost btn-sm" style="color:var(--danger);padding:4px 8px;flex-shrink:0" data-act="ed-del-item" data-idx="' + idx + '">삭제</button>' +
       '</div>' +
       '<div style="display:flex;gap:6px;align-items:center">' +
@@ -3460,6 +3504,30 @@ document.addEventListener('click', function(e){
     openReview();
   }else if(act === 'save-review'){
     saveReview();
+  }
+});
+
+document.addEventListener('change', function(e){
+  var sel = e.target.closest('[data-ed-pick]');
+  if(sel && sel.value && state.editDraft){
+    var opt = sel.options[sel.selectedIndex];
+    var name = sel.value;
+    var unit = (opt && opt.getAttribute('data-unit')) || '';
+    syncEditDraftFromDom();
+    state.editDraft.items = state.editDraft.items.filter(function(x){ return x.name || x.value; });
+    state.editDraft.items.unshift({ section:'직접 입력', name:name, value:'', unit:unit, ref:'', flag:'unknown', note:'' });
+    renderRecordEdit();
+    var firstVal = $('[data-ed-row="0"] [data-edf="value"]');
+    if(firstVal) firstVal.focus();
+  }
+  var nm = e.target.closest('[data-edf="name"]');
+  if(nm && nm.value){
+    var row = nm.closest('[data-ed-row]');
+    var uInp = row ? row.querySelector('[data-edf="unit"]') : null;
+    if(uInp && !uInp.value.trim()){
+      var found = existingItemCatalog().filter(function(c){ return c.label === nm.value.trim(); })[0];
+      if(found && found.unit) uInp.value = found.unit;
+    }
   }
 });
 
