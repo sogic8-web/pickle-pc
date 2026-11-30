@@ -73,7 +73,7 @@ svg{display:block}
 .tab.on::after{content:'';position:absolute;top:0;width:22px;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
 
 /* ---------------- primitives ---------------- */
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--sh-1)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--sh-1);min-width:0}
 .pad{padding:18px}
 .pad-s{padding:14px}
 .sect{margin-top:22px}
@@ -140,8 +140,8 @@ svg{display:block}
 .hm-l{font-size:11px;color:rgba(255,255,255,.62);margin-top:1px;font-weight:600}
 .hm-d{font-size:10.5px;font-weight:700;margin-top:3px;color:#8ff0cf}
 .hm-d.up{color:#ffb0b8}
-.hero-foot{position:relative;z-index:1;display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
-.hero-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 15px;border-radius:11px;font-size:13px;font-weight:660;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.17);color:#fff}
+.hero-foot{position:relative;z-index:1;display:flex;gap:8px;margin-top:18px;flex-wrap:nowrap}
+.hero-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 11px;border-radius:11px;font-size:12.5px;font-weight:660;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.17);color:#fff;flex:1 1 0;min-width:0;white-space:nowrap}
 .hero-btn.solid{background:#fff;color:#1a1f45;border-color:transparent}
 .hero-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .hero-spark{position:absolute;right:-10px;bottom:-6px;width:220px;height:90px;opacity:.5;z-index:0}
@@ -154,10 +154,13 @@ svg{display:block}
 .kpi-v{font-size:22px;font-weight:740;letter-spacing:-.035em;margin-top:5px;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:3px}
 .kpi-v small{font-size:11px;color:var(--ink-4);font-weight:600;letter-spacing:0}
 .kpi-b{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:var(--ink-3);font-weight:600}
-.kpi-spark{position:absolute;right:8px;bottom:8px;opacity:.9}
+.kpi-spark{position:absolute;right:10px;top:11px;opacity:.75;pointer-events:none}
+.kpi-spark svg{display:block}
 
 /* ---------------- panel cards / lists ---------------- */
-.grid-2{display:grid;grid-template-columns:1fr;gap:12px}
+.grid-2{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.grid-2 > .col{min-width:0}
+.panel-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .panel-card{padding:15px 16px;display:flex;flex-direction:column;gap:10px}
 .panel-head{display:flex;align-items:center;gap:9px}
 .panel-ico{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--surface-3);color:var(--ink-2);flex:none}
@@ -169,7 +172,7 @@ svg{display:block}
 .prow:first-child{border-top:0}
 .prow-l{font-size:12.8px;color:var(--ink-2);font-weight:600;display:flex;align-items:center;gap:7px;min-width:0}
 .prow-l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.prow-r{display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;white-space:nowrap}
+.prow-r{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700}
 .prow-r small{font-size:10.5px;color:var(--ink-4);font-weight:600}
 .v-ok{color:var(--ok)}.v-warn{color:var(--warn)}.v-danger{color:var(--danger)}
 .delta{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--surface-3);color:var(--ink-3);font-variant-numeric:tabular-nums}
@@ -215,6 +218,7 @@ svg{display:block}
 .tbl-wrap{overflow-x:auto;border-radius:var(--r-m);border:1px solid var(--line);background:var(--surface);-webkit-overflow-scrolling:touch}
 table.cmp{width:100%;border-collapse:collapse;font-size:13px;min-width:340px}
 table.cmp th,table.cmp td{padding:10px 11px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.cmp .ref-inline{display:none;color:#9aa2ba;font-weight:600;font-size:10px;margin-top:2px}
 table.cmp th{font-size:11px;font-weight:700;color:var(--ink-3);background:var(--surface-2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
 table.cmp th:first-child,table.cmp td:first-child{text-align:left;position:sticky;left:0;background:inherit;z-index:2;min-width:112px;white-space:normal}
 table.cmp th:first-child{background:var(--surface-2);z-index:3}
@@ -224,6 +228,7 @@ table.cmp tbody tr:last-child{border-bottom:0}
 table.cmp tbody tr:hover td{background:#fafbff}
 table.cmp tbody tr:hover td:first-child{background:#fafbff}
 td.na{color:#c3c9d8}
+table.cmp td.refc{color:#8b93ad;font-size:11px;white-space:normal;min-width:74px}
 .cmp-y{font-weight:600;color:var(--ink-4);font-size:10.5px;display:block;font-variant-numeric:normal}
 .cmp-gap{background:var(--surface-2)}
 .sect-row td{background:var(--surface-2) !important;font-size:11px;font-weight:750;letter-spacing:.06em;color:var(--ink-3);text-transform:uppercase;padding:8px 11px;text-align:left !important;position:static !important}
@@ -234,8 +239,8 @@ td.na{color:#c3c9d8}
 .chart-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px}
 .chart-t{font-size:14px;font-weight:720;letter-spacing:-.02em}
 .chart-s{font-size:11.5px;color:var(--ink-4);margin-top:2px}
-.chart-box{width:100%;height:190px;margin-top:6px;position:relative}
-.chart-box svg{width:100%;height:100%;overflow:visible}
+.chart-box{width:100%;height:190px;margin-top:6px;position:relative;overflow:visible}
+.chart-box svg{width:100%;height:100%;overflow:visible;display:block}
 .pick-list{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
 .pick-list::-webkit-scrollbar{display:none}
 
@@ -328,7 +333,12 @@ textarea.input{height:auto;padding:10px 12px;line-height:1.5;resize:vertical}
 .finding-b{font-size:12px;color:var(--ink-3);line-height:1.6;margin-top:5px;white-space:pre-wrap}
 .pill-n{font-size:11px;font-weight:700;padding:2px 7px;border-radius:7px;background:var(--surface-3);color:var(--ink-3)}
 
+@media (min-width:560px){
+  .panel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media (min-width:760px){
+  .hero-btn{flex:0 0 auto;padding:0 15px;font-size:13px}
+  table.cmp th .cmp-y{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
   .view{padding:10px 26px 40px}
   .kpis{grid-template-columns:repeat(4,1fr);gap:12px}
   .grid-2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;gap:14px}
@@ -368,6 +378,14 @@ textarea.input{height:auto;padding:10px 12px;line-height:1.5;resize:vertical}
   .topbar h1{font-size:19px}
   .grid-2{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
   .chart-box{height:250px}
+}
+@media (max-width:759px){
+  table.cmp th,table.cmp td{padding:9px 8px;font-size:12.5px}
+  table.cmp th:first-child,table.cmp td:first-child{min-width:104px}
+  table.cmp td.refc,table.cmp th.refh{display:none}
+  table.cmp th .cmp-y{max-width:76px;overflow:hidden;text-overflow:ellipsis}
+  table.cmp .ref-inline{display:block}
+  .kpi-spark{display:none}
 }
 @media (max-width:370px){
   .hero-num{font-size:34px}
@@ -464,6 +482,20 @@ function fmtNum(n){
   if(n == null || !isFinite(n)) return '';
   var s = (Math.round(n * 100) / 100).toString();
   return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+/* 인쇄된 소수 자릿수를 그대로 살리며 천단위만 끊는다 (1.022 → 1.022, 1673 → 1,673) */
+function fmtVal(it){
+  if(!it) return '';
+  var s = String(it.value == null ? '' : it.value).trim();
+  var m = s.match(/^([-+]?)(\d+)(\.\d+)?$/);
+  if(!m) return s;
+  return m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (m[3] || '');
+}
+function fmtAxis(v, range){
+  if(v == null || !isFinite(v)) return '';
+  var d = range < 1 ? 3 : range < 10 ? 1 : 0;
+  var r = Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
+  return String(r);
 }
 function fmtDelta(a, b, digits){
   if(a == null || b == null) return null;
@@ -692,6 +724,7 @@ var DEFS = [
   {key:'ca199', label:'CA19-9(췌장암)', cat:'blood', unit:'U/mL', ref:'0 ~ 39', dir:'high', aliases:['췌장암표지자ca199','ca199','ca199췌장암']},
   {key:'psa', label:'PSA(전립선)', cat:'blood', unit:'ng/mL', ref:'0 ~ 4.1', dir:'high', aliases:['전립선암표지자psa','psa']},
   {key:'rpr', label:'매독검사(RPR)', cat:'blood', unit:'', dir:'text', aliases:['매독검사rpr','rpr','매독검사']},
+  {key:'ra', label:'류마티스 인자(RA)', cat:'blood', unit:'', ref:'0 ~ 14', dir:'high', aliases:['류마티스인자rafactor','류마티스인자','rafactor','ra']},
   {key:'hav', label:'A형간염 항체(HAV IgG)', cat:'blood', unit:'', dir:'text', aliases:['a형간염항체havigg','havigg','a형간염항체']},
   {key:'hbsag', label:'B형간염 s항원', cat:'blood', unit:'', dir:'text', aliases:['b형간염s항원hbsag','hbsag','b형간염s항원']},
   {key:'hbsab', label:'B형간염 s항체', cat:'blood', unit:'', dir:'text', aliases:['b형간염s항체hbsab','hbsab','b형간염s항체']},
@@ -709,7 +742,7 @@ var DEFS = [
   {key:'uProt', label:'요단백', cat:'urine', unit:'', dir:'text', aliases:['요단백','단백뇨','urineprotein']},
   {key:'uGlu', label:'요당', cat:'urine', unit:'', dir:'text', aliases:['요당','urineglucose']},
   {key:'uKet', label:'케톤체', cat:'urine', unit:'', dir:'text', aliases:['케톤체','요케톤','케톤','ketone']},
-  {key:'uBil', label:'요 빌리루빈', cat:'urine', unit:'', dir:'text', aliases:['요빌리루빈','빌리루빈','urinebilirubin']},
+  {key:'uBil', label:'요 빌리루빈', cat:'urine', unit:'', dir:'text', aliases:['요빌리루빈','urinebilirubin']},
   {key:'uUro', label:'유로빌리노겐', cat:'urine', unit:'', dir:'text', aliases:['유로빌리노겐','urobilinogen']},
   {key:'uBlood', label:'요잠혈', cat:'urine', unit:'', dir:'text', aliases:['요잠혈','잠혈','urineblood','occultblood']},
   {key:'uNit', label:'아질산염', cat:'urine', unit:'', dir:'text', aliases:['아질산염','nitrite']},
@@ -786,6 +819,24 @@ function canonical(name){
 }
 function defOf(k){ return DEF[k] || null; }
 function catName(c){ return (CATS[c] || CATS.etc).name; }
+/* 표 이름(섹션)까지 보고 가르는 항목 — 같은 이름이 다른 검사에 쓰이는 경우 */
+function canonicalIn(name, section){
+  var c = canonical(name);
+  var n = cleanName(name);
+  var s = String(section || '');
+  var isUrine = /요[화학검사]|소변|urine/i.test(s);
+  if(isUrine){
+    if(/^빌리루빈$/.test(n)) c = pick('uBil');
+    else if(/^백혈구$/.test(n)) c = pick('uWbc');
+    else if(/^pH$/i.test(n)) c = pick('uPh');
+  }
+  if(/체성분|inbody|인바디|accuniq/i.test(s) && /^단백질$/.test(n)) c = pick('bodyProtein');
+  return c;
+}
+function pick(k){
+  var d = DEF[k];
+  return d ? { key:d.key, label:d.label, cat:d.cat, unit:d.unit, ref:d.ref, dir:d.dir, order:d.order } : canonical(k);
+}
 function catIcon(c){ return (CATS[c] || CATS.etc).icon; }
 
 /* --------------------------- 참고범위 · 판정 --------------------------- */
@@ -868,7 +919,8 @@ function normalizeItem(it){
   if(!it) return null;
   var name = cleanName(it.name || it.item || it.label || it.title);
   if(!name) return null;
-  var c = canonical(name);
+  var section = String(it.section || it.panel || '').trim();
+  var c = canonicalIn(name, section);
   var value = it.value == null ? '' : String(it.value).trim();
   var rr = parseRef(it.ref || it.range || it.reference || '');
   var item = {
@@ -876,7 +928,7 @@ function normalizeItem(it){
     label:c.label || name,
     key:c.key,
     cat:c.cat,
-    section:String(it.section || it.panel || '').trim(),
+    section:section,
     value:value,
     v:num(value),
     unit:String(it.unit || c.unit || '').replace(/\s+/g, ' ').trim(),
@@ -1111,30 +1163,59 @@ function splitUnit(refText){
   return out;
 }
 
-/* 한 페이지 → { items, notes, section, header } */
+/* 한 페이지 → { items, notes, section, header }
+   표 머리글이 두 줄로 나뉘는 서식(금회결과 / 검사항목·결과·기준범위)을 이웃 줄과 합쳐 읽는다. */
+function detectColumnsWindow(rows, i){
+  var toks = [];
+  for(var j = Math.max(0, i - 2); j <= Math.min(rows.length - 1, i + 2); j++){
+    if(rows[j].h >= 12.6 && rows[j].toks.length <= 4) continue;
+    rows[j].toks.forEach(function(t){ toks.push(t); });
+  }
+  return detectColumns({ toks:toks });
+}
+function isHeaderText(t){ return /검사항목|검사종목|금회결과|기준범위|정상범위|참고치/.test(t); }
+/* 결과 칸에 들어갈 수 있는 값인지 — 설명 문장이 항목으로 새는 것을 막는다 */
+function isValueLike(v){
+  var s = String(v == null ? '' : v).trim();
+  if(!s) return false;
+  if(/^[-+]?\d[\d.,]*(\s*[~/]\s*[-+]?\d[\d.,]*)*$/.test(s)) return true;
+  if(/^(정상|이상없음|특이소견\s*없음|정상범위|유소견|음성|양성|양성\(\d\+\)|음성\(-\)|양성\(\+\)|약양성|\+-|[-+]{1,4}|미검|미시행|미실시|해당없음|해당안됨|결과지\s*참조|정상\s*A|정상\s*B|A|B|N\/A|불검출|추적요망)$/.test(s)) return true;
+  if(/K-?TIRADS|LI-?RADS/i.test(s)) return true;
+  if(s.length <= 12 && /(정상|음성|양성|유소견)/.test(s)) return true;
+  return false;
+}
+
 function parsePdfPage(rows, pageNo){
-  var items = [], notes = [], section = '', headerSeen = false, band = null;
-  var curNote = null, pastVals = 0, pastRows = [];
+  var items = [], notes = [], section = '', band = null;
+  var curNote = null, pastRows = [];
+  function startNote(title){
+    var t = String(title || '').replace(/^[▣▶■◆●*]+\s*/, '').trim();
+    if(!t || /^소견$/.test(t)) t = '소견';
+    curNote = { title:t.slice(0, 40), lines:[] };
+    notes.push(curNote);
+  }
+  function addNoteLine(txt){
+    if(!curNote) startNote('소견');
+    curNote.lines.push(txt);
+  }
   for(var i = 0; i < rows.length; i++){
     var r = rows[i];
     if(!r.toks.length) continue;
-    var first = r.toks[0];
     var joined = rowText(r);
-    var looksTitle = (r.h >= 12.6 && r.toks.length <= 4 && joined.length <= 40);
-    if(looksTitle && !/[~]/.test(joined)){
+    if(/^TTL\d|^[0-9/]+$/.test(joined)) continue;
+    if(r.h >= 12.6 && r.toks.length <= 4 && joined.length <= 40 && !/[~]/.test(joined)){
       section = joined.replace(/\s+/g, ' ').trim();
       curNote = null;
       continue;
     }
-    var cols = detectColumns(r);
-    if(cols){ band = bandBoundaries(cols); headerSeen = true; curNote = null; continue; }
+    if(isHeaderText(joined)){
+      var hc = detectColumnsWindow(rows, i);
+      if(hc){ band = bandBoundaries(hc); curNote = null; continue; }
+    }
+    var isBullet = /^[▣▶■◆●*]/.test(joined);
     if(!band){
-      /* 표 이전: 소견 블록만 수집 */
-      if(/^[▣▶■◆●*]/.test(joined)){
-        var t0 = joined.replace(/^[▣▶■◆●*]+\s*/, '');
-        if(/^소견/.test(t0) && t0.length < 8){ curNote = { title:'소견', lines:[] }; notes.push(curNote); }
-        else { curNote = { title:t0.split('*')[0].trim().slice(0, 40) || '소견', lines:[] }; notes.push(curNote); }
-      }else if(curNote){ curNote.lines.push(joined); }
+      if(isBullet) startNote(joined);
+      else if(curNote) addNoteLine(joined);
       continue;
     }
     var parts = splitByBand(r, band);
@@ -1142,55 +1223,39 @@ function parsePdfPage(rows, pageNo){
     var curVal = joinToks(parts.cur, ' ');
     var refVal = joinToks(parts.ref, ' ');
     var pastVal = joinToks(parts.past, ' ');
-    if(!name){
-      /* 이름 없이 값만 있는 줄 = 표 바깥 문구 */
-      if(/^[▣▶■◆●*]/.test(joined)){
-        curNote = { title:joined.replace(/^[▣▶■◆●*]+\s*/, '').slice(0, 40) || '소견', lines:[] };
-        notes.push(curNote);
-      }else if(curNote){ curNote.lines.push(joined); }
+    if(!curVal && !pastVal){
+      if(isBullet || /^[▣▶■◆●*]/.test(name)) startNote(isBullet ? joined : name);
+      else if(curNote && name) addNoteLine(name);
       continue;
     }
-    if(!curVal && !pastVal){
-      if(/^[▣▶■◆●*]/.test(name) || name.length > 0){
-        if(curNote && name.length < 30 && /^(소견|관찰|진단|기타)/.test(name) === false && notes.length && notes[notes.length - 1] === curNote && curNote.lines.length === 0 && curNote.title === '소견'){
-          curNote.lines.push(joined);
-        }
-      }
+    if(!name) continue;
+    if(name.length > 30 || /[:：]$/.test(name) || (!isValueLike(curVal) && !isValueLike(pastVal))){
+      addNoteLine(joined);
       continue;
     }
     var su = splitUnit(refVal);
-    var it = {
-      section:section,
-      name:name,
-      value:curVal,
-      unit:su.unit,
-      ref:su.ref,
-      flag:'',
-      note:'',
-      page:pageNo
-    };
-    if(curNote && curNote.title && curNote.title !== '소견'){
-      var key0 = normKey(curNote.title);
-      if(key0 && normKey(name).indexOf(key0) >= 0 || (key0 && key0.indexOf(normKey(name)) === 0)){
-        it.note = curNote.lines.join(' ').replace(/\s+/g, ' ').trim();
-      }
-    }
+    var it = { section:section, name:name, value:curVal, unit:su.unit, ref:su.ref, flag:'', note:'', page:pageNo };
     items.push(it);
-    if(pastVal && num(pastVal) != null){ pastVals++; pastRows.push({ name:name, value:pastVal, ref:su.ref, unit:su.unit, section:section }); }
+    if(pastVal && num(pastVal) != null){
+      pastRows.push({ name:name, value:pastVal, ref:su.ref, unit:su.unit, section:section });
+    }
   }
-  /* ▣ 블록 → 항목 note 매칭 */
+  /* ▣ 블록을 같은 이름의 항목 note 로 */
   notes.forEach(function(n){
     if(!n.lines.length) return;
-    var nkTitle = normKey(n.title).replace(/^소견/, '');
     var body = n.lines.join(' ').replace(/\s+/g, ' ').trim();
-    var hit = null;
+    var nkTitle = normKey(n.title);
+    if(!nkTitle || nkTitle === '소견') return;
     for(var j = 0; j < items.length; j++){
       var kn = normKey(items[j].name);
-      if(kn && (kn === nkTitle || kn.indexOf(nkTitle) === 0 || nkTitle.indexOf(kn) === 0)){ hit = items[j]; break; }
+      if(kn && (kn === nkTitle || kn.indexOf(nkTitle) === 0 || nkTitle.indexOf(kn) === 0)){
+        if(!items[j].note) items[j].note = body;
+        n.used = true;
+        break;
+      }
     }
-    if(hit && !hit.note) hit.note = body;
   });
-  return { items:items, notes:notes, section:section, headerSeen:headerSeen, pastRows:pastRows };
+  return { items:items, notes:notes, section:section, headerSeen:!!band, pastRows:pastRows };
 }
 
 /* 문서 전체 텍스트(PDF 1차 추출) */
@@ -1225,14 +1290,23 @@ function pdfMeta(text){
   var hos = '';
   lines.forEach(function(l){
     if(hos) return;
-    if(/병원|의원|건강증진|검진센터|클리닉/.test(l) && l.length <= 40 && !/^\d/.test(l) && !/전화|예약|방문/.test(l)){
-      if(/건강관리협회|병원|검진센터/.test(l)) hos = l;
-    }
+    if(!/병원|의원|건강증진|검진센터|클리닉/.test(l)) return;
+    if(l.length > 60 || /^\d/.test(l) || /전화|예약|방문|홈페이지|상담/.test(l)) return;
+    var cand = l.replace(/\s*원\s*장.*$/, '').replace(/\s{2,}/g, ' ').trim();
+    if(/건강관리협회|검진센터/.test(cand)) hos = cand;
   });
+  if(!hos){
+    lines.some(function(l){
+      var cand = l.replace(/\s*원\s*장.*$/, '').trim();
+      if(/병원$|의원$/.test(cand) && cand.length <= 24){ hos = cand; return true; }
+      return false;
+    });
+  }
   meta.hospital = hos;
 
-  var vm = t.match(/[■▣]\s*(정상\s*A|정상\s*B|정상A|정상B|일반\s*질환의심|[가-힣·]{2,12}질환의심|유질환자)/);
-  if(vm) meta.verdict = vm[1].replace(/\s+/g, '');
+  var flat = t.replace(/\s+/g, '');
+  var vm = flat.match(/■(정상[AB]|[가-힣]{2,10}질환의심|유질환자|정상)/);
+  if(vm) meta.verdict = vm[1];
 
   var sm = t.match(/종합\s*소견([\s\S]{0,1200})/);
   if(sm){
@@ -1241,7 +1315,8 @@ function pdfMeta(text){
       return s && /^[*■▣▶\-·]/.test(s);
     }).slice(0, 14);
   }
-  if(/국가건강검진|단체검진|일반건강검진/.test(t)) meta.examType = '국가건강검진';
+  if(/국가건강검진|단체검진|일반건강검진|건강검진\s*결과통보서/.test(t)) meta.examType = '국가건강검진';
+  else if(/종합건강검진|종합검진/.test(t)) meta.examType = '종합건강검진';
   return meta;
 }
 
@@ -1296,6 +1371,14 @@ function parsePdfFile(file, onProgress){
         if(seen[k]) return;
         seen[k] = 1; uniq.push(it);
       });
+      /* 텍스트가 거의 없는 페이지 = 이미지(스캔) 페이지 */
+      var imagePages = [];
+      allTextParts.forEach(function(tx, idx){
+        if(String(tx).replace(/\s/g, '').length < 24) imagePages.push(idx + 1);
+      });
+      if(imagePages.length){
+        step('이미지 페이지 ' + imagePages.join(', ') + '쪽 — 사진 AI 분석으로 보완할 수 있습니다', 95);
+      }
       var fullText = allTextParts.join('\n');
       var meta = pdfMeta(fullText);
       var pastRows = [];
@@ -1307,7 +1390,7 @@ function parsePdfFile(file, onProgress){
           examDate: meta.examDate || todayISO(),
           hospital: meta.hospital || 'PDF 결과지',
           examType: meta.examType || '건강검진',
-          title: (yearOf(meta.examDate) || '') + '년 건강검진',
+          title: (yearOf(meta.examDate) || '') + '년 ' + (meta.examType || '건강검진'),
           verdict: meta.verdict || '',
           summary: meta.summary,
           channel:'pdf',
@@ -1332,6 +1415,22 @@ function parsePdfFile(file, onProgress){
           });
         }
       }
+      if(recs[0]){
+        var noteList = [];
+        if(meta.summary && meta.summary.length){
+          noteList.push({ title:'종합소견', body:meta.summary.join('\n') });
+        }
+        pageResults.forEach(function(pr){
+          (pr.notes || []).forEach(function(n){
+            if(n.used || !n.lines.length) return;
+            var body = n.lines.join(' ').replace(/\s+/g, ' ').trim();
+            if(body.length < 4) return;
+            if(noteList.some(function(x){ return x.body === body; })) return;
+            noteList.push({ title:n.title === '소견' ? '검사 소견' : n.title, body:body });
+          });
+        });
+        recs[0].notes = noteList.slice(0, 12);
+      }
       step('분석 완료 — ' + (recs[0] ? recs[0].items.length : 0) + '개 항목', 100);
       return {
         kind:'pdf',
@@ -1341,6 +1440,7 @@ function parsePdfFile(file, onProgress){
         pages: total,
         parsedPages: parsedPages,
         itemCount: recs[0] ? recs[0].items.length : 0,
+        imagePages: imagePages,
         log: log
       };
     });
@@ -1845,7 +1945,13 @@ function mergeRecords(list){
     if(!r) return;
     var y = r.year || yearOf(r.examDate) || '';
     var k = y || ('x' + order.length);
-    if(!byYear[k]){ byYear[k] = { rec:JSON.parse(JSON.stringify(r)), names:{} }; order.push(k); }
+    if(!byYear[k]){
+      var clone = JSON.parse(JSON.stringify(r));
+      clone.items = [];
+      clone.notes = clone.notes || [];
+      byYear[k] = { rec:clone, names:{} };
+      order.push(k);
+    }
     var tgt = byYear[k];
     if(r.examDate && !tgt.rec.examDate) tgt.rec.examDate = r.examDate;
     if(r.hospital && !tgt.rec.hospital) tgt.rec.hospital = r.hospital;
@@ -1969,57 +2075,63 @@ function sparkline(vals, w, h, color){
 }
 function lineChart(points, ref, opts){
   opts = opts || {};
-  var W = 340, H = 200, L = 38, R = 16, T = 14, B = 30;
+  var W = Math.max(240, opts.w || 340), H = Math.max(150, opts.h || 210);
+  var L = 42, R = 18, T = 18, B = 30;
   var vals = points.map(function(p){ return p.v; }).filter(function(v){ return v != null; });
   if(!vals.length) return '<div class="muted tiny" style="padding:30px 0;text-align:center">표시할 수치가 없습니다</div>';
   var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
   if(ref && ref.lo != null) lo = Math.min(lo, ref.lo);
-  if(ref && ref.hi != null) hi = Math.max(hi, Math.min(ref.hi, hi + (hi - lo) * 0.6 + 1));
+  if(ref && ref.hi != null && ref.hi > lo) hi = Math.max(hi, Math.min(ref.hi, hi + (hi - lo) * 0.9 + 1));
   if(hi === lo){ hi = lo + Math.abs(lo || 1) * 0.2 + 1; }
-  var padY = (hi - lo) * 0.14;
+  var padY = (hi - lo) * 0.16;
   lo -= padY; hi += padY;
+  var range = hi - lo;
   var n = points.length;
-  var xAt = function(i){ return n === 1 ? W / 2 : L + (W - L - R) * (i / (n - 1)); };
-  var yAt = function(v){ return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
-  var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="추이 차트">';
-  out += '<defs><linearGradient id="gBand" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0f9d76" stop-opacity=".13"/><stop offset="100%" stop-color="#0f9d76" stop-opacity=".05"/></linearGradient>' +
-         '<linearGradient id="gFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4a48e8" stop-opacity=".22"/><stop offset="100%" stop-color="#4a48e8" stop-opacity="0"/></linearGradient></defs>';
+  var xAt = function(i){ return n === 1 ? L + (W - L - R) / 2 : L + (W - L - R) * (i / (n - 1)); };
+  var yAt = function(v){ return T + (H - T - B) * (1 - (v - lo) / range); };
+  var gid = 'c' + Math.random().toString(36).slice(2, 8);
+  var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="추이 차트">';
+  out += '<defs><linearGradient id="' + gid + 'b" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0f9d76" stop-opacity=".16"/><stop offset="100%" stop-color="#0f9d76" stop-opacity=".05"/></linearGradient>' +
+         '<linearGradient id="' + gid + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4a48e8" stop-opacity=".20"/><stop offset="100%" stop-color="#4a48e8" stop-opacity="0"/></linearGradient></defs>';
   if(ref && ref.lo != null && ref.hi != null && ref.hi > ref.lo){
-    var y1 = yAt(Math.min(ref.hi, hi)), y2 = yAt(Math.max(ref.lo, lo));
-    out += '<rect x="' + L + '" y="' + y1.toFixed(1) + '" width="' + (W - L - R) + '" height="' + Math.max(1, y2 - y1).toFixed(1) + '" fill="url(#gBand)"/>';
-    out += '<line x1="' + L + '" y1="' + y1.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y1.toFixed(1) + '" stroke="#0f9d76" stroke-opacity=".35" stroke-dasharray="3 3"/>';
-    out += '<line x1="' + L + '" y1="' + y2.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y2.toFixed(1) + '" stroke="#0f9d76" stroke-opacity=".35" stroke-dasharray="3 3"/>';
+    var y1 = Math.max(T, yAt(Math.min(ref.hi, hi))), y2 = Math.min(H - B, yAt(Math.max(ref.lo, lo)));
+    if(y2 > y1) out += '<rect x="' + L + '" y="' + y1.toFixed(1) + '" width="' + (W - L - R) + '" height="' + (y2 - y1).toFixed(1) + '" fill="url(#' + gid + 'b)" rx="3"/>';
+    if(yAt(ref.hi) > T && yAt(ref.hi) < H - B) out += '<line x1="' + L + '" y1="' + yAt(ref.hi).toFixed(1) + '" x2="' + (W - R) + '" y2="' + yAt(ref.hi).toFixed(1) + '" stroke="#0f9d76" stroke-opacity=".45" stroke-dasharray="4 3"/>';
+    if(yAt(ref.lo) > T && yAt(ref.lo) < H - B) out += '<line x1="' + L + '" y1="' + yAt(ref.lo).toFixed(1) + '" x2="' + (W - R) + '" y2="' + yAt(ref.lo).toFixed(1) + '" stroke="#0f9d76" stroke-opacity=".45" stroke-dasharray="4 3"/>';
   }
   for(var g = 0; g <= 3; g++){
     var gy = T + (H - T - B) * (g / 3);
-    var gv = hi - (hi - lo) * (g / 3);
+    var gv = hi - range * (g / 3);
     out += '<line x1="' + L + '" y1="' + gy.toFixed(1) + '" x2="' + (W - R) + '" y2="' + gy.toFixed(1) + '" stroke="#eef1f8"/>';
-    out += '<text x="' + (L - 6) + '" y="' + (gy + 3.5).toFixed(1) + '" text-anchor="end" font-size="9" fill="#98a0b8">' + (Math.abs(gv) >= 100 ? Math.round(gv) : (Math.round(gv * 10) / 10)) + '</text>';
+    out += '<text x="' + (L - 8) + '" y="' + (gy + 3.6).toFixed(1) + '" text-anchor="end" font-size="10" fill="#98a0b8">' + esc(fmtAxis(gv, range)) + '</text>';
   }
-  var segs = [], area = '';
-  points.forEach(function(p, i){
-    if(p.v == null) return;
-    segs.push({ x:xAt(i), y:yAt(p.v), p:p, i:i });
-  });
-  if(segs.length){
+  var segs = [];
+  points.forEach(function(p, i){ if(p.v != null) segs.push({ x:xAt(i), y:yAt(p.v), t:p.t, p:p }); });
+  if(segs.length > 1){
     var line = segs.map(function(s, i){ return (i ? 'L' : 'M') + s.x.toFixed(1) + ' ' + s.y.toFixed(1); }).join(' ');
-    area = line + ' L' + segs[segs.length - 1].x.toFixed(1) + ' ' + (H - B) + ' L' + segs[0].x.toFixed(1) + ' ' + (H - B) + ' Z';
-    out += '<path d="' + area + '" fill="url(#gFill)"/>';
-    out += '<path d="' + line + '" fill="none" stroke="#4a48e8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
+    out += '<path d="' + line + ' L' + segs[segs.length - 1].x.toFixed(1) + ' ' + (H - B) + ' L' + segs[0].x.toFixed(1) + ' ' + (H - B) + ' Z" fill="url(#' + gid + 'f)"/>';
+    out += '<path d="' + line + '" fill="none" stroke="#4a48e8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
   }
   points.forEach(function(p, i){
     var x = xAt(i);
-    out += '<text x="' + x.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-size="9.5" fill="#8b93ad">' + esc(p.y) + '</text>';
+    out += '<text x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10.5" font-weight="600" fill="#8b93ad">' + esc(p.y) + '</text>';
     if(p.v == null){
-      out += '<text x="' + x.toFixed(1) + '" y="' + (T + (H - T - B) / 2) + '" text-anchor="middle" font-size="9" fill="#c3c9d8">—</text>';
+      out += '<text x="' + x.toFixed(1) + '" y="' + (T + (H - T - B) / 2) + '" text-anchor="middle" font-size="10" fill="#c3c9d8">—</text>';
       return;
     }
     var y = yAt(p.v);
-    out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.2" fill="#fff" stroke="#4a48e8" stroke-width="2.2"/>';
-    out += '<text x="' + x.toFixed(1) + '" y="' + (y - 9).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a2040">' + esc(fmtNum(p.v)) + '</text>';
+    out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="13" fill="#4a48e8" fill-opacity=".08"/>';
+    out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.4" fill="#fff" stroke="#4a48e8" stroke-width="2.4"/>';
+    out += '<text x="' + x.toFixed(1) + '" y="' + (y - 12).toFixed(1) + '" text-anchor="middle" font-size="11.5" font-weight="750" fill="#1a2040">' + esc(p.t != null ? p.t : fmtNum(p.v)) + '</text>';
   });
   out += '</svg>';
   return out;
+}
+function drawCharts(){
+  var box = document.querySelector('[data-chart]');
+  if(!box || !state._chart) return;
+  var w = box.clientWidth || 340, h = box.clientHeight || 210;
+  box.innerHTML = lineChart(state._chart.points, state._chart.ref, { w:w, h:h });
 }
 
 /* =========================================================================
@@ -2108,32 +2220,36 @@ function homeKpis(rec, prev){
 function homeTasks(rec){
   var out = [];
   if(!rec) return out;
+  var ORDER = { danger:0, warn:1 };
+  var CATW = { image:0, thyroid:1, lipid:2, body:3, urine:4 };
   (rec.items || []).forEach(function(it){
     if(it.flag !== 'danger' && it.flag !== 'warn') return;
     if(!/^(image|thyroid|lipid|body|urine)$/.test(it.cat)) return;
-    if(it.v != null && it.cat === 'body' && !/bodyfat|bmi|waist/.test(it.key)) return;
+    if(it.cat === 'body' && !/bodyfat|bmi|waist|weight/.test(it.key)) return;
+    if(it.cat === 'urine' && it.key !== 'uProt') return;
     var label = it.label || it.name;
+    var note = String(it.note || '').replace(/\s+/g, ' ').trim();
     var msg = '';
-    if(it.cat === 'thyroid' || /초음파|내시경/.test(label)){
-      msg = (it.note || '').split('. ')[0] || '정기 추적검사가 필요합니다.';
+    if(/초음파|내시경/.test(label) || it.cat === 'thyroid'){
+      msg = note || '정기 추적검사가 필요합니다.';
     }else if(it.cat === 'lipid'){
       msg = '식습관·운동 관리와 2~3개월 후 재검을 권고합니다.';
-    }else if(it.key === 'bmi' || it.key === 'bodyfat' || it.key === 'waist'){
+    }else if(it.cat === 'body'){
       msg = '주 4회 30분 이상 운동과 저지방 식사로 정상 범위 유지가 권고됩니다.';
     }else{
-      msg = (it.note || '결과지 소견을 확인해 주세요.');
+      msg = note || '결과지 소견을 확인해 주세요.';
     }
     out.push({
-      flag:it.flag, title:label + ' — ' + (it.value || ''),
-      sub:msg.length > 90 ? msg.slice(0, 88) + '…' : msg,
-      icon:/초음파|내시경/.test(label) ? 'scan' : (it.cat === 'lipid' ? 'droplet' : 'warn')
+      flag:it.flag, title:label + ' — ' + (it.v != null ? fmtVal(it) : it.value),
+      sub:msg.length > 96 ? msg.slice(0, 94) + '…' : msg,
+      icon:/초음파|내시경/.test(label) ? 'scan' : (it.cat === 'lipid' ? 'droplet' : (it.cat === 'body' ? 'activity' : 'warn')),
+      w:(ORDER[it.flag] == null ? 9 : ORDER[it.flag]) * 10 + (CATW[it.cat] == null ? 5 : CATW[it.cat])
     });
   });
   var seen = {};
-  return out.filter(function(t){
-    if(seen[t.title]) return false;
-    seen[t.title] = 1; return true;
-  }).slice(0, 4);
+  out = out.filter(function(t){ if(seen[t.title]) return false; seen[t.title] = 1; return true; });
+  out.sort(function(a, b){ return a.w - b.w; });
+  return out.slice(0, 4);
 }
 function viewHome(){
   var recs = sortedRecords();
@@ -2176,6 +2292,7 @@ function viewHome(){
   }).join('');
 
   var weightSeries = years.map(function(y){ var x = valueForYear('weight', y); return x ? x.v : null; });
+  void weightSeries;
   h += '<section class="hero">' +
     '<div class="hero-top"><div><div class="hero-kicker">최근 검진</div>' +
     '<div class="hero-date">' + ic('clock').replace('<svg', '<svg style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;display:inline-block;vertical-align:-2px"') + ' ' + esc(fmtDateKo(rec.examDate)) + ' · ' + esc(rec.hospitalShort || rec.hospital) + '</div></div>' +
@@ -2188,8 +2305,6 @@ function viewHome(){
     '<button class="hero-btn" data-act="open-record" data-id="' + rec.id + '">' + ic('file') + '결과 자세히</button>' +
     '<button class="hero-btn" data-act="go" data-view="capture">' + ic('upload') + '추가 등록</button>' +
     '</div>' +
-    (weightSeries.filter(function(v){ return v != null; }).length > 1 ?
-      '<div class="hero-spark">' + sparkline(weightSeries.filter(function(v){ return v != null; }), 220, 90, 'rgba(255,255,255,.55)') + '</div>' : '') +
     '</section>';
 
   /* --- kpi --- */
@@ -2198,7 +2313,6 @@ function viewHome(){
       '<div class="kpi-l"><i class="dot ' + flagClass(k.flag) + '"></i>' + esc(k.label) + '</div>' +
       '<div class="kpi-v">' + esc(k.txt) + (k.unit ? '<small>' + esc(k.unit) + '</small>' : '') + '</div>' +
       '<div class="kpi-b">' + (k.delta || '<span class="muted">비교 없음</span>') + '</div>' +
-      (k.spark ? '<div class="kpi-spark">' + k.spark + '</div>' : '') +
       '</div>';
   }).join('') + '</div>';
 
@@ -2218,7 +2332,7 @@ function viewHome(){
       var it = itemOf(rec, k), pv = prev ? itemOf(prev, k) : null;
       if(!it) return '';
       var def = defOf(k);
-      var txt = it.v != null ? fmtNum(it.v) : it.value;
+      var txt = it.v != null ? fmtVal(it) : it.value;
       return '<div class="prow"><div class="prow-l"><i class="dot ' + flagClass(it.flag) + '"></i><span>' + esc(def ? def.label : it.name) + '</span></div>' +
         '<div class="prow-r"><span class="' + valueClass(it.flag) + '">' + esc(txt) + '</span>' +
         (it.unit ? '<small>' + esc(it.unit) + '</small>' : '') + deltaChip(it.v, pv ? pv.v : null, def, 1) + '</div></div>';
@@ -2247,7 +2361,7 @@ function viewHome(){
 
   h += '<div class="sect"><div class="sect-head"><div><div class="sect-kicker">PANELS</div><div class="sect-title">항목별 요약</div></div>' +
     '<button class="btn btn-ghost btn-sm" data-act="go" data-view="compare">전체 비교</button></div>' +
-    '<div class="grid-2"><div class="col" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + panelCards + '</div>' +
+    '<div class="grid-2"><div class="col"><div class="panel-grid">' + panelCards + '</div></div>' +
     '<div class="col"><div class="card pad-s"><div class="sect-kicker" style="margin-bottom:6px">TIMELINE</div>' +
     '<div class="timeline">' + tl + '</div></div>' +
     (fnSummaryCard(rec) || '') + '</div></div></div>';
@@ -2295,7 +2409,7 @@ function keysByCat(cat){
 function cellFor(key, y){
   var it = valueForYear(key, y);
   if(!it) return '<td class="na">—</td>';
-  var txt = it.v != null ? fmtNum(it.v) : it.value;
+  var txt = it.v != null ? fmtVal(it) : it.value;
   var cls = valueClass(it.flag);
   return '<td class="' + cls + '">' + esc(txt) + '</td>';
 }
@@ -2306,7 +2420,7 @@ function cmpTable(cat){
   var head = '<tr><th>항목</th>' + years.map(function(y){
     var r = recordForYear(y);
     return '<th>' + y + '년<span class="cmp-y">' + esc((r && (r.hospitalShort || r.hospital)) || '') + '</span></th>';
-  }).join('') + '<th>참고범위</th></tr>';
+  }).join('') + '<th class="refh">참고범위</th></tr>';
   var rows = '', lastCat = '';
   keys.forEach(function(k){
     if(cat === 'all' && k.cat !== lastCat){
@@ -2326,9 +2440,10 @@ function cmpTable(cat){
       if(it && !unit) unit = it.unit;
       if(it && it.ref && !refTxt) refTxt = it.ref;
     });
-    rows += '<tr><td>' + esc(label) + (unit ? '<span class="cmp-y">' + esc(unit) + '</span>' : '') + '</td>' +
+    rows += '<tr><td>' + esc(label) + (unit ? '<span class="cmp-y">' + esc(unit) + '</span>' : '') +
+      (refTxt ? '<span class="cmp-y ref-inline">참고 ' + esc(refTxt) + '</span>' : '') + '</td>' +
       years.map(function(y){ return cellFor(k.key, y); }).join('') +
-      '<td class="na" style="font-size:11px">' + esc(refTxt || '') + '</td></tr>';
+      '<td class="refc">' + esc(refTxt || '') + '</td></tr>';
   });
   return '<div class="tbl-wrap"><table class="cmp"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' +
     '<div class="tr-legend"><span><i style="background:#0f9d76"></i>정상</span><span><i style="background:#c47b06"></i>주의</span>' +
@@ -2359,18 +2474,23 @@ function viewCompare(){
     var def = defOf(curKey);
     var it0 = null;
     for(var i = 0; i < years.length; i++){ it0 = valueForYear(curKey, years[i]); if(it0) break; }
-    var series = years.map(function(y){ var it = valueForYear(curKey, y); return { y:y, v:it ? it.v : null }; });
+    var series = years.map(function(y){
+      var it = valueForYear(curKey, y);
+      return { y:y, v:it ? it.v : null, t:it ? fmtVal(it) : '' };
+    });
     var ref = null;
     years.forEach(function(y){ var it = valueForYear(curKey, y); if(!ref && it){ var rf = refFor(it); if(rf.rr) ref = rf.rr; } });
-    var first = series.filter(function(s){ return s.v != null; })[0];
-    var last = series.filter(function(s){ return s.v != null; }).slice(-1)[0];
-    var dd = first && last && first !== last ? fmtDelta(first.v, last.v, 1) : null;
+    var pts = series.filter(function(v){ return v.v != null; });
+    var first = pts[0], last = pts.slice(-1)[0];
+    var dd = first && last && pts.length > 1 ? fmtDelta(first.v, last.v, 2) : null;
+    var dTxt = dd ? (dd.v === 0 ? '변화 없음' : (first.y + '→' + last.y + ' ' + dd.txt)) : '';
+    state._chart = { points:series, ref:ref };
     h += '<div class="card chart-card" style="margin-top:2px">' +
       '<div class="chart-head"><div><div class="chart-t">' + esc(def ? def.label : curKey) + (it0 && it0.unit ? ' <span class="tiny muted" style="font-weight:600">' + esc(it0.unit) + '</span>' : '') + '</div>' +
-      '<div class="chart-s">' + (ref ? '초록 띠 = 참고범위 ' + esc((ref.lo != null ? ref.lo : '') + ' ~ ' + (ref.hi != null ? ref.hi : '')) : '참고범위 없음') +
-      (dd ? ' · ' + esc(first.y) + '→' + esc(last.y) + ' ' + esc(dd.txt) : '') + '</div></div>' +
-      (dd ? '<span class="chip ' + (dd.v > 0 ? 'warn' : 'ok') + '">' + esc(dd.txt) + '</span>' : '') + '</div>' +
-      '<div class="chart-box">' + lineChart(series, ref) + '</div>' +
+      '<div class="chart-s">' + (ref ? '초록 영역 = 참고범위 ' + esc((ref.lo != null ? fmtAxis(ref.lo, (ref.hi || 0) - (ref.lo || 0)) : '') + ' ~ ' + (ref.hi != null ? fmtAxis(ref.hi, (ref.hi || 0) - (ref.lo || 0)) : '')) : '참고범위 없음') +
+      (dTxt ? ' · ' + esc(dTxt) : '') + '</div></div>' +
+      (dd && dd.v !== 0 ? '<span class="chip ' + (dd.v > 0 ? 'warn' : 'ok') + '">' + esc(dd.txt) + '</span>' : '') + '</div>' +
+      '<div class="chart-box" data-chart="1"></div>' +
       '<div class="pick-list">' + picks.map(function(p){
         return '<button class="seg-b ' + (p.key === curKey ? 'on' : '') + '" style="height:28px;font-size:11.5px" data-act="pick" data-key="' + esc(p.key) + '">' + esc(p.label) + '</button>';
       }).join('') + '</div></div>';
@@ -2412,7 +2532,7 @@ function viewRecords(){
       (r.attachments.length ? '<span class="chip line">' + r.attachments.length + '개 원본</span>' : '') +
       '</div>' +
       '<div class="rec-items">' + picks.map(function(it){
-        return '<div class="ri"><div class="ri-v ' + valueClass(it.flag) + '">' + esc(it.v != null ? fmtNum(it.v) : it.value) + '</div>' +
+        return '<div class="ri"><div class="ri-v ' + valueClass(it.flag) + '">' + esc(it.v != null ? fmtVal(it) : it.value) + '</div>' +
           '<div class="ri-l">' + esc(it.label || it.name) + '</div></div>';
       }).join('') + '</div></button>';
   });
@@ -2448,7 +2568,7 @@ function openRecord(id){
     body += '<div class="sect" style="margin-top:16px"><div class="sect-kicker" style="margin-bottom:6px">' + esc(s) + '</div><div class="card" style="padding:2px 14px">';
     map[s].forEach(function(it){
       body += '<div class="kv"><div class="kv-k">' + esc(it.label || it.name) + '</div>' +
-        '<div class="kv-v ' + valueClass(it.flag) + '">' + esc(it.v != null ? fmtNum(it.v) : it.value) + (it.unit ? ' <span class="tiny muted">' + esc(it.unit) + '</span>' : '') + '</div></div>';
+        '<div class="kv-v ' + valueClass(it.flag) + '">' + esc(it.v != null ? fmtVal(it) : it.value) + (it.unit ? ' <span class="tiny muted">' + esc(it.unit) + '</span>' : '') + '</div></div>';
       if(it.note) body += '<div class="tiny muted" style="padding:0 0 8px;line-height:1.55">' + esc(it.note) + '</div>';
     });
     body += '</div></div>';
@@ -2748,8 +2868,8 @@ function render(){
   var view = $('#view');
   view.innerHTML = html;
   view.scrollTop = 0;
-  if(v === 'compare'){ window.scrollTo({ top:0, behavior:'instant' in window ? 'instant' : 'auto' }); }
   bindView();
+  if(v === 'compare') drawCharts();
 }
 function bindView(){
   var dz = $('#dropZone');
@@ -3068,6 +3188,11 @@ function boot(){
     syncPull(true);
   }
 }
+var __rz = null;
+window.addEventListener('resize', function(){
+  clearTimeout(__rz);
+  __rz = setTimeout(function(){ if(currentView() === 'compare') drawCharts(); }, 160);
+});
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 
