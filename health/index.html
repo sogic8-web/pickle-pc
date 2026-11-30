@@ -1661,7 +1661,14 @@ function friendlyAIError(err, eng){
   if(err && err.name === 'AIError'){
     if(err.status === 401) return n + ' API 키가 올바르지 않습니다(401). 설정에서 확인해 주세요.';
     if(err.status === 403) return n + ' 키로는 이 모델을 쓸 수 없습니다(403). 다른 엔진을 선택해 보세요.';
-    if(err.status === 404) return n + ' 모델을 찾을 수 없습니다(404). 다른 엔진을 선택해 보세요.';
+    if(err.status === 404){
+      var detail = '';
+      try{
+        var jb = JSON.parse(err.body || '{}');
+        if(jb && jb.error && jb.error.message) detail = ' [' + String(jb.error.message).slice(0, 100) + ']';
+      }catch(e){ }
+      return n + ' 모델을 찾을 수 없습니다(404). 다른 엔진을 선택해 보세요.' + detail;
+    }
     if(err.status === 413) return '파일이 너무 큽니다(413). 사진을 나눠서 올려 주세요.';
     if(err.status === 429) return n + ' 사용 한도를 넘었습니다(429). 잠시 뒤 다시 시도해 주세요.';
     if(err.status === 504) return n + ' 응답이 시간 안에 오지 않았습니다. 잠시 뒤 다시 시도해 주세요.';
@@ -1675,11 +1682,38 @@ function friendlyAIError(err, eng){
 
 /* ------------------------------ Groq ------------------------------ */
 var GROQ_VISION = ['meta-llama/llama-4-maverick-17b-128e-instruct', 'meta-llama/llama-4-scout-17b-16e-instruct'];
-var GROQ_TEXT = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant'];
+var GROQ_TEXT = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant', 'qwen/qwen3-32b', 'openai/gpt-oss-20b'];
+function groqPickModels(key, isVision){
+  return fetchJSON('https://api.groq.com/openai/v1/models', {
+    headers:{ Authorization:'Bearer ' + key }
+  }, 15000).then(function(r){
+    if(!r || !r.ok || !r.json || !Array.isArray(r.json.data)) return [];
+    var ids = r.json.data.map(function(m){ return m && m.id || ''; }).filter(function(id){
+      return id && !/whisper|tts|guard|safeguard|prompt-guard|embed|orpheus/i.test(id);
+    });
+    var score = function(id){
+      var s = 0;
+      if(isVision){
+        if(/llama-4|maverick|scout|vision/i.test(id)) s += 20;
+        else return -100;
+      }else{
+        if(/llama-3\.3.*70b/i.test(id)) s += 12;
+        if(/gpt-oss-120b/i.test(id)) s += 11;
+        if(/qwen3-32b/i.test(id)) s += 9;
+        if(/gpt-oss-20b/i.test(id)) s += 8;
+        if(/llama-3\.1.*8b/i.test(id)) s += 7;
+        if(/llama-4/i.test(id)) s += 6;
+        if(/compound/i.test(id)) s += 2;
+      }
+      return s;
+    };
+    return ids.filter(function(id){ return score(id) > -50; }).sort(function(a, b){ return score(b) - score(a); });
+  }).catch(function(){ return []; });
+}
 function groqPost(body, key, timeout){
   return fetchJSON('https://api.groq.com/openai/v1/chat/completions', {
     method:'POST',
-    headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key },
+    headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + String(key || '').trim() },
     body:JSON.stringify(body)
   }, timeout || 50000);
 }
@@ -1727,10 +1761,18 @@ function groqVision(dataUrls, key, onProgress){
   var content = [{ type:'text', text:VISION_HINT }].concat(dataUrls.slice(0, 4).map(function(u){
     return { type:'image_url', image_url:{ url:u } };
   }));
-  var i = 0, lastErr = null;
+  var list = GROQ_VISION.slice(), i = 0, discovered = false, lastErr = null;
   function next(){
-    if(i >= GROQ_VISION.length) return Promise.reject(lastErr || new AIError(500, 'vision failed'));
-    var model = GROQ_VISION[i++];
+    if(i >= list.length){
+      if(discovered) return Promise.reject(lastErr || new AIError(500, 'vision failed'));
+      discovered = true;
+      return groqPickModels(key, true).then(function(found){
+        found.forEach(function(id){ if(list.indexOf(id) < 0) list.push(id); });
+        if(i >= list.length) return Promise.reject(lastErr || new AIError(500, 'vision failed'));
+        return next();
+      });
+    }
+    var model = list[i++];
     if(onProgress) onProgress('Groq 비전 ' + model.split('/').pop() + '…');
     return groqChatWithRetry({
       model:model, temperature:0.05, max_tokens:6144,
@@ -1750,12 +1792,21 @@ function groqVision(dataUrls, key, onProgress){
   return next();
 }
 function groqTextModel(text, key, onProgress){
-  var i = 0, lastErr = null, chunks = splitChunks(text, 5000);
+  var chunks = splitChunks(text, 5000);
   function runChunk(ci, acc){
     if(ci >= chunks.length) return Promise.resolve(acc);
+    var list = GROQ_TEXT.slice(), i = 0, discovered = false, lastErr = null;
     function next(){
-      if(i >= GROQ_TEXT.length) return Promise.reject(lastErr || new AIError(500, 'text failed'));
-      var model = GROQ_TEXT[i++];
+      if(i >= list.length){
+        if(discovered) return Promise.reject(lastErr || new AIError(500, 'text failed'));
+        discovered = true;
+        return groqPickModels(key, false).then(function(found){
+          found.forEach(function(id){ if(list.indexOf(id) < 0) list.push(id); });
+          if(i >= list.length) return Promise.reject(lastErr || new AIError(500, 'text failed'));
+          return next();
+        });
+      }
+      var model = list[i++];
       if(onProgress) onProgress('Groq 텍스트 ' + model + '…');
       return groqChatWithRetry({
         model:model, temperature:0.05, max_tokens:6144,
