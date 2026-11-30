@@ -627,6 +627,8 @@ var DEFS = [
   {key:'weight', label:'체중', cat:'body', unit:'kg', dir:'mid', aliases:['체중','몸무게','weight','체중kg']},
   {key:'height', label:'신장', cat:'body', unit:'cm', dir:'neutral', aliases:['신장','키','height','신장cm']},
   {key:'bmi', label:'체질량지수(BMI)', cat:'body', unit:'kg/m²', ref:'18.5 ~ 24.9', dir:'high', aliases:['체질량지수','bmi','체질량','비만도','체질량지수bmi']},
+  {key:'weightInBody', label:'체중(InBody770)', cat:'body', unit:'kg', dir:'neutral', detailOnly:true, aliases:['체중inbody770','체중인바디770','체중inbody']},
+  {key:'bmiInBody', label:'체질량지수(InBody770)', cat:'body', unit:'kg/m²', dir:'neutral', detailOnly:true, aliases:['체질량지수inbody770','bmi인바디770','체질량지수inbody']},
   {key:'waist', label:'허리둘레', cat:'body', unit:'cm', ref:'남 90 미만', dir:'high', aliases:['허리둘레','허리','waist','복부둘레','허리둘레cm복부비만']},
   {key:'bodyfat', label:'체지방률', cat:'body', unit:'%', ref:'10.0 ~ 20.0', dir:'high', aliases:['체지방률','체지방율','체지방','bodyfat','body fat','체성분검사체지방율']},
   {key:'fatMass', label:'체지방량', cat:'body', unit:'kg', dir:'high', aliases:['체지방량','체지방kg','fatmass']},
@@ -2392,6 +2394,7 @@ function keysByCat(cat){
   var out = [];
   Object.keys(present).forEach(function(k){
     var d = defOf(k);
+    if(d && d.detailOnly) return;
     var itemCat = d ? d.cat : null;
     if(!itemCat){
       state.records.forEach(function(r){
