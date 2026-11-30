@@ -2813,12 +2813,12 @@ async function extractPdf(file, onProgress){
     }
   }
   var text = lines.join('\n').trim();
-  if(text.replace(/[|\s\[\]Page0-9]/g, '').length >= 50){
+  if(text.replace(/[\s|\[\]Page\d]/g, '').length >= 50){
     return { kind:'text', text:text.slice(0, 26000) };
   }
   /* 이미지 PDF — 페이지 렌더 */
   var imgs = [];
-  var renderPages = Math.min(pdf.numPages || 1, 4);
+  var renderPages = Math.min(pdf.numPages || 1, 8);
   for(var q=1; q<=renderPages; q++){
     if(onProgress) onProgress('스캔 PDF ' + q + '/' + renderPages + '쪽 이미지 변환…');
     var pg = await pdf.getPage(q);
@@ -3074,7 +3074,17 @@ async function geminiGenerate(parts, key, onProgress){
 async function analyzeGeminiFile(file, key, onProgress){
   var isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
   var parts;
-  if(isPdf){
+  if(isPdf && file.size > 12 * 1024 * 1024){
+    /* 12MB 초과 PDF는 원본 대신 페이지 이미지/텍스트로 나누어 전송 */
+    var ex = await extractPdf(file, onProgress);
+    if(ex.kind === 'text'){
+      parts = [{ text:AI_SYSTEM_PROMPT + '\n\n' + TEXT_HINT + ex.text }];
+    } else {
+      parts = [{ text:AI_SYSTEM_PROMPT + '\n\n' + VISION_HINT }].concat(ex.images.slice(0, 6).map(function(u){
+        return { inline_data:{ mime_type:'image/jpeg', data:u.split(',')[1] } };
+      }));
+    }
+  } else if(isPdf){
     if(onProgress) onProgress('PDF를 Gemini로 보내는 중…');
     var b64 = (await fileToDataURL(file)).split(',')[1];
     parts = [{ text:AI_SYSTEM_PROMPT + '\n\n' + VISION_HINT }, { inline_data:{ mime_type:'application/pdf', data:b64 } }];
@@ -3160,7 +3170,15 @@ async function analyzeOneFile(file, eng, key, onProgress){
     if(pdf.kind === 'text') return await analyzeGroqTextMulti(pdf.text, key, onProgress);
     onProgress && onProgress('스캔 PDF · 비전 인식 중…');
     try{
-      return await analyzeGroqVision(pdf.images, key, onProgress);
+      /* 페이지가 많으면 3장씩 나눠 읽고 연도 기준으로 합칩니다 */
+      var groups = [];
+      for(var gi=0; gi<pdf.images.length; gi+=3) groups.push(pdf.images.slice(gi, gi+3));
+      var acc = [];
+      for(var g=0; g<groups.length; g++){
+        if(g) await sleep(1200);
+        acc.push(await analyzeGroqVision(groups[g], key, onProgress));
+      }
+      return mergeExtracted(acc);
     }catch(e){
       if(e && e.status === 401) throw e;
       onProgress && onProgress('비전 실패 → 글자 인식(OCR)으로 전환…');
