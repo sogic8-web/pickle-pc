@@ -796,6 +796,23 @@ function loadCfg(){
   if(!state.cfg.token){
     try{ var t = localStorage.getItem(LS_TOKEN); if(t) state.cfg.token = t; }catch(e){}
   }
+  /* v2에서 쓰던 AI 키·토큰은 이어받는다(기록 데이터는 초기화 상태 유지) */
+  try{
+    if(!localStorage.getItem(LS_CFG)){
+      var oldRaw = localStorage.getItem('pickleHealth.cfg.v1');
+      if(oldRaw){
+        var old = JSON.parse(oldRaw) || {};
+        if(old.engine) state.cfg.engine = old.engine;
+        if(old.groqKey) state.cfg.groqKey = old.groqKey;
+        if(old.geminiKey) state.cfg.geminiKey = old.geminiKey;
+        if(old.openaiKey) state.cfg.openaiKey = old.openaiKey;
+        if(old.token) state.cfg.token = old.token;
+        if(typeof old.autoSync === 'boolean') state.cfg.autoSync = old.autoSync;
+        if(old.lastSync) state.cfg.lastSync = old.lastSync;
+        saveCfg();
+      }
+    }
+  }catch(e){}
 }
 function saveCfg(){
   try{ localStorage.setItem(LS_CFG, JSON.stringify(state.cfg)); }catch(e){}
