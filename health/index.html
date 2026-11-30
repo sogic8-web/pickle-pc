@@ -581,6 +581,17 @@ function loadLocal(){
     var t = localStorage.getItem(LS_TOKEN);
     if(t) state.cfg.token = t;
   }catch(e){ }
+  /* v3 설정(AI 키·엔진) 이어받기 — 토큰 저장 키는 v3와 동일 */
+  try{
+    if(!localStorage.getItem(LS_CFG)){
+      var c3 = JSON.parse(localStorage.getItem('pickleHealth.v3.cfg') || 'null');
+      if(c3){
+        if(c3.engine) state.cfg.engine = c3.engine;
+        if(c3.aiKey) state.cfg.aiKey = Object.assign({}, state.cfg.aiKey, c3.aiKey);
+        saveCfg();
+      }
+    }
+  }catch(e){ }
 }
 function saveLocal(){
   try{ localStorage.setItem(LS_DATA, JSON.stringify({ schema:SCHEMA, updatedAt:new Date().toISOString(), records: state.records })); }catch(e){ }
