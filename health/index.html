@@ -3052,17 +3052,37 @@ function renderTop(){
   if(qa) qa.style.display = currentView() === 'capture' ? 'none' : '';
 }
 function render(){
+  var v = currentView();
+  var view = $('#view');
+  var sameView = state._lastView === v;
+  var prevY = sameView && view ? view.scrollTop : 0;
+  var prevWinY = sameView ? (window.scrollY || 0) : 0;
+  var segEl = sameView && view ? view.querySelector('.seg') : null;
+  var pickEl = sameView && view ? view.querySelector('.pick-list') : null;
+  var prevSeg = segEl ? segEl.scrollLeft : 0;
+  var prevPick = (pickEl && state._lastCat === state.compareCat) ? pickEl.scrollLeft : 0;
+  state._lastView = v;
+  state._lastCat = state.compareCat;
+
   renderTop();
   renderNav();
-  var v = currentView();
   var html = v === 'home' ? viewHome()
     : v === 'compare' ? viewCompare()
     : v === 'records' ? viewRecords()
     : v === 'capture' ? viewCapture()
     : viewSettings();
-  var view = $('#view');
   view.innerHTML = html;
-  view.scrollTop = 0;
+  if(sameView){
+    view.scrollTop = prevY;
+    window.scrollTo(0, prevWinY);
+    var nSeg = view.querySelector('.seg');
+    var nPick = view.querySelector('.pick-list');
+    if(nSeg) nSeg.scrollLeft = prevSeg;
+    if(nPick) nPick.scrollLeft = prevPick;
+  }else{
+    view.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
   bindView();
   if(v === 'compare') drawCharts();
 }
