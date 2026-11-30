@@ -680,8 +680,8 @@ var DEFS = [
   {key:'vascAge', label:'혈관나이', cat:'pressure', unit:'세', dir:'high', aliases:['혈관나이','동맥나이']},
   /* --- 지질 --- */
   {key:'tc', label:'총콜레스테롤', cat:'lipid', unit:'mg/dL', ref:'0 ~ 199', dir:'high', aliases:['총콜레스테롤','콜레스테롤','totalcholesterol','tchol','tc']},
-  {key:'ldl', label:'LDL 콜레스테롤', cat:'lipid', unit:'mg/dL', ref:'0 ~ 129', dir:'high', aliases:['ldl콜레스테롤','ldl','저밀도콜레스테롤','저밀도지단백','ldlcholesterol','ldl콜레스테롤계산식']},
-  {key:'hdl', label:'HDL 콜레스테롤', cat:'lipid', unit:'mg/dL', ref:'40 ~ 60', dir:'low', aliases:['hdl콜레스테롤','hdl','고밀도콜레스테롤','고밀도지단백','hdlcholesterol']},
+  {key:'ldl', label:'LDL 콜레스테롤', cat:'lipid', unit:'mg/dL', ref:'0 ~ 129', dir:'high', aliases:['ldl콜레스테롤','ldl','저밀도콜레스테롤','저밀도지단백','저밀도지질단백콜레스테롤','ldlcholesterol','ldl콜레스테롤계산식']},
+  {key:'hdl', label:'HDL 콜레스테롤', cat:'lipid', unit:'mg/dL', ref:'40 ~ 60', dir:'low', aliases:['hdl콜레스테롤','hdl','고밀도콜레스테롤','고밀도지단백','고밀도지질단백콜레스테롤','hdlcholesterol']},
   {key:'tg', label:'중성지방', cat:'lipid', unit:'mg/dL', ref:'0 ~ 149', dir:'high', aliases:['중성지방','트리글리세라이드','triglyceride','tg','중성지질','지질트리글리세라이드']},
   {key:'crp', label:'C-반응성단백(CRP)', cat:'lipid', unit:'mg/dL', ref:'0 ~ 0.5', dir:'high', aliases:['c반응성단백질','crp','고감도c반응성단백','hscrp','c반응성단백','고감도c반응성단백질']},
   {key:'ldh', label:'LDH', cat:'lipid', unit:'IU/L', ref:'0 ~ 250', dir:'high', aliases:['ldh','효소ldh','젖산탈수소효소']},
@@ -692,17 +692,17 @@ var DEFS = [
   {key:'hba1cIfcc', label:'HbA1c-IFCC', cat:'glucose', unit:'mmol/mol', ref:'20 ~ 38', dir:'high', aliases:['hba1cifcc','헤모글로빈a1cifcc']},
   {key:'hba1cEag', label:'HbA1c-eAG', cat:'glucose', unit:'mg/dL', ref:'0 ~ 114', dir:'high', aliases:['hba1ceag','헤모글로빈a1ceag','추산평균포도당']},
   /* --- 간 --- */
-  {key:'ast', label:'AST(SGOT)', cat:'liver', unit:'IU/L', ref:'0 ~ 40', dir:'high', aliases:['ast','ast(sgot)','sgot','아스파르테이트아미노전이효소','astgot']},
-  {key:'alt', label:'ALT(SGPT)', cat:'liver', unit:'IU/L', ref:'0 ~ 35', dir:'high', aliases:['alt','alt(sgpt)','sgpt','알라닌아미노전이효소','altgpt']},
+  {key:'ast', label:'AST(SGOT)', cat:'liver', unit:'IU/L', ref:'0 ~ 40', dir:'high', aliases:['ast','ast(sgot)','sgot','아스파르테이트아미노전이효소','astgot','지오티','ast지오티']},
+  {key:'alt', label:'ALT(SGPT)', cat:'liver', unit:'IU/L', ref:'0 ~ 35', dir:'high', aliases:['alt','alt(sgpt)','sgpt','알라닌아미노전이효소','altgpt','지피티','alt지피티']},
   {key:'ggt', label:'γ-GTP', cat:'liver', unit:'IU/L', ref:'0 ~ 69', dir:'high', aliases:['γgtp','ggt','rgtp','감마지티피','감마gtp','감마글루타밀전이효소','γgtprgtp']},
   {key:'alp', label:'ALP', cat:'liver', unit:'IU/L', ref:'30 ~ 120', dir:'high', aliases:['alp','알칼리포스파타제','알칼리성인산분해효소','alkalinephosphatase','알칼리포스파타제alp']},
   {key:'bil', label:'총빌리루빈', cat:'liver', unit:'mg/dL', ref:'0.2 ~ 1.2', dir:'high', aliases:['총빌리루빈','빌리루빈','tbilirubin','bilirubin','총빌리루빈tbilirubin']},
-  {key:'dbil', label:'직접빌리루빈', cat:'liver', unit:'mg/dL', ref:'0 ~ 0.40', dir:'high', aliases:['직접빌리루빈','dbilirubin','dbil']},
+  {key:'dbil', label:'직접빌리루빈', cat:'liver', unit:'mg/dL', ref:'0 ~ 0.40', dir:'high', aliases:['직접빌리루빈','직접형빌리루빈','dbilirubin','dbil']},
   {key:'ibil', label:'간접빌리루빈', cat:'liver', unit:'mg/dL', ref:'0.21 ~ 1.00', dir:'high', aliases:['간접빌리루빈','ibilirubin','ibil']},
   {key:'protein', label:'총단백', cat:'liver', unit:'g/dL', ref:'6.5 ~ 8.3', dir:'low', aliases:['총단백','totalprotein','tprotein','단백']},
   {key:'albumin', label:'알부민', cat:'liver', unit:'g/dL', ref:'3.5 ~ 5.3', dir:'low', aliases:['알부민','albumin']},
   {key:'globulin', label:'글로불린', cat:'liver', unit:'g/dL', ref:'1.2 ~ 4.8', dir:'neutral', aliases:['글로불린','globulin']},
-  {key:'agRatio', label:'A/G 비율', cat:'liver', unit:'', ref:'1.1 ~ 2.6', dir:'neutral', aliases:['agratio','알부민글로불린비율','ag비율']},
+  {key:'agRatio', label:'A/G 비율', cat:'liver', unit:'', ref:'1.1 ~ 2.6', dir:'neutral', aliases:['agratio','알부민글로불린비율','알부민글로불린비','ag비율']},
   /* --- 신장 --- */
   {key:'crea', label:'크레아티닌', cat:'kidney', unit:'mg/dL', ref:'0.60 ~ 1.20', dir:'high', aliases:['크레아티닌','creatinine','crea','혈청크레아티닌','크레아티닌creatinin']},
   {key:'egfr', label:'사구체여과율(eGFR)', cat:'kidney', unit:'mL/min/1.73㎡', ref:'60 이상', dir:'low', aliases:['egfr','사구체여과율','gfr','estimatedgfr','신사구체여과율','신사구체여과율egfr','사구체여과율gfr']},
@@ -716,7 +716,7 @@ var DEFS = [
   {key:'thyNodule', label:'갑상선 결절', cat:'thyroid', unit:'', dir:'text', aliases:['갑상선결절','갑상선유소견','thyroidnodule','ktirads']},
   /* --- 혈액 --- */
   {key:'hb', label:'혈색소(헤모글로빈)', cat:'blood', unit:'g/dL', ref:'13.0 ~ 17.5', dir:'low', aliases:['혈색소','헤모글로빈','hemoglobin','hb','hgb']},
-  {key:'hct', label:'헤마토크리트', cat:'blood', unit:'%', ref:'38 ~ 52', dir:'low', aliases:['헤마토크리트','hematocrit','hct','적혈구용적률']},
+  {key:'hct', label:'헤마토크리트', cat:'blood', unit:'%', ref:'38 ~ 52', dir:'low', aliases:['헤마토크리트','hematocrit','hct','적혈구용적률','적혈구용적','헤마토크리트적혈구용적']},
   {key:'rbc', label:'적혈구수', cat:'blood', unit:'10⁶/μL', ref:'3.6 ~ 5.9', dir:'neutral', aliases:['적혈구수','적혈구','rbc','redbloodcell','적혈구수rbc']},
   {key:'wbc', label:'백혈구수', cat:'blood', unit:'10³/μL', ref:'4.0 ~ 10.8', dir:'neutral', aliases:['백혈구수','백혈구','wbc','whitebloodcell','백혈구수wbc']},
   {key:'plt', label:'혈소판수', cat:'blood', unit:'10³/μL', ref:'124 ~ 400', dir:'neutral', aliases:['혈소판수','혈소판','platelet','plt','혈소판수plt']},
@@ -728,7 +728,7 @@ var DEFS = [
   {key:'lymph', label:'림프구', cat:'blood', unit:'%', ref:'19 ~ 53', dir:'neutral', aliases:['림프구','lym','lymphocyte','림프구lym','림프구lymphocyte']},
   {key:'mono', label:'단핵구', cat:'blood', unit:'%', ref:'3.4 ~ 9.0', dir:'neutral', aliases:['단핵구','mon','monocyte','단핵구mon','단핵구monocyte']},
   {key:'eos', label:'호산구', cat:'blood', unit:'%', ref:'0 ~ 7.0', dir:'neutral', aliases:['호산구','eso','eosinophil','호산구eso','호산구eosinophil']},
-  {key:'baso', label:'호염기구', cat:'blood', unit:'%', ref:'0 ~ 1.8', dir:'neutral', aliases:['호염기구','bso','basophil','호염기구bso','호염기구basophil']},
+  {key:'baso', label:'호염기구', cat:'blood', unit:'%', ref:'0 ~ 1.8', dir:'neutral', aliases:['호염기구','호염구','bso','basophil','호염기구bso','호염기구basophil']},
   {key:'iron', label:'철', cat:'blood', unit:'μg/dL', ref:'33 ~ 193', dir:'neutral', aliases:['철','철대사검사철','iron']},
   {key:'tsat', label:'철포화도', cat:'blood', unit:'%', ref:'20 ~ 55', dir:'neutral', aliases:['철포화도','철포화도계산식','tsat']},
   {key:'tibc', label:'철결합능', cat:'blood', unit:'μg/dL', ref:'238 ~ 468', dir:'neutral', aliases:['철결합능','tibc']},
@@ -2732,7 +2732,11 @@ function openReview(){
         esc(x.year || yearOf(x.examDate) || ('기록 ' + (i + 1))) + '년 <span style="opacity:.6">' + (x.items || []).length + '</span></button>';
     }).join('') + '</div>';
   }
-  body += '<div class="row-2"><div class="field"><label class="field-l">검진일</label>' +
+  if(!r.examDate && !r.year){
+    body += '<div class="finding warn" style="margin-bottom:10px"><div class="finding-t">검진일이 인식되지 않았습니다</div>' +
+      '<div class="finding-b">아래 검진일(예: 2024-01-01)을 입력해야 연도별 비교에 반영됩니다.</div></div>';
+  }
+  body += '<div class="row-2"><div class="field"><label class="field-l">검진일 (필수)</label>' +
     '<input class="input" type="date" value="' + esc(r.examDate || '') + '" data-rv="examDate"></div>' +
     '<div class="field"><label class="field-l">검진기관</label>' +
     '<input class="input" type="text" value="' + esc(r.hospital || '') + '" data-rv="hospital" placeholder="병원명"></div></div>';
@@ -2774,6 +2778,15 @@ function openReview(){
 function saveReview(){
   var rv = state.review;
   if(!rv) return;
+  for(var ri = 0; ri < rv.records.length; ri++){
+    var chk = rv.records[ri];
+    if(!chk.examDate && !chk.year){
+      rv.idx = ri;
+      renderReview();
+      toast('검진일(또는 연도)을 먼저 입력해 주세요.');
+      return;
+    }
+  }
   var added = 0, merged = 0;
   rv.records.forEach(function(raw){
     var rec = normalizeRecord(raw);
