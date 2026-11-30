@@ -2672,6 +2672,22 @@ function openRecordEdit(id){
   renderRecordEdit();
 }
 
+function openManualCreate(){
+  var today = new Date().toISOString().slice(0, 10);
+  state.editDraft = {
+    isNew: true,
+    id: uid('rec'),
+    examDate: today,
+    hospital: '',
+    verdict: '',
+    title: '',
+    items: [
+      { section:'직접 입력', name:'', value:'', unit:'', ref:'', flag:'unknown', note:'' }
+    ]
+  };
+  renderRecordEdit();
+}
+
 function syncEditDraftFromDom(){
   var ed = state.editDraft;
   if(!ed) return;
@@ -2718,15 +2734,24 @@ function renderRecordEdit(){
       '</div></div>';
   });
   body += '</div>';
-  body += '<div style="margin-top:16px;text-align:right">' +
-    '<button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-act="ed-del-record" data-id="' + esc(ed.id) + '">이 검진기록 전체 삭제</button>' +
+  body += '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' +
+    '<button class="btn btn-ghost btn-sm" data-act="ed-preset" data-preset="basic">+ 혈압·체중</button>' +
+    '<button class="btn btn-ghost btn-sm" data-act="ed-preset" data-preset="lipids">+ 고지혈증 4종</button>' +
+    '<button class="btn btn-ghost btn-sm" data-act="ed-preset" data-preset="liver">+ 혈당·간·신장</button>' +
     '</div>';
+  if(!ed.isNew){
+    body += '<div style="margin-top:16px;text-align:right">' +
+      '<button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-act="ed-del-record" data-id="' + esc(ed.id) + '">이 검진기록 전체 삭제</button>' +
+      '</div>';
+  }
 
   openModal({
-    title:'검진기록 수정',
-    sub:'수치·항목명을 고친 뒤 저장하면 추이 비교에 바로 반영됩니다',
+    title: ed.isNew ? '검진기록 직접 입력' : '검진기록 수정',
+    sub: ed.isNew ? '파일이나 인식이 안 될 때 검진일·병원·항목 수치를 직접 적어 등록합니다' : '수치·항목명을 고친 뒤 저장하면 추이 비교에 바로 반영됩니다',
     body:body,
-    foot:'<button class="btn btn-ghost" data-act="open-record" data-id="' + esc(ed.id) + '">취소</button>' +
+    foot:(ed.isNew
+      ? '<button class="btn btn-ghost" data-act="close-modal">취소</button>'
+      : '<button class="btn btn-ghost" data-act="open-record" data-id="' + esc(ed.id) + '">취소</button>') +
       '<button class="btn btn-primary btn-block" data-act="ed-save">' + ic('check') + '저장</button>'
   });
 }
@@ -2736,38 +2761,45 @@ function saveRecordEdit(){
   var ed = state.editDraft;
   if(!ed) return;
   if(!ed.examDate){ toast('검진일을 입력해 주세요.', 'err'); return; }
-  var r = recordById(ed.id);
-  if(!r) return;
   var cleanItems = ed.items.filter(function(it){ return it.name; }).map(function(it){
-    return { section: it.section, name: it.name, value: it.value, unit: it.unit, ref: it.ref, flag: it.flag, note: it.note };
+    return { section: it.section || '직접 입력', name: it.name, value: it.value, unit: it.unit, ref: it.ref, flag: it.flag, note: it.note };
   });
+  if(ed.isNew && !cleanItems.length){ toast('최소 1개 이상 항목을 입력해 주세요.', 'err'); return; }
+  var r = ed.isNew ? null : recordById(ed.id);
+  if(!ed.isNew && !r) return;
   var norm = normalizeRecord({
-    id: r.id,
+    id: ed.id,
     examDate: ed.examDate,
     year: yearOf(ed.examDate),
-    dateApprox: r.dateApprox,
-    hospital: ed.hospital,
-    examType: r.examType,
-    title: ed.title || (yearOf(ed.examDate) + '년 ' + (r.examType || '건강검진')),
+    dateApprox: r ? r.dateApprox : false,
+    hospital: ed.hospital || '직접 입력',
+    examType: r ? r.examType : '직접 입력',
+    title: ed.title || (yearOf(ed.examDate) + '년 ' + ((r && r.examType) || '건강검진')),
     verdict: ed.verdict,
-    memo: r.memo,
-    channel: r.channel,
-    notes: r.notes,
+    memo: r ? r.memo : '',
+    channel: r ? r.channel : 'manual',
+    notes: r ? r.notes : [],
     items: cleanItems,
-    attachments: r.attachments,
-    createdAt: r.createdAt,
+    attachments: r ? r.attachments : [],
+    createdAt: r ? r.createdAt : new Date().toISOString(),
     updatedAt: new Date().toISOString()
   });
   if(norm){
-    for(var i = 0; i < state.records.length; i++){
-      if(state.records[i].id === r.id){ state.records[i] = norm; break; }
+    if(ed.isNew){
+      state.records.push(norm);
+    }else{
+      for(var i = 0; i < state.records.length; i++){
+        if(state.records[i].id === r.id){ state.records[i] = norm; break; }
+      }
     }
   }
+  var savedId = norm ? norm.id : ed.id;
+  var wasNew = !!ed.isNew;
   state.editDraft = null;
   saveLocal();
   render();
-  openRecord(r.id);
-  toast('검진기록을 수정했습니다.', 'ok');
+  openRecord(savedId);
+  toast(wasNew ? '새 검진기록을 등록했습니다.' : '검진기록을 수정했습니다.', 'ok');
   if(state.cfg.token && state.cfg.autoSync) syncPush();
 }
 
@@ -2782,7 +2814,8 @@ function viewCapture(){
     '<div class="drop-t">결과지를 여기에 놓으세요</div>' +
     '<div class="drop-s">PDF · 사진(JPG/PNG) · 여러 장 동시 선택 가능<br>PDF는 <b>API 키 없이</b> 브라우저에서 25쪽까지 표를 직접 읽습니다</div>' +
     '<div class="drop-b"><button class="btn btn-primary" data-act="pick-file">' + ic('file') + '파일 선택</button>' +
-    '<button class="btn btn-ghost" data-act="pick-photo">' + ic('camera') + '사진</button></div>' +
+    '<button class="btn btn-ghost" data-act="pick-photo">' + ic('camera') + '사진</button>' +
+    '<button class="btn btn-ghost" data-act="manual-create">' + ic('plus') + '직접 입력</button></div>' +
     '<input type="file" id="filePicker" accept="application/pdf,image/*" multiple hidden>' +
     '</div>';
 
@@ -3326,6 +3359,23 @@ document.addEventListener('click', function(e){
     openRecord(t.getAttribute('data-id'));
   }else if(act === 'edit-record'){
     openRecordEdit(t.getAttribute('data-id'));
+  }else if(act === 'manual-create'){
+    openManualCreate();
+  }else if(act === 'ed-preset'){
+    syncEditDraftFromDom();
+    if(state.editDraft){
+      var p = t.getAttribute('data-preset');
+      var list = p === 'basic'
+        ? [{name:'체중',unit:'kg'},{name:'체질량지수(BMI)',unit:'kg/m²'},{name:'수축기혈압',unit:'mmHg'},{name:'이완기혈압',unit:'mmHg'}]
+        : p === 'lipids'
+        ? [{name:'총콜레스테롤',unit:'mg/dL'},{name:'HDL 콜레스테롤',unit:'mg/dL'},{name:'LDL 콜레스테롤',unit:'mg/dL'},{name:'중성지방',unit:'mg/dL'}]
+        : [{name:'공복혈당',unit:'mg/dL'},{name:'AST(SGOT)',unit:'U/L'},{name:'ALT(SGPT)',unit:'U/L'},{name:'크레아티닌',unit:'mg/dL'},{name:'사구체여과율(eGFR)',unit:'mL/min'}];
+      state.editDraft.items = state.editDraft.items.filter(function(x){ return x.name || x.value; });
+      list.forEach(function(x){
+        state.editDraft.items.push({ section:'직접 입력', name:x.name, value:'', unit:x.unit, ref:'', flag:'unknown', note:'' });
+      });
+      renderRecordEdit();
+    }
   }else if(act === 'ed-add-item'){
     syncEditDraftFromDom();
     if(state.editDraft){
