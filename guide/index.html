@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PC용 피클 설치 가이드 — 사무실 PC에 30분 만에 설치하기</title>
+<meta name="description" content="PC에서 긴 프롬프트를 쓰고 파일을 주고받는 'PC용 피클'을 내 GitHub 저장소에 설치하는 6단계 안내서. 초보자용, 화면 예시와 복사 버튼 포함.">
+<meta name="theme-color" content="#0f9d63">
+<meta name="robots" content="index,follow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f9d63'/%3E%3Cpath d='M18 34h28M18 44h20' stroke='%23eafaf2' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M20 24l24-8' stroke='%23eafaf2' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* ===================== 기본 ===================== */
+:root{
+  --brand:#0f9d63; --brand-dark:#0b7d4f; --brand-weak:#e9f7ef; --brand-line:#bfe6d2;
+  --ink:#0d1512; --ink-2:#26332e; --ink-3:#48574f; --muted:#71807a; --muted-2:#93a099;
+  --bg:#f4f7f5; --surface:#fff; --surface-2:#fafcfb; --line:#e3e9e5; --line-2:#d3dcd7;
+  --amber:#a5670a; --amber-bg:#fff7e6; --amber-line:#f2d9a6;
+  --red:#b3261e; --red-bg:#fdf0ef; --red-line:#f3cdc9;
+  --blue:#1f5fa8; --blue-bg:#eef5fd; --blue-line:#cfe1f6;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:14px; --r-lg:18px;
+  --shadow:0 1px 2px rgba(13,21,18,.05),0 8px 24px -12px rgba(13,21,18,.18);
+  --topbar-h:64px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--topbar-h) + 18px);-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:15.5px;line-height:1.72;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  word-break:keep-all;overflow-wrap:break-word;
+}
+code,.mono,.copyrow code{word-break:break-all;overflow-wrap:anywhere}
+body.toc-open{overflow:hidden}
+h1,h2,h3,h4{margin:0;line-height:1.32;letter-spacing:-.02em;font-weight:750}
+p{margin:0}
+a{color:var(--brand-dark);text-decoration:none;border-bottom:1px solid var(--brand-line)}
+a:hover{border-bottom-color:var(--brand)}
+code{font-family:var(--mono);font-size:.88em;background:#eef3f0;border:1px solid #e0e8e3;border-radius:5px;padding:.06em .34em;color:#123128;word-break:break-all}
+kbd{font-family:var(--mono);font-size:.78em;border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;padding:.05em .34em;background:#fff;color:var(--ink-3)}
+strong,b{font-weight:700}
+ul,ol{margin:0;padding-left:1.15em}
+li{margin:.3em 0}
+img,svg{max-width:100%}
+::selection{background:#c9eeda}
+:focus-visible{outline:2.5px solid var(--brand);outline-offset:2px;border-radius:6px}
+
+/* ===================== 레이아웃 ===================== */
+.topbar{
+  position:sticky;top:0;z-index:60;background:rgba(255,255,255,.94);
+  backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line);
+}
+.topbar-in{
+  max-width:1240px;margin:0 auto;padding:10px 20px;
+  display:flex;align-items:center;gap:18px;min-height:var(--topbar-h);
+}
+.brand{display:flex;align-items:center;gap:10px;flex:none;padding-right:4px}
+.brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(150deg,#15b478,#0a7749);display:grid;place-items:center;flex:none;box-shadow:0 2px 6px rgba(10,119,73,.25)}
+.brand .logo svg{width:19px;height:19px}
+.brand-txt{display:flex;flex-direction:column;line-height:1.15}
+.brand-txt strong{font-size:14.5px;letter-spacing:-.01em}
+.brand-txt span{font-size:11.5px;color:var(--muted);letter-spacing:.06em;font-weight:600}
+.topbar-id{
+  margin-left:auto;display:flex;align-items:center;gap:8px;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:5px 6px 5px 12px;
+}
+.topbar-id label{font-size:12px;color:var(--muted);font-weight:650;white-space:nowrap}
+.topbar-id input{
+  width:168px;border:1px solid var(--line-2);border-radius:8px;padding:6px 9px;
+  font-family:var(--mono);font-size:13px;color:var(--ink-2);background:#fff;min-width:0;
+}
+.topbar-id input:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px var(--brand-weak)}
+.topbar-prog{display:flex;align-items:center;gap:9px;flex:none}
+.prog-track{width:96px;height:7px;border-radius:99px;background:#e6ece8;overflow:hidden}
+.prog-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#17b477,#0b8556);transition:width .35s ease}
+.prog-pct{font-family:var(--mono);font-size:12.5px;font-weight:700;color:var(--brand-dark);min-width:34px;text-align:right}
+
+.shell{max-width:1240px;margin:0 auto;padding:26px 20px 90px;display:grid;grid-template-columns:246px minmax(0,1fr);gap:34px;align-items:start}
+
+/* 목차 */
+.toc{position:sticky;top:calc(var(--topbar-h) + 18px);font-size:13.5px;max-height:calc(100vh - var(--topbar-h) - 40px);overflow:auto;padding-bottom:6px}
+.toc-title{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--muted-2);padding:0 10px 8px;text-transform:uppercase}
+.toc ol{list-style:none;margin:0;padding:0}
+.toc a{
+  display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:9px;
+  color:var(--ink-3);border:0;font-weight:600;line-height:1.35;
+}
+.toc a:hover{background:#eaf3ee;color:var(--ink)}
+.toc a .n{
+  font-family:var(--mono);font-size:11px;font-weight:700;color:var(--muted-2);
+  width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:6px;background:#edf2ef;
+}
+.toc a.is-active{background:var(--brand-weak);color:var(--brand-dark)}
+.toc a.is-active .n{background:var(--brand);color:#fff}
+.toc a.is-done .n{background:#d6efe1;color:#0b7d4f}
+.toc a.is-done .n::after{content:"✓";font-size:11px}
+.toc a.is-done .n span{display:none}
+.toc-foot{margin-top:14px;padding:12px 10px 0;border-top:1px solid var(--line)}
+.toc-foot button{
+  width:100%;font:inherit;font-size:12.5px;font-weight:650;color:var(--muted);
+  background:#fff;border:1px solid var(--line);border-radius:9px;padding:7px;cursor:pointer;
+}
+.toc-foot button:hover{border-color:var(--line-2);color:var(--ink-3)}
+.toc-foot p{margin-top:9px;font-size:11.5px;color:var(--muted-2);line-height:1.5}
+
+/* ===================== 본문 공통 ===================== */
+main{min-width:0}
+.hero{
+  background:linear-gradient(160deg,#ffffff 0%,#f7fbf9 55%,#eef7f2 100%);
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:30px 30px 26px;
+  box-shadow:var(--shadow);position:relative;overflow:hidden;
+}
+.hero::after{
+  content:"";position:absolute;right:-70px;top:-90px;width:290px;height:290px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,rgba(21,180,120,.16),rgba(21,180,120,0) 68%);
+  pointer-events:none;
+}
+.kicker{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;letter-spacing:.1em;color:var(--brand-dark);background:var(--brand-weak);border:1px solid var(--brand-line);border-radius:99px;padding:4px 11px}
+.hero h1{font-size:31px;margin:14px 0 10px;letter-spacing:-.035em}
+.hero .lead{font-size:16px;color:var(--ink-3);max-width:60ch}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650;color:var(--ink-3);background:#fff;border:1px solid var(--line);border-radius:99px;padding:5px 11px}
+.chip b{color:var(--brand-dark)}
+.chip svg{width:13px;height:13px;flex:none}
+
+.sec{margin-top:44px;scroll-margin-top:calc(var(--topbar-h) + 18px)}
+.sec-head{display:flex;align-items:flex-start;gap:13px;margin-bottom:16px}
+.sec-num{
+  flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  background:linear-gradient(160deg,#15b478,#0b7d4f);color:#fff;font-weight:800;font-size:15px;
+  font-family:var(--mono);box-shadow:0 3px 10px -2px rgba(11,125,79,.5);
+}
+.sec-num.alt{background:linear-gradient(160deg,#5b6b64,#3b4a44);box-shadow:0 3px 10px -2px rgba(59,74,68,.4)}
+.sec-head-txt{flex:1;min-width:0}
+.sec-head h2{font-size:23px;letter-spacing:-.03em}
+.sec-head .sub{color:var(--muted);font-size:14px;margin-top:3px}
+.sec-badge{
+  flex:none;font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--muted);
+  border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 10px;white-space:nowrap;
+}
+.sec-badge.done{color:#0b7d4f;border-color:var(--brand-line);background:var(--brand-weak)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px 26px;box-shadow:0 1px 2px rgba(13,21,18,.03)}
+.card + .card{margin-top:14px}
+.card h3{font-size:17px;margin-bottom:10px;letter-spacing:-.02em}
+.card h4{font-size:14.5px;margin:18px 0 8px;color:var(--ink-2)}
+.card p + p{margin-top:10px}
+.card > p{color:var(--ink-3)}
+.small{font-size:13.5px;color:var(--muted)}
+.tiny{font-size:12.5px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+
+/* 콜아웃 */
+.callout{display:flex;gap:11px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);margin:16px 0;font-size:14px;line-height:1.65;color:var(--ink-2)}
+.callout .ic{flex:none;width:19px;height:19px;margin-top:2px}
+.callout strong{font-weight:750}
+.callout .ic + div > strong:first-child{display:block;font-size:13.5px;margin-bottom:2px;letter-spacing:-.01em}
+.callout.tip{background:var(--brand-weak);border-color:var(--brand-line);color:#0a4f34}
+.callout.tip .ic + div > strong:first-child{color:#0b6b46}
+.callout.tip .ic{color:#0b7d4f}
+.callout.warn{background:var(--amber-bg);border-color:var(--amber-line);color:#5f4306}
+.callout.warn .ic + div > strong:first-child{color:#8a5606}
+.callout.danger{background:var(--red-bg);border-color:var(--red-line);color:#7c1d16}
+.callout.danger .ic + div > strong:first-child{color:#a1201a}
+.callout.info{background:var(--blue-bg);border-color:var(--blue-line);color:#163e6b}
+.callout.info strong{color:#1a4c85}
+.callout .ic{color:inherit}
+
+/* 복사 줄 */
+.copyrow{display:flex;align-items:center;gap:8px;background:#f7faf8;border:1px solid var(--line);border-radius:11px;padding:8px 8px 8px 13px;margin:10px 0;min-width:0}
+.copyrow code{background:none;border:0;padding:0;font-size:13px;color:#123128;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.copybtn{
+  flex:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--brand-dark);background:#fff;
+  border:1px solid var(--brand-line);border-radius:8px;padding:5px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;
+  transition:background .15s,border-color .15s;
+}
+.copybtn:hover{background:var(--brand-weak);border-color:var(--brand)}
+.copybtn svg{width:13px;height:13px}
+.copybtn.copied{background:var(--brand);color:#fff;border-color:var(--brand)}
+
+/* 체크리스트 */
+.checklist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
+.checklist li{margin:0}
+.chk-label{
+  display:flex;align-items:flex-start;gap:11px;padding:10px 12px;border-radius:10px;cursor:pointer;
+  border:1px solid transparent;transition:background .15s,border-color .15s;font-size:14.3px;color:var(--ink-2);line-height:1.6;
+}
+.chk-label:hover{background:#f6faf8;border-color:var(--line)}
+.chk-label input{
+  appearance:none;-webkit-appearance:none;flex:none;width:19px;height:19px;margin:2px 0 0;
+  border:1.8px solid #c3cec8;border-radius:6px;background:#fff;cursor:pointer;position:relative;transition:all .15s;
+}
+.chk-label input:checked{background:var(--brand);border-color:var(--brand)}
+.chk-label input:checked::after{
+  content:"";position:absolute;left:5.4px;top:2.2px;width:5px;height:9.5px;
+  border:solid #fff;border-width:0 2.2px 2.2px 0;transform:rotate(42deg);
+}
+.chk-label input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.chk-label input:checked + span{color:var(--muted);text-decoration:line-through;text-decoration-color:#b9cfc4;text-decoration-thickness:1.5px}
+.chk-label span b{color:var(--ink);text-decoration:none;display:inline}
+
+/* 표 */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:13.8px;min-width:460px;background:#fff}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f7faf8;font-size:12.5px;letter-spacing:.02em;color:var(--muted);font-weight:700;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td code{white-space:nowrap}
+
+/* 목업 */
+.mock{border:1px solid #dbe3df;border-radius:12px;background:#fff;box-shadow:0 10px 26px -18px rgba(13,21,18,.5);overflow:hidden;margin:14px 0;font-size:13px}
+.mock-bar{display:flex;align-items:center;gap:6px;padding:8px 11px;background:#f6f9f7;border-bottom:1px solid var(--line)}
+.mock-dot{width:8px;height:8px;border-radius:50%;background:#dde5e0}
+.mock-dot.r{background:#f0c2bd}.mock-dot.y{background:#f2dfae}.mock-dot.g{background:#bfe3c9}
+.mock-url{margin-left:7px;flex:1;min-width:0;font-family:var(--mono);font-size:11.5px;color:#6d7c75;background:#fff;border:1px solid var(--line);border-radius:6px;padding:3px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mock-body{padding:14px 15px 16px;display:grid;gap:9px}
+.mock-h{font-size:12px;font-weight:800;color:#2b3a33;letter-spacing:.01em;padding-bottom:2px}
+.mock-field{display:grid;gap:4px}
+.mock-field .lab{font-size:11.5px;color:#6d7c75;font-weight:650}
+.mock-input{display:flex;align-items:center;gap:7px;border:1px solid #cdd8d2;border-radius:7px;padding:6px 9px;font-family:var(--mono);font-size:12px;color:#243a31;background:#fff;min-height:30px}
+.mock-input .ph{color:#9aa8a1}
+.mock-input.focus{border-color:#0f9d63;box-shadow:0 0 0 3px rgba(15,157,99,.12)}
+.mock-row{display:flex;align-items:center;gap:9px;padding:7px 10px;border:1px solid #e4eae7;border-radius:8px;background:#fcfdfc}
+.mock-radio{width:14px;height:14px;border-radius:50%;border:1.6px solid #c2cec8;flex:none;position:relative}
+.mock-radio.on{border-color:#0f9d63}
+.mock-radio.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:#0f9d63}
+.mock-cb{width:14px;height:14px;border-radius:4px;border:1.6px solid #c2cec8;flex:none;position:relative;background:#fff}
+.mock-cb.on{background:#0f9d63;border-color:#0f9d63}
+.mock-cb.on::after{content:"";position:absolute;left:3.6px;top:1.2px;width:3.6px;height:7px;border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(42deg)}
+.mock-btn{margin-left:auto;font-size:11.5px;font-weight:700;color:#fff;background:#0f9d63;border-radius:6px;padding:4px 11px;white-space:nowrap}
+.mock-btn.ghost{background:#fff;color:#3c4b44;border:1px solid #d5dfda}
+.mock-note{font-size:11.5px;color:#7d8b84;display:flex;gap:6px;align-items:flex-start;background:#f7faf8;border:1px dashed #d8e2dc;border-radius:8px;padding:7px 10px}
+.mock-caption{font-size:12px;color:var(--muted);margin:-4px 0 16px;padding-left:2px}
+.mock-caption b{color:var(--ink-3)}
+
+/* 구조 도식 */
+.diagram{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch;margin:18px 0}
+.dg-box{border:1px solid var(--line);border-radius:13px;padding:15px 16px;background:#fff;display:grid;gap:6px;align-content:start}
+.dg-box .tag{font-size:10.5px;font-weight:800;letter-spacing:.09em;color:var(--muted-2)}
+.dg-box strong{font-size:14.5px}
+.dg-box .mono-sm{font-family:var(--mono);font-size:11.5px;color:#4d5f56;word-break:break-all}
+.dg-box .badge-pub{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;background:#eef2f0;color:#59695f;border:1px solid #e0e7e3;width:max-content}
+.dg-box .badge-pri{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;background:#eaf0fb;color:#26518c;border:1px solid #d3e0f4;width:max-content}
+.dg-arrow{display:grid;place-items:center;color:#b3c1ba;font-size:18px}
+.dg-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}
+.dg-step{background:#fff;border:1px solid var(--line);border-radius:11px;padding:11px 12px;font-size:12.5px;color:var(--ink-3);line-height:1.5;position:relative}
+.dg-step b{display:block;font-size:12.5px;color:var(--ink);margin-bottom:2px}
+.dg-step .n{position:absolute;top:-9px;left:11px;width:19px;height:19px;border-radius:6px;background:var(--brand);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;font-family:var(--mono)}
+.dg-step{padding-top:16px}
+
+/* 단계 라벨 */
+.step-label{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;letter-spacing:.06em;color:var(--brand-dark);background:var(--brand-weak);border:1px solid var(--brand-line);border-radius:7px;padding:3px 8px;margin-bottom:9px}
+.card + .card .step-label{margin-top:0}
+
+/* 아코디언 */
+details.faq{border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:9px;overflow:hidden}
+details.faq[open]{border-color:var(--line-2);box-shadow:0 6px 18px -14px rgba(13,21,18,.6)}
+details.faq summary{
+  cursor:pointer;padding:14px 46px 14px 16px;font-weight:700;font-size:14.5px;color:var(--ink-2);
+  list-style:none;position:relative;display:flex;align-items:baseline;gap:9px;line-height:1.5;
+}
+details.faq summary::-webkit-details-marker{display:none}
+details.faq summary::after{
+  content:"";position:absolute;right:16px;top:20px;width:8px;height:8px;
+  border-right:2px solid #9aa8a1;border-bottom:2px solid #9aa8a1;transform:rotate(45deg);transition:transform .2s;
+}
+details.faq[open] summary::after{transform:rotate(-135deg);top:23px}
+details.faq summary:hover{background:#f8fbf9}
+details.faq summary .sym{font-family:var(--mono);font-size:11.5px;font-weight:700;color:#8b9a93;background:#f0f5f2;border-radius:5px;padding:1px 6px;flex:none}
+details.faq .faq-body{padding:0 18px 16px 16px;font-size:14px;color:var(--ink-3);border-top:1px solid var(--line);padding-top:13px}
+.faq-body ol,.faq-body ul{padding-left:1.2em}
+.faq-body li{margin:.35em 0}
+.faq-body p + p{margin-top:8px}
+
+/* 완료 배너 */
+.done-banner{
+  display:none;margin-top:22px;border-radius:var(--r-lg);padding:22px 24px;
+  background:linear-gradient(120deg,#0f9d63,#0b7d4f);color:#fff;box-shadow:0 14px 34px -18px rgba(11,125,79,.9);
+}
+.done-banner.show{display:block}
+.done-banner h3{font-size:19px;margin-bottom:6px;color:#fff}
+.done-banner p{color:#dff5e9;font-size:14px}
+.done-banner .copyrow{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);margin-top:12px}
+.done-banner .copyrow code{color:#fff}
+.done-banner .copybtn{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);color:#fff}
+
+/* 푸터 */
+.site-foot{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+
+/* 모바일 하단 내비 */
+.mobile-nav{
+  display:none;position:fixed;left:0;right:0;bottom:0;z-index:70;
+  background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-top:1px solid var(--line);
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px;
+}
+.mobile-nav button{
+  font:inherit;font-size:12.5px;font-weight:700;border-radius:10px;border:1px solid var(--line);
+  background:#fff;color:var(--ink-2);padding:9px 10px;cursor:pointer;display:flex;align-items:center;gap:6px;min-width:0;flex:1;
+}
+.mobile-nav button .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobile-nav button:disabled{opacity:.4}
+.mobile-nav button.primary{background:var(--brand);border-color:var(--brand);color:#fff;flex:1.3}
+.mobile-nav button.icon{flex:none;width:52px;justify-content:center;padding:9px 0}
+.mobile-nav button svg{width:15px;height:15px;flex:none}
+
+.toc-backdrop{display:none;position:fixed;inset:0;background:rgba(13,21,18,.42);z-index:80;backdrop-filter:blur(2px)}
+.toc-sheet{display:none}
+
+/* 토스트 */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);z-index:200;
+  background:#12241c;color:#eafaf2;font-size:13.5px;font-weight:650;padding:10px 16px;border-radius:10px;
+  box-shadow:0 12px 30px -10px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:86vw;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{background:#8e1c16}
+
+/* ===================== 반응형 ===================== */
+@media (max-width:1080px){
+  .shell{grid-template-columns:210px minmax(0,1fr);gap:26px}
+  .toc{font-size:13px}
+}
+@media (max-width:900px){
+  .shell{display:block;padding:16px 16px 96px;max-width:760px}
+  .toc{
+    display:block;position:fixed;top:0;left:0;bottom:0;width:290px;max-width:86vw;z-index:90;
+    height:100dvh;
+    background:#fff;border-right:1px solid var(--line);padding:18px 12px 24px;
+    transform:translateX(-102%);transition:transform .24s ease;max-height:none;overflow:auto;
+  }
+  body.toc-open .toc{transform:none;box-shadow:0 0 60px rgba(0,0,0,.25)}
+  body.toc-open .toc-backdrop{display:block}
+  .hero{padding:24px 20px 22px;border-radius:16px}
+  .hero h1{font-size:25px}
+  .hero .lead{font-size:15px}
+  .card{padding:19px 17px;border-radius:15px}
+  .sec{margin-top:36px}
+  .sec-head h2{font-size:20px}
+  .sec-num{width:34px;height:34px;border-radius:10px;font-size:14px}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .diagram{grid-template-columns:1fr}
+  .dg-arrow{transform:rotate(90deg);padding:2px 0}
+  .dg-flow{grid-template-columns:1fr}
+  .mobile-nav{display:flex}
+  .topbar-in{flex-wrap:wrap;gap:8px 12px;padding:9px 14px}
+  .topbar-id{margin-left:0;flex:1;order:3;width:100%;padding:4px 5px 4px 10px}
+  .topbar-id input{width:100%}
+  .topbar-prog{margin-left:auto;order:2}
+  .brand{order:1}
+  .brand-txt span{display:none}
+  :root{--topbar-h:102px}
+  html{scroll-padding-top:calc(var(--topbar-h) + 12px)}
+  .site-foot{flex-direction:column;gap:6px}
+}
+@media (max-width:420px){
+  body{font-size:15px}
+  .hero h1{font-size:22.5px}
+  .brand-txt strong{font-size:13px}
+  .prog-track{width:62px}
+  .copyrow{flex-wrap:nowrap}
+}
+
+@media (max-width:560px){
+  .table-wrap table{min-width:0;font-size:13px}
+  .table-wrap th,.table-wrap td{padding:9px 10px}
+  .table-wrap th{white-space:normal}
+}
+
+@media (max-width:560px){
+  .table-wrap{border:0;border-radius:0;overflow:visible}
+  .table-wrap table{min-width:0;border-collapse:separate;border-spacing:0 8px;font-size:13.5px}
+  .table-wrap thead{display:none}
+  .table-wrap tbody{display:block}
+  .table-wrap tr{display:block;border:1px solid var(--line);border-radius:11px;background:#fff;padding:9px 0;overflow:hidden}
+  .table-wrap td{display:block;border:0;padding:4px 13px}
+  .table-wrap td:first-child{font-weight:750;color:var(--ink);font-size:14px}
+  .table-wrap td[data-label]::before{content:attr(data-label);display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--muted-2);margin-bottom:1px}
+  .table-wrap code,.table-wrap .mono{word-break:normal;overflow-wrap:anywhere}
+}
+
+/* ===================== 인쇄 ===================== */
+@media print{
+  .topbar,.toc,.mobile-nav,.toast,.copybtn,.toc-backdrop{display:none!important}
+  body{background:#fff;font-size:11pt}
+  .shell{display:block;max-width:none;padding:0}
+  .card,.hero{box-shadow:none;border-color:#ccc;break-inside:avoid}
+  .sec{break-inside:auto;margin-top:22px}
+  a{color:#000;border:0}
+  details.faq[open]{break-inside:avoid}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= 상단 바 ======================= -->
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 13h14M5 18h9" stroke="#eafaf2" stroke-width="2.1" stroke-linecap="round"/><path d="M7 8.6 17 5" stroke="#eafaf2" stroke-width="2.1" stroke-linecap="round"/></svg>
+      </span>
+      <span class="brand-txt">
+        <strong>PC용 피클 설치 가이드</strong>
+        <span>PICKLE PC · OFFICE SETUP</span>
+      </span>
+    </div>
+
+    <div class="topbar-id">
+      <label for="ghId">내 GitHub 아이디</label>
+      <input id="ghId" type="text" value="hong-gildong" spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="latin" aria-describedby="ghIdHelp">
+    </div>
+
+    <div class="topbar-prog" title="진행률">
+      <div class="prog-track" role="progressbar" aria-label="설치 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progBar"><div class="prog-fill" id="progFill"></div></div>
+      <span class="prog-pct" id="progPct">0%</span>
+    </div>
+  </div>
+</header>
+
+<div class="toc-backdrop" id="tocBackdrop"></div>
+
+<div class="shell">
+
+  <!-- ======================= 목차 ======================= -->
+  <nav class="toc" id="toc" aria-label="목차">
+    <p class="toc-title">목차</p>
+    <ol>
+      <li><a href="#intro"><span class="n"><span>0</span></span><span>한눈에 보는 구조</span></a></li>
+      <li><a href="#s1"><span class="n"><span>1</span></span><span>저장소 2개 만들기</span></a></li>
+      <li><a href="#s2"><span class="n"><span>2</span></span><span>웹앱 올리고 Pages 켜기</span></a></li>
+      <li><a href="#s3"><span class="n"><span>3</span></span><span>피클 앱에 GitHub 연결</span></a></li>
+      <li><a href="#s4"><span class="n"><span>4</span></span><span>출입증 토큰 발급</span></a></li>
+      <li><a href="#s5"><span class="n"><span>5</span></span><span>연결하고 첫 테스트</span></a></li>
+      <li><a href="#s6"><span class="n"><span>6</span></span><span>여러 PC · 실전 사용</span></a></li>
+      <li><a href="#fix"><span class="n"><span>A</span></span><span>자주 겪는 오류</span></a></li>
+      <li><a href="#security"><span class="n"><span>B</span></span><span>보안 주의사항</span></a></li>
+      <li><a href="#glossary"><span class="n"><span>C</span></span><span>용어 · FAQ</span></a></li>
+    </ol>
+    <div class="toc-foot">
+      <button type="button" id="btnReset">진행률 초기화</button>
+      <p>체크 표시와 진행률은 이 브라우저에만 저장됩니다.</p>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- ======================= 히어로 ======================= -->
+    <section class="hero">
+      <span class="kicker">초보자용 · 6단계 · 약 30분</span>
+      <h1>사무실 PC에서 피클을 편하게 쓰는 방법</h1>
+      <p class="lead">
+        폰에서는 긴 글을 쓰기 어렵고 파일을 붙이기도 번거롭습니다. <strong>PC용 피클</strong>은 PC에서 길게 쓰고 파일을 올린 뒤,
+        폰 피클에게 <strong>“Pc”</strong> 한 마디만 보내면 결과물을 PC로 받아보는 화면입니다.
+        이 가이드는 그 화면을 <strong>내 GitHub 계정에 직접 설치</strong>하는 과정을 순서대로 안내합니다.
+      </p>
+      <div class="hero-meta">
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2" stroke-linecap="round"/></svg> 약 <b>30분</b></span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10" stroke-linecap="round"/></svg> 준비물: <b>GitHub 계정</b> · PC 브라우저 · 피클 앱</span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4.5 6v6c0 4.6 3.1 7.9 7.5 9.3 4.4-1.4 7.5-4.7 7.5-9.3V6z"/><path d="m9 12 2.2 2.2L15.4 10" stroke-linecap="round" stroke-linejoin="round"/></svg> 비용 <b>무료</b> (GitHub 무료 계정)</span>
+      </div>
+      <p class="small" id="ghIdHelp" style="margin-top:14px">
+        위쪽 <strong>내 GitHub 아이디</strong> 칸에 본인 아이디를 넣으면, 아래 모든 주소와 명령이 그 아이디로 바뀝니다.
+        지금은 예시로 <code class="mono">hong-gildong</code>이 들어 있습니다.
+      </p>
+    </section>
+
+    <!-- ======================= 0. 구조 ======================= -->
+    <section class="sec" id="intro">
+      <div class="sec-head">
+        <span class="sec-num alt">0</span>
+        <div class="sec-head-txt">
+          <h2>한눈에 보는 구조와 준비물</h2>
+          <p class="sub">만들 것은 딱 세 가지입니다. 무엇이 어디에 저장되는지 먼저 이해하면 나머지가 쉬워집니다.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="diagram">
+          <div class="dg-box">
+            <span class="tag">① 화면</span>
+            <strong>공개 저장소 <span class="mono">pickle-pc</span></strong>
+            <span class="badge-pub">Public</span>
+            <p class="small" style="margin-top:4px">PC용 피클 웹화면(HTML)이 올라가는 곳. GitHub Pages 주소가 여기서 만들어집니다. <strong>개인정보·프롬프트는 넣지 않습니다.</strong></p>
+          </div>
+          <div class="dg-arrow" aria-hidden="true">→</div>
+          <div class="dg-box">
+            <span class="tag">② 작업실</span>
+            <strong>비공개 저장소 <span class="mono">pickle-workspace</span></strong>
+            <span class="badge-pri">Private</span>
+            <p class="small" style="margin-top:4px">내가 쓴 프롬프트, 첨부 파일, 피클이 만든 결과물이 쌓이는 곳. <strong>나(과 피클)만 봅니다.</strong></p>
+          </div>
+        </div>
+
+        <div class="diagram" style="grid-template-columns:1fr auto 1fr">
+          <div class="dg-box">
+            <span class="tag">③ 출입증</span>
+            <strong>GitHub 토큰 <span class="mono">ghp_…</span></strong>
+            <p class="small" style="margin-top:4px">내 저장소에만 접근할 수 있는 열쇠. <strong>내 PC 브라우저에만</strong> 저장되고, 어디로도 전송되지 않습니다.</p>
+          </div>
+          <div class="dg-arrow" aria-hidden="true">→</div>
+          <div class="dg-box">
+            <span class="tag">연결 방식</span>
+            <strong>중간 서버 없이 내 저장소로 직행</strong>
+            <p class="small" style="margin-top:4px">브라우저가 토큰으로 GitHub에 직접 요청하고, 폰 피클은 <span class="mono">outbox/</span>에 결과물을 놓습니다.</p>
+          </div>
+        </div>
+
+        <h3 style="margin-top:22px">왜 저장소를 두 개로 나눌까요?</h3>
+        <p>
+          GitHub Pages(무료 웹 주소 기능)는 <strong>무료 계정에서는 공개 저장소에서만</strong> 동작합니다.
+          그래서 “화면”은 공개 저장소에, “내 자료”는 비공개 저장소에 나눠 둡니다.
+          이 분리가 이 구조의 핵심 안전장치입니다. <strong>공개 저장소에는 절대 개인 자료를 올리지 않습니다.</strong>
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>무엇</th><th>어디에</th><th>누가 볼 수 있나</th></tr></thead>
+            <tbody>
+              <tr><td>웹화면 코드(HTML)</td><td data-label="어디에"><code>pickle-pc</code> (공개)</td><td data-label="누가 볼 수 있나">누구나 (그래서 개인정보 없음)</td></tr>
+              <tr><td>내 프롬프트·첨부파일</td><td data-label="어디에"><code>pickle-workspace</code> (비공개)</td><td data-label="누가 볼 수 있나">나와, 내가 허용한 피클</td></tr>
+              <tr><td>피클이 만든 결과물</td><td data-label="어디에"><code>pickle-workspace</code> (비공개)</td><td data-label="누가 볼 수 있나">나와, 내가 허용한 피클</td></tr>
+              <tr><td>출입증 토큰</td><td data-label="어디에">내 PC 브라우저 저장소</td><td data-label="누가 볼 수 있나">그 PC를 쓰는 사람</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:22px">준비물 체크</h3>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="p1"><span>GitHub 계정이 있다 (없으면 <a href="https://github.com/signup" target="_blank" rel="noopener">github.com/signup</a>에서 3분이면 만듭니다)</span></label></li>
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="p2"><span>사무실 PC에 크롬(Chrome) 또는 엣지(Edge)가 있다</span></label></li>
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="p3"><span>폰에 피클 앱이 있고, GitHub 연결 메뉴를 열 수 있다</span></label></li>
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="p4"><span>회사·기관의 <a href="#security">보안 규정</a>상 외부 저장소 사용이 가능한지 확인했다</span></label></li>
+        </ul>
+
+        <div class="callout warn">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.5 2.6 20.2h18.8z"/><path d="M12 9.8v4.4"/><path d="M12 17.4h.01"/></svg>
+          <div><strong>먼저 확인하세요</strong>
+          공공기관·회사 PC에서는 업무자료를 외부 서비스로 올리는 것이 제한될 수 있습니다. 개인정보, 인사·급여, 대외비 자료는 올리지 말고, 기관 규정을 먼저 확인하세요.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 1 ======================= -->
+    <section class="sec" id="s1">
+      <div class="sec-head">
+        <span class="sec-num">1</span>
+        <div class="sec-head-txt">
+          <h2>GitHub 저장소 2개 만들기</h2>
+          <p class="sub">화면용 <strong>공개</strong> 저장소 하나, 자료용 <strong>비공개</strong> 저장소 하나.</p>
+        </div>
+        <span class="sec-badge" data-badge="s1">0/3</span>
+      </div>
+
+      <div class="card">
+        <span class="step-label">1-1 · 이미 GitHub 계정이 있다면 건너뛰기</span>
+        <p><a href="https://github.com/signup" target="_blank" rel="noopener">github.com/signup</a>에서 가입하고 <strong>이메일 인증</strong>까지 마칩니다. 아이디(Username)는 영문 소문자·숫자·하이픈으로 정해집니다. 이 아이디가 나중에 주소가 되므로 기억해 두세요.</p>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s1a"><span>GitHub에 로그인할 수 있다 <b>(아이디: <span class="mono" data-t="{id}">{id}</span>)</b></span></label></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="step-label">1-2 · 공개 저장소 pickle-pc 만들기</span>
+        <p><a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a>를 열고 아래처럼 채웁니다.</p>
+
+        <div class="mock">
+          <div class="mock-bar"><span class="mock-dot r"></span><span class="mock-dot y"></span><span class="mock-dot g"></span><span class="mock-url">github.com/new</span></div>
+          <div class="mock-body">
+            <p class="mock-h">Create a new repository</p>
+            <div class="mock-field"><span class="lab">Repository name *</span><span class="mock-input focus">pickle-pc</span></div>
+            <div class="mock-field"><span class="lab">Description <span style="font-weight:400">(선택)</span></span><span class="mock-input"><span class="ph">PC에서 프롬프트·파일을 주고받는 피클 워크스페이스</span></span></div>
+            <div class="mock-row" style="background:#f6faf8;border-color:#cfe6da"><span class="mock-radio on"></span><span><strong>Public</strong></span><span class="tiny" style="margin-left:6px;color:#5c7d6c">누구나 볼 수 있음 — GitHub Pages에 필요</span></div>
+            <div class="mock-row"><span class="mock-radio"></span><span>Private</span><span class="tiny" style="margin-left:6px;color:#8b9a93">선택하지 않음</span></div>
+            <div class="mock-row"><span class="mock-cb on"></span><span>Add a README file</span></div>
+            <div class="mock-row" style="background:#fff"><span class="mock-btn">Create repository</span></div>
+          </div>
+        </div>
+        <p class="mock-caption"><b>핵심:</b> <strong>Public</strong> · 이름은 정확히 <code>pickle-pc</code> · <strong>Add a README file</strong> 체크</p>
+
+        <div class="callout tip">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6 13.9 9l5.5 1.9-5.5 2L12 18.4 10.1 12.9 4.6 10.9 10.1 9z"/></svg>
+          <div><strong>이름은 꼭 pickle-pc</strong>
+          이 가이드의 모든 주소가 이 이름을 기준으로 만들어집니다. 다른 이름을 쓰면 뒤 단계의 주소도 그 이름으로 바꿔야 합니다.</div>
+        </div>
+
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s1b"><span><b>공개</b> 저장소 <code>pickle-pc</code>를 만들었다</span></label></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="step-label">1-3 · 비공개 저장소 pickle-workspace 만들기</span>
+        <p>같은 화면에서 이번에는 <strong>Private</strong>를 선택하고 이름을 <code>pickle-workspace</code>로 만듭니다. README 체크도 그대로 합니다.</p>
+
+        <div class="mock">
+          <div class="mock-bar"><span class="mock-dot r"></span><span class="mock-dot y"></span><span class="mock-dot g"></span><span class="mock-url">github.com/new</span></div>
+          <div class="mock-body">
+            <p class="mock-h">Create a new repository</p>
+            <div class="mock-field"><span class="lab">Repository name *</span><span class="mock-input focus">pickle-workspace</span></div>
+            <div class="mock-row" style="background:#f6faf8;border-color:#cfe6da"><span class="mock-radio"></span><span>Public</span><span class="tiny" style="margin-left:6px;color:#8b9a93">선택하지 않음</span></div>
+            <div class="mock-row"><span class="mock-radio on"></span><span><strong>Private</strong></span><span class="tiny" style="margin-left:6px;color:#8b9a93">나만 볼 수 있음 — 내 자료 보호</span></div>
+            <div class="mock-row"><span class="mock-cb on"></span><span>Add a README file</span></div>
+            <div class="mock-row" style="background:#fff"><span class="mock-btn">Create repository</span></div>
+          </div>
+        </div>
+        <p class="mock-caption"><b>핵심:</b> <strong>Private</strong> — 이곳에 프롬프트와 파일이 쌓입니다.</p>
+
+        <div class="callout danger">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 4.2 2.8 20h18.4z"/><path d="M12 10v4.2"/><path d="M12 17.4h.01"/></svg>
+          <div><strong>실수로 Public으로 만들었다면</strong>
+          저장소 → <strong>Settings</strong> → 맨 아래 <strong>Danger zone</strong> → <strong>Change visibility</strong> → <strong>Make private</strong>로 바로 바꾸세요. 공개 상태에서는 누구나 내 프롬프트를 볼 수 있습니다.</div>
+        </div>
+
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s1c"><span><b>비공개</b> 저장소 <code>pickle-workspace</code>를 만들었다</span></label></li>
+        </ul>
+
+        <div class="callout info">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><path d="M12 7.8h.01"/></svg>
+          <div><strong>이 단계가 끝나면</strong>
+          내 계정 저장소 목록(<a href="https://github.com/" target="_blank" rel="noopener">github.com</a> 로그인 후 Repositories)에 두 개가 나란히 보여야 합니다.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 2 ======================= -->
+    <section class="sec" id="s2">
+      <div class="sec-head">
+        <span class="sec-num">2</span>
+        <div class="sec-head-txt">
+          <h2>웹앱 올리고 Pages 켜기</h2>
+          <p class="sub">화면 파일 하나를 올리고, 주소를 만듭니다. 5분이면 끝납니다.</p>
+        </div>
+        <span class="sec-badge" data-badge="s2">0/3</span>
+      </div>
+
+      <div class="card">
+        <span class="step-label">2-1 · 화면 파일 준비</span>
+        <p>아래 버튼으로 <strong>화면 파일(index.html)</strong>을 내려받습니다. 파일 하나에 필요한 것이 모두 들어 있어, 따로 설치할 프로그램은 없습니다.</p>
+        <div class="copyrow" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <span style="font-size:13.5px;color:var(--ink-3)"><strong>pickle-pc 템플릿</strong> · index.html · 약 120KB</span>
+          <span style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="copybtn" href="template/" download="index.html" style="text-decoration:none">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10.5"/><path d="m8 11 4 4 4-4"/><path d="M4.5 17.5v1.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1.5"/></svg>
+              내려받기
+            </a>
+            <a class="copybtn" href="template/" target="_blank" rel="noopener" style="text-decoration:none">미리보기</a>
+          </span>
+        </div>
+        <p class="tiny">저장 위치는 <code>다운로드</code> 폴더가 기본입니다. 파일 이름은 반드시 <code>index.html</code>이어야 합니다(대소문자 구분).</p>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s2a"><span><code>index.html</code> 파일을 PC에 내려받았다</span></label></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="step-label">2-2 · pickle-pc 저장소에 업로드</span>
+        <ol>
+          <li><code data-t="github.com/{id}/pickle-pc">github.com/hong-gildong/pickle-pc</code> 저장소를 엽니다.</li>
+          <li>가운데 <strong>Add file</strong> 버튼 → <strong>Upload files</strong>를 누릅니다.</li>
+          <li>내려받은 <code>index.html</code>을 화면 가운데로 <strong>끌어다 놓습니다</strong>(또는 <em>choose your files</em>).</li>
+          <li>아래 <strong>Commit changes</strong> 초록 버튼을 누릅니다.</li>
+        </ol>
+        <div class="callout tip">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6 13.9 9l5.5 1.9-5.5 2L12 18.4 10.1 12.9 4.6 10.9 10.1 9z"/></svg>
+          <div><strong>README.md 옆에 index.html이 보이면 성공</strong>
+          파일 목록에 <code>README.md</code>, <code>index.html</code> 두 개가 있으면 됩니다. 폴더 안에 들어가지 않도록 주의하세요(최상위에 있어야 합니다).</div>
+        </div>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s2b"><span>저장소 최상위에 <code>index.html</code>을 올렸다</span></label></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="step-label">2-3 · GitHub Pages 켜기</span>
+        <p>저장소의 <strong>Settings</strong> → 왼쪽 메뉴 <strong>Pages</strong>로 갑니다. <em>Build and deployment</em>에서 아래처럼 설정합니다.</p>
+
+        <div class="mock">
+          <div class="mock-bar"><span class="mock-dot r"></span><span class="mock-dot y"></span><span class="mock-dot g"></span><span class="mock-url">github.com/<span data-t="{id}">{id}</span>/pickle-pc/settings/pages</span></div>
+          <div class="mock-body">
+            <p class="mock-h">GitHub Pages</p>
+            <div class="mock-field"><span class="lab">Source</span><span class="mock-input"><span class="ph">Deploy from a branch</span><span style="margin-left:auto;color:#9aa8a1">▾</span></span></div>
+            <div class="mock-field"><span class="lab">Branch</span>
+              <span class="mock-input"><strong>main</strong><span style="margin-left:8px;color:#9aa8a1">/ (root)</span><span style="margin-left:auto" class="mock-btn">Save</span></span>
+            </div>
+            <div class="mock-note"><span>🌐</span><span>Your site is live at <strong>https://<span data-t="{id}">{id}</span>.github.io/pickle-pc/</strong> — Visit site</span></div>
+          </div>
+        </div>
+        <p class="mock-caption"><b>핵심:</b> Source = <strong>Deploy from a branch</strong> · Branch = <strong>main</strong> · Folder = <strong>/ (root)</strong> → <strong>Save</strong></p>
+
+        <h4>주소 확인</h4>
+        <div class="copyrow">
+          <code data-t="https://{id}.github.io/pickle-pc/">https://hong-gildong.github.io/pickle-pc/</code>
+          <button type="button" class="copybtn" data-copy="https://{id}.github.io/pickle-pc/">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M15 5.6V4.9A1.9 1.9 0 0 0 13.1 3H5.9A1.9 1.9 0 0 0 4 4.9v7.2A1.9 1.9 0 0 0 5.9 14h.7"/></svg>
+            복사
+          </button>
+        </div>
+        <p class="small">Save를 누르고 <strong>1~2분</strong> 기다린 뒤 새로고침하면 위 주소가 나타납니다. 그 주소를 열어 <strong>“보내기 / 받은 결과물 / 보낸 요청 / 설정”</strong> 화면이 보이면 배포 성공입니다.</p>
+
+        <div class="callout warn">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.5 2.6 20.2h18.8z"/><path d="M12 9.8v4.4"/><path d="M12 17.4h.01"/></svg>
+          <div><strong>주소가 404로 나올 때</strong>
+          대부분 아직 빌드 중입니다. 1~2분 더 기다린 뒤 <strong>Actions</strong> 탭에서 <em>pages build and deployment</em>가 초록 체크인지 확인하세요. 파일 이름이 <code>index.html</code>인지(소문자), Pages의 Branch가 <code>main</code>인지도 확인합니다.</div>
+        </div>
+
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s2c"><span>Pages를 켜고 <span class="mono" data-t="https://{id}.github.io/pickle-pc/">https://{id}.github.io/pickle-pc/</span> 주소에서 화면이 열렸다</span></label></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ======================= 3 ======================= -->
+    <section class="sec" id="s3">
+      <div class="sec-head">
+        <span class="sec-num">3</span>
+        <div class="sec-head-txt">
+          <h2>피클 앱에 GitHub 연결하기</h2>
+          <p class="sub">피클이 내 저장소를 읽고 쓸 수 있도록 허용합니다. 두 저장소를 <strong>모두</strong> 선택해야 합니다.</p>
+        </div>
+        <span class="sec-badge" data-badge="s3">0/2</span>
+      </div>
+
+      <div class="card">
+        <ol>
+          <li>폰의 <strong>피클 앱</strong>을 엽니다.</li>
+          <li><strong>설정</strong> → <strong>연결</strong>(또는 외부 서비스 연결)에서 <strong>GitHub</strong>를 선택합니다.</li>
+          <li><strong>GitHub 연결</strong>을 누르면 브라우저가 열립니다 → <strong>로그인</strong> → <strong>Authorize</strong>.</li>
+          <li>이어 나오는 <strong>저장소 선택</strong> 화면에서 <strong>Only select repositories</strong>를 고르고 <code>pickle-pc</code>와 <code>pickle-workspace</code>를 <strong>둘 다</strong> 체크합니다.</li>
+          <li><strong>Install</strong>(또는 <strong>Save</strong>)을 눌러 마칩니다.</li>
+        </ol>
+
+        <div class="mock">
+          <div class="mock-bar"><span class="mock-dot r"></span><span class="mock-dot y"></span><span class="mock-dot g"></span><span class="mock-url">github.com/apps/pickle/installations/new</span></div>
+          <div class="mock-body">
+            <p class="mock-h">Repository access</p>
+            <div class="mock-row"><span class="mock-radio"></span><span>All repositories</span></div>
+            <div class="mock-row" style="background:#f6faf8;border-color:#cfe6da"><span class="mock-radio on"></span><span><strong>Only select repositories</strong></span></div>
+            <div class="mock-row" style="margin-left:14px"><span class="mock-cb on"></span><span class="mono" data-t="{id}/pickle-pc">{id}/pickle-pc</span></div>
+            <div class="mock-row" style="margin-left:14px"><span class="mock-cb on"></span><span class="mono" data-t="{id}/pickle-workspace">{id}/pickle-workspace</span></div>
+            <div class="mock-row" style="background:#fff"><span class="mock-btn">Install</span></div>
+          </div>
+        </div>
+        <p class="mock-caption"><b>핵심:</b> 두 저장소 모두 체크 — 화면용(<code>pickle-pc</code>)과 자료용(<code>pickle-workspace</code>)</p>
+
+        <div class="callout danger">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 4.2 2.8 20h18.4z"/><path d="M12 10v4.2"/><path d="M12 17.4h.01"/></svg>
+          <div><strong>하나라도 빠지면 403</strong>
+          피클이 <code>pickle-workspace</code>를 읽지 못하면 결과물이 생기지 않습니다. 나중에 저장소를 추가하거나 바꿀 때도 <strong>기존 두 개가 계속 체크되어 있는지</strong> 확인하세요.</div>
+        </div>
+
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s3a"><span>피클 앱에서 GitHub 연결을 마쳤다</span></label></li>
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s3b"><span>저장소 선택에서 <code>pickle-pc</code>와 <code>pickle-workspace</code>를 <b>둘 다</b> 체크했다</span></label></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ======================= 4 ======================= -->
+    <section class="sec" id="s4">
+      <div class="sec-head">
+        <span class="sec-num">4</span>
+        <div class="sec-head-txt">
+          <h2>출입증 토큰 발급하기 <span style="font-size:13px;color:#a5670a;font-weight:700">— 가장 중요한 단계</span></h2>
+          <p class="sub">PC 화면이 내 저장소에 접근할 수 있게 하는 열쇠입니다. 여기서 막히는 경우가 가장 많습니다.</p>
+        </div>
+        <span class="sec-badge" data-badge="s4">0/3</span>
+      </div>
+
+      <div class="card">
+        <h3>왜 토큰이 필요한가요?</h3>
+        <p>
+          이 화면에는 <strong>서버가 없습니다.</strong> 내 브라우저가 내가 넣은 토큰을 가지고 GitHub에 직접 요청을 보냅니다.
+          그래서 토큰은 <strong>내 PC 브라우저에만</strong> 저장되고, 사이트나 제3자에게 전송되지 않습니다.
+        </p>
+
+        <div class="callout tip">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6 13.9 9l5.5 1.9-5.5 2L12 18.4 10.1 12.9 4.6 10.9 10.1 9z"/></svg>
+          <div><strong>“Tokens (classic)” 방식을 권합니다</strong>
+          GitHub에는 두 가지 토큰이 있습니다. 초보자에게는 <strong>Classic + <code>repo</code> 체크</strong>가 가장 확실합니다.
+          Fine-grained도 쓸 수 있지만 <strong>저장소 선택·권한·조직 승인</strong> 세 가지 중 하나만 어긋나도 “저장소를 찾을 수 없습니다(404)”가 나서 원인을 찾기 어렵습니다.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="step-label">4-1 · 토큰 만들기</span>
+        <p>아래 주소를 엽니다(로그인 상태여야 합니다). 메뉴로 찾을 때는 <strong>Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token</strong>입니다.</p>
+        <div class="copyrow">
+          <code>https://github.com/settings/tokens/new</code>
+          <button type="button" class="copybtn" data-copy="https://github.com/settings/tokens/new">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M15 5.6V4.9A1.9 1.9 0 0 0 13.1 3H5.9A1.9 1.9 0 0 0 4 4.9v7.2A1.9 1.9 0 0 0 5.9 14h.7"/></svg>
+            복사
+          </button>
+        </div>
+
+        <h4>① Note — 무슨 용도인지 적기</h4>
+        <div class="mock">
+          <div class="mock-bar"><span class="mock-dot r"></span><span class="mock-dot y"></span><span class="mock-dot g"></span><span class="mock-url">github.com/settings/tokens/new</span></div>
+          <div class="mock-body">
+            <p class="mock-h">New personal access token (classic)</p>
+            <div class="mock-field"><span class="lab">Note</span><span class="mock-input focus">pickle-pc-office</span></div>
+            <div class="mock-field"><span class="lab">Expiration</span><span class="mock-input"><span class="ph">90 days</span><span style="margin-left:auto;color:#9aa8a1">▾</span></span></div>
+            <p class="mock-h" style="margin-top:4px">Select scopes</p>
+            <div class="mock-row" style="background:#f3fbf6;border-color:#bfe6d2"><span class="mock-cb on"></span><span><strong class="mono">repo</strong></span><span class="tiny" style="margin-left:6px;color:#5c7d6c">Full control of private repositories</span></div>
+            <div class="mock-row"><span class="mock-cb"></span><span class="mono">workflow</span></div>
+            <div class="mock-row"><span class="mock-cb"></span><span class="mono">admin:org</span></div>
+            <div class="mock-row" style="background:#fff"><span class="mock-btn">Generate token</span></div>
+          </div>
+        </div>
+        <p class="mock-caption"><b>핵심:</b> Note = <code>pickle-pc-office</code> · Expiration = <code>90 days</code> 권장 · <strong><code>repo</code> 전체 체크</strong></p>
+
+        <div class="callout warn">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.5 2.6 20.2h18.8z"/><path d="M12 9.8v4.4"/><path d="M12 17.4h.01"/></svg>
+          <div><strong><code>repo</code>만 체크하면 됩니다</strong>
+          다른 항목(<code>workflow</code>, <code>admin:org</code>, <code>delete_repo</code> 등)은 켜지 마세요. 필요한 권한만 주는 것이 안전합니다. 만료(Expiration)는 <strong>90일</strong>을 권하고, 만료되면 새로 발급하면 됩니다.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="step-label">4-2 · 발급된 토큰 보관</span>
+        <p><strong>Generate token</strong>을 누르면 <code>ghp_</code>로 시작하는 긴 문자열이 <strong>한 번만</strong> 표시됩니다. 바로 복사해 두세요.</p>
+        <div class="mock">
+          <div class="mock-bar"><span class="mock-dot r"></span><span class="mock-dot y"></span><span class="mock-dot g"></span><span class="mock-url">github.com/settings/tokens</span></div>
+          <div class="mock-body">
+            <div class="mock-note" style="border-style:solid;border-color:#f2d9a6;background:#fff7e6;color:#7a5510"><span>⚠️</span><span>Make sure to copy your personal access token now. <strong>You won’t be able to see it again!</strong></span></div>
+            <div class="mock-field"><span class="lab">Token</span><span class="mock-input" style="letter-spacing:.4px">ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span></div>
+          </div>
+        </div>
+
+        <div class="callout danger">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+          <div><strong>토큰은 비밀번호와 같습니다</strong>
+          메신저·메일·공유 문서·화면 캡처에 남기지 마세요. 그 토큰을 가진 사람은 내 저장소의 모든 자료를 읽고 지울 수 있습니다.
+          안전한 곳(비밀번호 관리자, 잠금 설정된 메모)에 보관하고, 사무실 PC에서는 브라우저에만 저장해 두면 됩니다.</div>
+        </div>
+
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s4a"><span><code>repo</code>를 체크해 Classic 토큰을 발급했다</span></label></li>
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s4b"><span><code>ghp_…</code> 토큰을 안전한 곳에 보관했다</span></label></li>
+        </ul>
+
+        <h4>굳이 Fine-grained를 쓰겠다면</h4>
+        <p class="small">
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained 토큰 만들기</a> →
+          <strong>Repository access</strong>: <em>Only select repositories</em> → 반드시 <code>pickle-workspace</code> 선택 →
+          <strong>Permissions → Repository permissions → Contents: Read and write</strong> → 생성.
+          조직 소유 저장소라면 조직 관리자의 승인도 필요합니다. 이 설정으로 <strong>404</strong>가 나면 Classic(<code>repo</code>)으로 바꾸는 것이 빠릅니다.
+        </p>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s4c"><span>(해당 시) Fine-grained를 쓴다면 저장소와 Contents 권한을 확인했다</span></label></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ======================= 5 ======================= -->
+    <section class="sec" id="s5">
+      <div class="sec-head">
+        <span class="sec-num">5</span>
+        <div class="sec-head-txt">
+          <h2>사무실 PC에서 연결하고 첫 테스트</h2>
+          <p class="sub">주소를 열고 토큰을 넣은 뒤, 요청 하나를 보내 봅니다.</p>
+        </div>
+        <span class="sec-badge" data-badge="s5">0/4</span>
+      </div>
+
+      <div class="card">
+        <span class="step-label">5-1 · 사이트 접속 → 설정</span>
+        <p>사무실 PC 브라우저에서 내 주소를 엽니다. 왼쪽(모바일은 아래) <strong>설정</strong> 탭으로 이동합니다.</p>
+        <div class="copyrow">
+          <code data-t="https://{id}.github.io/pickle-pc/">https://hong-gildong.github.io/pickle-pc/</code>
+          <button type="button" class="copybtn" data-copy="https://{id}.github.io/pickle-pc/">복사</button>
+        </div>
+
+        <h4>입력할 것</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>항목</th><th>넣을 값</th></tr></thead>
+            <tbody>
+              <tr><td>Personal Access Token</td><td data-label="넣을 값">4단계에서 받은 <code>ghp_…</code> 값 <span class="tiny">(예: ghp_9fA2…)</span></td></tr>
+              <tr><td>계정(또는 조직)</td><td data-label="넣을 값">내 GitHub 아이디 <span class="tiny">(예: <span class="mono" data-t="{id}">{id}</span>)</span></td></tr>
+              <tr><td>데이터 저장소</td><td data-label="넣을 값"><code>pickle-workspace</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">토큰을 붙여넣고 <strong>저장</strong> → 계정/저장소를 확인하고 <strong>저장</strong> → 마지막으로 <strong>연결 테스트</strong>를 누릅니다.</p>
+
+        <div class="mock">
+          <div class="mock-bar"><span class="mock-dot r"></span><span class="mock-dot y"></span><span class="mock-dot g"></span><span class="mock-url"><span data-t="{id}.github.io/pickle-pc">hong-gildong.github.io/pickle-pc</span> · 설정</span></div>
+          <div class="mock-body">
+            <div class="mock-row" style="background:#f3fbf6;border-color:#bfe6d2"><span style="width:8px;height:8px;border-radius:50%;background:#0f9d63"></span><span><strong>연결되었습니다</strong></span><span class="tiny mono" style="margin-left:auto;color:#5c7d6c"><span data-t="{id}/pickle-workspace">{id}/pickle-workspace</span> (비공개 저장소)</span></div>
+            <div class="mock-field"><span class="lab">Personal Access Token</span><span class="mock-input">ghp_••••••••••••••••••<span class="mock-btn" style="margin-left:8px">저장</span><span class="mock-btn ghost">연결 테스트</span></span></div>
+            <div class="mock-field"><span class="lab">계정(또는 조직) / 데이터 저장소</span><span class="mock-input"><span class="mono" data-t="{id}">{id}</span><span style="color:#9aa8a1">/</span><span class="mono">pickle-workspace</span></span></div>
+          </div>
+        </div>
+        <p class="mock-caption"><b>성공 신호:</b> 초록 점 + “연결되었습니다 · <span class="mono" data-t="{id}/pickle-workspace">{id}/pickle-workspace</span> (비공개 저장소)”</p>
+
+        <div class="callout warn">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.5 2.6 20.2h18.8z"/><path d="M12 9.8v4.4"/><path d="M12 17.4h.01"/></svg>
+          <div><strong>“(공개 상태)” 경고가 보이면</strong>
+          <code>pickle-workspace</code>가 Public으로 되어 있다는 뜻입니다. 바로 <a href="#fix">오류 해결</a>의 “공개 저장소 경고”를 따라 비공개로 바꾸세요.</div>
+        </div>
+
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s5a"><span>토큰을 저장하고 <b>연결 테스트</b>에서 “연결되었습니다”를 확인했다</span></label></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="step-label">5-2 · 작업실 폴더가 자동으로 생겼는지 확인</span>
+        <p>처음 연결되면 화면이 내 저장소에 <code>inbox/</code>와 <code>outbox/</code> 폴더를 만들어 줍니다. 저장소를 새로고침해 확인하세요.</p>
+        <div class="copyrow">
+          <code data-t="https://github.com/{id}/pickle-workspace">https://github.com/hong-gildong/pickle-workspace</code>
+          <button type="button" class="copybtn" data-copy="https://github.com/{id}/pickle-workspace">복사</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>폴더</th><th>들어가는 것</th></tr></thead>
+            <tbody>
+              <tr><td><code>inbox/</code></td><td data-label="들어가는 것">내가 보낸 요청(마크다운). 첨부는 <code>inbox/files/</code></td></tr>
+              <tr><td><code>outbox/</code></td><td data-label="들어가는 것">피클이 올려 둔 결과물(문서·PDF·앱 등)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s5b"><span>저장소에 <code>inbox/</code>와 <code>outbox/</code>가 생겼다</span></label></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="step-label">5-3 · 첫 요청 보내기</span>
+        <ol>
+          <li><strong>보내기</strong> 탭에서 <strong>제목</strong>과 <strong>프롬프트</strong>를 씁니다. (예: 제목 “주간 업무보고 초안 정리”, 본문 “아래 내용을 3개 항목으로 요약하고, 보고서 형식으로 정리해 줘.”)</li>
+          <li>파일이 있으면 <strong>끌어다 놓기</strong>(또는 <kbd>Ctrl</kbd>+<kbd>V</kbd>)로 첨부합니다. 개별 <strong>20MB 이하</strong>를 권장합니다.</li>
+          <li><strong>보내기</strong>를 누릅니다. 요청서가 <code>inbox/</code>에 저장되고, “보냈습니다” 카드가 나옵니다.</li>
+        </ol>
+        <div class="callout info">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><path d="M12 7.8h.01"/></svg>
+          <div><strong>‘한 줄 복사’는 PC 클립보드에만 복사됩니다</strong>
+          그 문장을 폰에 붙여넣을 수는 없습니다. 폰에서는 그냥 <code>Pc</code>라고 보내면 됩니다. (다음 단계)</div>
+        </div>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s5c"><span>요청을 하나 보내고 <code>inbox/</code>에 파일이 생긴 것을 확인했다</span></label></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="step-label">5-4 · 폰에서 피클에게 확인 요청 → 결과물 받기</span>
+        <p>폰의 피클 채팅에 아래처럼 보냅니다. 피클이 내 <code>inbox/</code>를 열어 요청을 확인하고, 결과물을 <code>outbox/</code>에 올려 줍니다.</p>
+        <div class="copyrow">
+          <code>Pc</code>
+          <button type="button" class="copybtn" data-copy="Pc">복사</button>
+        </div>
+        <p class="small">처음 한 번은 <code>Pc 확인해줘</code> 또는 <code>내 pickle-workspace의 inbox를 확인해줘</code>처럼 조금 길게 보내면 확실합니다.</p>
+
+        <div class="mock" style="max-width:340px">
+          <div class="mock-bar"><span class="mock-dot r"></span><span class="mock-dot y"></span><span class="mock-dot g"></span><span class="mock-url">피클 채팅</span></div>
+          <div class="mock-body">
+            <div style="align-self:flex-end;max-width:75%;background:#0f9d63;color:#fff;border-radius:14px 14px 4px 14px;padding:7px 12px;font-size:13px">Pc</div>
+            <div style="align-self:flex-start;max-width:88%;background:#f1f5f3;border:1px solid #e4eae7;border-radius:14px 14px 14px 4px;padding:9px 12px;font-size:12.5px;line-height:1.55;color:#2c3a34">
+              inbox에서 요청 1건을 확인했습니다.<br>
+              <strong>주간 업무보고 초안</strong>을 정리해<br>
+              <span class="mono" style="font-size:11.5px">outbox/20261130_주간보고_초안.docx</span>로 올렸습니다.
+            </div>
+          </div>
+        </div>
+
+        <p>PC에서 <strong>받은 결과물</strong> 탭 → 새로고침 → 파일을 <strong>미리보기</strong>하거나 <strong>다운로드</strong>합니다.</p>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s5d"><span>PC의 <b>받은 결과물</b> 탭에서 결과물을 내려받았다</span></label></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ======================= 6 ======================= -->
+    <section class="sec" id="s6">
+      <div class="sec-head">
+        <span class="sec-num">6</span>
+        <div class="sec-head-txt">
+          <h2>여러 PC에서 쓰기 &amp; 실전 사용법</h2>
+          <p class="sub">집·사무실 PC를 함께 쓰는 방법과, 매일 쓰는 순서입니다.</p>
+        </div>
+        <span class="sec-badge" data-badge="s6">0/3</span>
+      </div>
+
+      <div class="card">
+        <h3>새 PC에서는 토큰을 한 번만 옮겨 넣으면 됩니다</h3>
+        <p>토큰은 <strong>PC마다 그 브라우저에만</strong> 저장됩니다. 같은 토큰을 여러 PC에서 함께 써도 됩니다(새로 발급할 필요 없음).</p>
+        <ol>
+          <li>이미 연결한 PC의 화면 → <strong>설정</strong> → 토큰 입력란 옆 <strong>보기</strong> → 표시된 <code>ghp_…</code>를 복사합니다.</li>
+          <li>새 PC에서 같은 주소를 열고 <strong>설정</strong>에 붙여넣기 → <strong>저장</strong> → <strong>연결 테스트</strong>.</li>
+        </ol>
+        <div class="callout danger">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+          <div><strong>공용 PC에서는 반드시 삭제</strong>
+          다른 사람이 쓰는 PC라면 사용 후 <strong>설정 → 토큰 삭제</strong>를 누르고 브라우저를 닫으세요. 가능하면 시크릿(비공개) 창을 쓰는 것이 안전합니다.</div>
+        </div>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s6a"><span>두 번째 PC에도 토큰을 넣어 연결했다</span></label></li>
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s6b"><span>공용 PC라면 사용 후 토큰 삭제 방법을 알고 있다</span></label></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>매일 쓰는 순서 (4단계)</h3>
+        <div class="dg-flow">
+          <div class="dg-step"><span class="n">1</span><b>PC에서 작성</b>긴 프롬프트와 파일을 올려 <em>보내기</em></div>
+          <div class="dg-step"><span class="n">2</span><b>폰에 “Pc”</b>피클이 inbox를 열어 확인</div>
+          <div class="dg-step"><span class="n">3</span><b>피클이 작업</b>결과물을 outbox에 올림</div>
+          <div class="dg-step"><span class="n">4</span><b>PC에서 받기</b><em>받은 결과물</em>에서 내려받기</div>
+        </div>
+        <h4>잘 쓰는 요령</h4>
+        <ul>
+          <li><strong>제목을 붙이면</strong> 나중에 <em>보낸 요청</em>에서 찾기 쉽습니다.</li>
+          <li>파일은 <strong>개별 20MB 이하</strong>가 안전합니다. 큰 파일은 나눠서 올리세요.</li>
+          <li><code>outbox/</code>는 계속 쌓입니다. 필요 없는 결과물은 <em>받은 결과물</em> 탭에서 삭제하거나 저장소에서 정리하세요.</li>
+          <li>같은 요청을 다시 보내면 <strong>새 요청서</strong>가 생깁니다(기존 것을 덮어쓰지 않음).</li>
+        </ul>
+        <ul class="checklist">
+          <li><label class="chk-label"><input type="checkbox" class="chk" data-key="s6c"><span>일상 순서(작성 → 폰 Pc → 결과물 받기)를 한 번 완주했다</span></label></li>
+        </ul>
+
+        <div class="done-banner" id="allDone">
+          <h3>설치를 끝냈습니다 🎉</h3>
+          <p>이제 폰에서 <code style="background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.35);color:#fff">Pc</code>라고 보내면 PC에서 올린 요청을 확인합니다. 자주 쓰는 요청은 템플릿 칩(“문서 요약”, “메일·보고서 초안”, “자료 분석”)으로 빠르게 만들 수 있습니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= A. 오류 ======================= -->
+    <section class="sec" id="fix">
+      <div class="sec-head">
+        <span class="sec-num alt">A</span>
+        <div class="sec-head-txt">
+          <h2>자주 겪는 오류와 해결법</h2>
+          <p class="sub">증상 → 원인 → 해결 순서로 정리했습니다. 대부분 이 목록 안에서 해결됩니다.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <details class="faq" open>
+          <summary><span class="sym">404</span> “저장소나 파일을 찾을 수 없습니다”</summary>
+          <div class="faq-body">
+            <p>가장 흔한 오류입니다. 아래 순서로 확인하세요.</p>
+            <ol>
+              <li><strong>계정·저장소 이름 오타</strong> — 설정의 <em>계정(또는 조직)</em>에 내 GitHub <strong>아이디</strong>(이메일 아님), <em>데이터 저장소</em>에 <code>pickle-workspace</code>를 넣었는지 확인하고 <strong>저장</strong>을 누른 뒤 다시 <strong>연결 테스트</strong>.</li>
+              <li><strong>저장소가 실제로 없는 경우</strong> — <a href="https://github.com/" target="_blank" rel="noopener">github.com</a>에서 저장소 목록에 보이는지 확인. 없다면 1단계로 돌아가 만듭니다.</li>
+              <li><strong>Fine-grained 토큰</strong> — 저장소 선택에서 <code>pickle-workspace</code>를 고르지 않았거나 <em>Contents</em> 권한이 없으면 이 오류가 납니다. <strong>Classic 토큰(<code>repo</code>)</strong>으로 바꾸는 것이 가장 빠릅니다.</li>
+              <li><strong>토큰 만료</strong> — 만료일이 지났으면 새로 발급해 교체합니다.</li>
+            </ol>
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary><span class="sym">403</span> “권한이 없습니다” · 피클이 저장소를 못 읽음</summary>
+          <div class="faq-body">
+            <p>두 가지 경우가 있습니다.</p>
+            <ul>
+              <li><strong>PC 화면에서 403</strong>: 토큰 권한 부족입니다. Classic 토큰의 <code>repo</code>가 체크되어 있는지(=생성 시 체크), 저장소가 비공개인데 권한이 없는 것은 아닌지 확인하고, 필요하면 토큰을 새로 발급하세요.</li>
+              <li><strong>피클이 결과물을 못 올림(403 Resource not accessible by integration)</strong>: 피클 앱의 GitHub 연결에서 <code>pickle-workspace</code>가 <strong>선택되어 있지 않은</strong> 경우입니다. 피클 앱 → GitHub 연결 → 저장소 선택에서 두 저장소를 다시 체크하세요.</li>
+            </ul>
+            <p class="tiny">요청이 너무 잦아 잠시 막히는 경우(요청 한도)도 있습니다. 몇 분 뒤 다시 시도하세요.</p>
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary><span class="sym">🌐</span> 사이트 주소가 404 (github.io 페이지가 안 열림)</summary>
+          <div class="faq-body">
+            <ol>
+              <li><strong>아직 빌드 중</strong> — Pages는 켠 뒤 1~2분 걸립니다. 잠시 뒤 새로고침.</li>
+              <li><strong>파일 이름</strong> — 반드시 <code>index.html</code>(소문자)이어야 하며 저장소 <strong>최상위</strong>에 있어야 합니다. <code>Index.html</code>, <code>index.html.txt</code>는 안 됩니다.</li>
+              <li><strong>Pages 설정</strong> — Settings → Pages의 Branch가 <code>main</code>, 폴더가 <code>/(root)</code>인지 확인.</li>
+              <li><strong>Actions 확인</strong> — Actions 탭에서 <em>pages build and deployment</em>가 실패(빨강)면 로그를 열어 원인을 봅니다. 대개 파일명 문제입니다.</li>
+            </ol>
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary><span class="sym">⚠️</span> “연결된 저장소가 공개(Public) 상태입니다” 경고</summary>
+          <div class="faq-body">
+            <p><code>pickle-workspace</code>가 공개로 만들어졌다는 뜻입니다. 지금 올린 프롬프트와 파일을 누구나 볼 수 있습니다.</p>
+            <ol>
+              <li>저장소 → <strong>Settings</strong> → 맨 아래 <strong>Danger zone</strong></li>
+              <li><strong>Change repository visibility</strong> → <strong>Change visibility</strong> → <strong>Make private</strong></li>
+              <li>이름을 입력해 확인 → 완료 후 PC 화면에서 <strong>연결 테스트</strong>를 다시 눌러 초록색 확인</li>
+            </ol>
+            <p class="tiny">이미 공개된 동안 올린 자료가 있다면, 민감한 내용은 삭제하고 토큰도 새로 발급하는 것이 안전합니다.</p>
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary><span class="sym">📤</span> 연결은 되는데 보내기가 실패</summary>
+          <div class="faq-body">
+            <ul>
+              <li><strong>쓰기 권한</strong> — Classic은 <code>repo</code>, Fine-grained는 <em>Contents: Read and write</em>가 필요합니다.</li>
+              <li><strong>파일 크기</strong> — 20MB를 넘으면 실패할 수 있습니다. 나눠 올리세요.</li>
+              <li><strong>같은 이름 충돌</strong> — 같은 시각·같은 제목으로 두 번 보내면 충돌할 수 있습니다. 잠시 뒤 다시 시도하세요.</li>
+              <li><strong>네트워크</strong> — 사내망에서 GitHub이 막혀 있으면 업로드가 실패합니다. 정보화 담당자에게 확인하세요.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary><span class="sym">🔑</span> 토큰을 잃어버렸어요 / 만료됐어요</summary>
+          <div class="faq-body">
+            <p>토큰은 다시 볼 수 없습니다. <a href="https://github.com/settings/tokens" target="_blank" rel="noopener">github.com/settings/tokens</a>에서 기존 토큰을 <strong>Delete</strong>하고 새로 발급해, 각 PC의 <strong>설정</strong>에 새 값으로 교체하세요.</p>
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary><span class="sym">📱</span> 폰에서 “Pc”라고 했는데 반응이 없어요</summary>
+          <div class="faq-body">
+            <ul>
+              <li>메시지가 실제로 전송되었는지 확인합니다.</li>
+              <li>PC에서 <strong>보내기</strong>가 성공했는지(저장소 <code>inbox/</code>에 파일이 있는지) 확인합니다. 요청이 없으면 확인할 것도 없습니다.</li>
+              <li>처음에는 <code>Pc 확인해줘</code>, <code>내 pickle-workspace의 inbox를 확인해줘</code>처럼 <strong>조금 길게</strong> 보내면 확실합니다.</li>
+              <li>피클의 GitHub 연결이 풀렸는지(3단계) 확인합니다.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary><span class="sym">🖥️</span> 다른 PC에서 갑자기 “미연결”로 보여요</summary>
+          <div class="faq-body">
+            <p>토큰은 PC·브라우저마다 따로 저장됩니다. 브라우저 기록/쿠키 삭제, 시크릿 창 종료, 다른 브라우저 사용 시 저장된 토큰이 사라집니다. <strong>설정</strong>에 토큰을 다시 넣으면 됩니다(같은 토큰 재사용 가능).</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ======================= B. 보안 ======================= -->
+    <section class="sec" id="security">
+      <div class="sec-head">
+        <span class="sec-num alt">B</span>
+        <div class="sec-head-txt">
+          <h2>보안 주의사항</h2>
+          <p class="sub">설치는 간단하지만, 자료를 다루는 도구이니 이 부분은 꼭 읽어 주세요.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>지킬 것</th><th>이유</th></tr></thead>
+            <tbody>
+              <tr><td>기관 규정 확인</td><td data-label="이유">업무자료를 외부 저장소에 두는 것이 허용되는지 소속 기관 기준을 먼저 확인하세요.</td></tr>
+              <tr><td>개인정보·민감정보 올리지 않기</td><td data-label="이유">주민번호, 연락처, 건강정보, 인사·급여 자료 등은 올리지 않습니다.</td></tr>
+              <tr><td><code>pickle-workspace</code>는 반드시 Private</td><td data-label="이유">공개되면 프롬프트와 파일을 누구나 볼 수 있습니다.</td></tr>
+              <tr><td>토큰은 비밀번호처럼</td><td data-label="이유">메신저·메일·공유 문서·캡처에 남기지 않습니다.</td></tr>
+              <tr><td>공용 PC에서는 토큰 삭제</td><td data-label="이유">다음 사용자가 내 저장소에 접근하는 것을 막습니다.</td></tr>
+              <tr><td>공개 저장소에는 화면 파일만</td><td data-label="이유"><code>pickle-pc</code>는 누구나 볼 수 있으므로 개인 자료를 넣지 않습니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>데이터는 어디에 있나요?</h4>
+        <p>내 GitHub 저장소(<code>pickle-workspace</code>)에만 있습니다. 이 화면에는 서버가 없고, 토큰은 내 브라우저에만 저장됩니다. 저장소를 지우면 그 안의 요청·결과물도 함께 사라지니, 중요한 결과물은 PC에 따로 보관하세요.</p>
+
+        <div class="callout info">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><path d="M12 7.8h.01"/></svg>
+          <div><strong>사내망에서 GitHub 접속이 막힌다면</strong>
+          승인되지 않은 우회 방법을 쓰지 마세요. 정보화 담당 부서에 이용 가능 여부를 문의하고, 허용되지 않는다면 사용하지 않는 것이 맞습니다.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= C. 용어/FAQ ======================= -->
+    <section class="sec" id="glossary">
+      <div class="sec-head">
+        <span class="sec-num alt">C</span>
+        <div class="sec-head-txt">
+          <h2>용어 정리 &amp; 자주 묻는 질문</h2>
+          <p class="sub">모르는 단어가 나오면 여기서 찾아보세요.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>용어</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td><strong>저장소(repository)</strong></td><td data-label="뜻">파일과 기록을 담는 폴더. GitHub의 기본 단위입니다.</td></tr>
+              <tr><td><strong>Public / Private</strong></td><td data-label="뜻">공개(누구나 열람) / 비공개(나와 허용한 앱만).</td></tr>
+              <tr><td><strong>GitHub Pages</strong></td><td data-label="뜻">저장소의 HTML을 웹사이트 주소로 띄워 주는 무료 기능.</td></tr>
+              <tr><td><strong>Commit</strong></td><td data-label="뜻">파일 변경을 저장하는 것. 업로드 후 초록 버튼을 누르는 행위.</td></tr>
+              <tr><td><strong>Token (PAT)</strong></td><td data-label="뜻">프로그램이 내 계정 대신 저장소에 접근할 때 쓰는 열쇠.</td></tr>
+              <tr><td><strong>inbox / outbox</strong></td><td data-label="뜻">내가 보낸 요청 / 피클이 놓고 간 결과물 폴더.</td></tr>
+              <tr><td><strong>localStorage</strong></td><td data-label="뜻">브라우저가 그 PC에만 저장하는 작은 저장 공간. 토큰이 여기에 들어갑니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <details class="faq" open>
+          <summary><span class="sym">Q</span> 돈이 드나요?</summary>
+          <div class="faq-body"><p>무료입니다. GitHub 무료 계정으로 저장소 2개와 Pages를 모두 쓸 수 있습니다. 별도 서버·구독이 필요 없습니다.</p></div>
+        </details>
+        <details class="faq">
+          <summary><span class="sym">Q</span> 폰만으로도 설치할 수 있나요?</summary>
+          <div class="faq-body"><p>가능하지만 PC 브라우저에서 하는 것이 훨씬 편합니다. GitHub 웹은 PC 화면에 맞춰져 있어, 데스크톱 모드로 전환해야 업로드·설정이 수월합니다.</p></div>
+        </details>
+        <details class="faq">
+          <summary><span class="sym">Q</span> 회사 계정으로 만들어야 하나요?</summary>
+          <div class="faq-body"><p>개인 GitHub 계정으로 만드는 것을 권합니다. 회사(조직) 저장소를 쓸 경우 조직 관리자의 승인과 정책 확인이 필요합니다.</p></div>
+        </details>
+        <details class="faq">
+          <summary><span class="sym">Q</span> 동료와 하나의 저장소를 같이 쓸 수 있나요?</summary>
+          <div class="faq-body"><p>기술적으로는 가능하지만 권하지 않습니다. 서로의 프롬프트와 결과물이 섞입니다. <strong>각자 자기 저장소</strong>를 만드는 것이 안전하고 관리도 쉽습니다.</p></div>
+        </details>
+        <details class="faq">
+          <summary><span class="sym">Q</span> 설치를 그만두고 싶으면 어떻게 지우나요?</summary>
+          <div class="faq-body">
+            <p>① PC 화면 <strong>설정 → 토큰 삭제</strong> ② 피클 앱의 GitHub 연결 해제 ③ GitHub에서 저장소 두 개를 삭제(각 저장소 Settings → Danger zone → Delete this repository). 순서대로 하면 흔적이 남지 않습니다.</p>
+          </div>
+        </details>
+        <details class="faq">
+          <summary><span class="sym">Q</span> 이 가이드를 동료에게 공유해도 되나요?</summary>
+          <div class="faq-body"><p>네. 다만 <strong>토큰과 GitHub 아이디는 각자 것</strong>을 써야 합니다. 남의 토큰을 받아 쓰면 그 사람의 저장소 전체에 접근하게 되므로 절대 공유하지 마세요.</p></div>
+        </details>
+      </div>
+
+      <div class="site-foot">
+        <span>PC용 피클 설치 가이드 · 6단계 · 초보자용</span>
+        <span>마지막 정리 2026-11-30</span>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ======================= 모바일 하단 내비 ======================= -->
+<nav class="mobile-nav" aria-label="단계 이동">
+  <button type="button" class="icon" id="tocBtn" aria-label="목차 열기">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+  </button>
+  <button type="button" id="navPrev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg><span class="lbl">이전</span></button>
+  <button type="button" class="primary" id="navNext"><span class="lbl">다음</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></svg></button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var ID_KEY = 'pickleGuide.id.v1';
+  var CHK_KEY = 'pickleGuide.steps.v1';
+  var DEFAULT_ID = 'hong-gildong';
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 시 무시 */ } }
+
+  var ghId = DEFAULT_ID;
+  var done = {};
+
+  /* ---------- 아이디 치환 ---------- */
+  function cleanId(v) {
+    return String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+/, '').slice(0, 39);
+  }
+
+  function renderId() {
+    var id = ghId || DEFAULT_ID;
+    $$('[data-t]').forEach(function (el) {
+      el.textContent = el.getAttribute('data-t').replace(/\{id\}/g, id);
+    });
+    $$('[data-thref]').forEach(function (el) {
+      el.setAttribute('href', el.getAttribute('data-thref').replace(/\{id\}/g, id));
+    });
+    var input = $('#ghId');
+    if (input && document.activeElement !== input && input.value !== ghId) input.value = ghId;
+  }
+
+  /* ---------- 토스트 ---------- */
+  var toastEl = $('#toast');
+  var toastTimer = null;
+  function toast(msg, kind) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.className = 'toast show' + (kind === 'err' ? ' err' : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.className = 'toast' + (kind === 'err' ? ' err' : '');
+    }, 1800);
+  }
+
+  /* ---------- 복사 ---------- */
+  function copyText(text, btn) {
+    var t = String(text).replace(/\{id\}/g, ghId || DEFAULT_ID).replace(/^\s+|\s+$/g, '');
+    var done = function (ok) {
+      if (ok && btn) {
+        var label = btn.querySelector('span') || btn;
+        var old = label.textContent;
+        btn.classList.add('copied');
+        label.textContent = '복사됨';
+        setTimeout(function () { btn.classList.remove('copied'); label.textContent = old; }, 1400);
+      }
+      toast(ok ? '복사했습니다 — 붙여넣기(Ctrl+V) 하세요' : '복사하지 못했습니다. 직접 선택해 복사해 주세요.', ok ? 'ok' : 'err');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () { done(true); }, function () { done(legacyCopy(t)); });
+    } else {
+      done(legacyCopy(t));
+    }
+  }
+
+  function legacyCopy(t) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = t;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-copy]') : null;
+    if (btn) {
+      e.preventDefault();
+      copyText(btn.getAttribute('data-copy'), btn);
+    }
+  });
+
+  /* ---------- 진행률 ---------- */
+  var checks = $$('.chk');
+  var total = checks.length;
+
+  function updateProgress() {
+    var n = checks.filter(function (c) { return c.checked; }).length;
+    var pct = total ? Math.round(n * 100 / total) : 0;
+    var fill = $('#progFill'), pctEl = $('#progPct'), bar = $('#progBar');
+    if (fill) fill.style.width = pct + '%';
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (bar) bar.setAttribute('aria-valuenow', String(pct));
+
+    $$('.sec').forEach(function (sec) {
+      var boxes = $$('.chk', sec);
+      if (!boxes.length) return;
+      var c = boxes.filter(function (b) { return b.checked; }).length;
+      var badge = $('[data-badge="' + sec.id + '"]', sec);
+      if (badge) {
+        badge.textContent = c + '/' + boxes.length;
+        badge.classList.toggle('done', c === boxes.length);
+      }
+      var link = $('#toc a[href="#' + sec.id + '"]');
+      if (link) link.classList.toggle('is-done', c === boxes.length);
+    });
+
+    var banner = $('#allDone');
+    if (banner) banner.classList.toggle('show', total > 0 && n === total);
+  }
+
+  checks.forEach(function (cb) {
+    var key = cb.getAttribute('data-key');
+    if (done[key]) cb.checked = true;
+    cb.addEventListener('change', function () {
+      if (cb.checked) done[key] = true; else delete done[key];
+      set(CHK_KEY, JSON.stringify(done));
+      updateProgress();
+      if (cb.checked) {
+        var sec = cb.closest('.sec');
+        if (sec) {
+          var boxes = $$('.chk', sec);
+          if (boxes.every(function (b) { return b.checked; })) toast('이 단계를 모두 마쳤습니다 ✓', 'ok');
+        }
+      }
+    });
+  });
+
+  /* ---------- 아이디 입력 ---------- */
+  var idInput = $('#ghId');
+  if (idInput) {
+    idInput.addEventListener('input', function () {
+      var v = cleanId(idInput.value);
+      if (idInput.value !== v) idInput.value = v;
+      ghId = v;
+      set(ID_KEY, v);
+      renderId();
+    });
+    idInput.addEventListener('blur', function () {
+      if (!ghId) {
+        ghId = DEFAULT_ID;
+        idInput.value = ghId;
+        renderId();
+      }
+    });
+  }
+
+  /* ---------- 목차 (모바일) ---------- */
+  function closeToc() { document.body.classList.remove('toc-open'); }
+  var tocBtn = $('#tocBtn'), backdrop = $('#tocBackdrop');
+  if (tocBtn) tocBtn.addEventListener('click', function () { document.body.classList.toggle('toc-open'); });
+  if (backdrop) backdrop.addEventListener('click', closeToc);
+
+  /* ---------- 스크롤 위치 → 목차/하단 내비 ---------- */
+  var order = $$('.sec').map(function (s) { return s.id; });
+  var labels = {};
+  order.forEach(function (id) {
+    var a = $('#toc a[href="#' + id + '"]');
+    var t = a ? a.textContent.replace(/\s+/g, ' ').trim() : id;
+    labels[id] = t.replace(/^[0-9A-C]\s*/, '');
+  });
+  var activeId = order[0] || '';
+
+  function setActive(id) {
+    if (id === activeId) return;
+    activeId = id;
+    $$('#toc a').forEach(function (a) {
+      a.classList.toggle('is-active', a.getAttribute('href') === '#' + id);
+    });
+    updateNavButtons();
+  }
+
+  function updateNavButtons() {
+    var i = order.indexOf(activeId);
+    var prev = $('#navPrev'), next = $('#navNext');
+    if (!prev || !next) return;
+    var prevLbl = prev.querySelector('.lbl'), nextLbl = next.querySelector('.lbl');
+    prev.disabled = i <= 0;
+    if (prevLbl) prevLbl.textContent = i > 0 ? labels[order[i - 1]] : '이전';
+    var last = i >= order.length - 1;
+    next.disabled = last;
+    if (nextLbl) nextLbl.textContent = last ? '끝' : labels[order[i + 1]];
+  }
+
+  function go(offset) {
+    var i = order.indexOf(activeId);
+    var j = i + offset;
+    if (j < 0 || j >= order.length) return;
+    var el = document.getElementById(order[j]);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    closeToc();
+  }
+  var navPrev = $('#navPrev'), navNext = $('#navNext');
+  if (navPrev) navPrev.addEventListener('click', function () { go(-1); });
+  if (navNext) navNext.addEventListener('click', function () { go(1); });
+
+  $$('#toc a').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      closeToc();
+      var id = a.getAttribute('href').replace('#', '');
+      setActive(id);
+    });
+  });
+
+  var ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    window.requestAnimationFrame(function () {
+      ticking = false;
+      var y = window.scrollY + (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 90) + 8;
+      var current = order[0] || '';
+      for (var i = 0; i < order.length; i++) {
+        var el = document.getElementById(order[i]);
+        if (el && el.offsetTop <= y) current = order[i];
+      }
+      setActive(current);
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  /* ---------- 초기화 ---------- */
+  if (idInput) {
+    var storedId = get(ID_KEY);
+    ghId = storedId ? cleanId(storedId) : DEFAULT_ID;
+    idInput.value = ghId;
+  }
+  try {
+    var raw = get(CHK_KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') done = parsed;
+    }
+  } catch (e) { done = {}; }
+  checks.forEach(function (cb) {
+    if (done[cb.getAttribute('data-key')]) cb.checked = true;
+  });
+
+  renderId();
+  updateProgress();
+  updateNavButtons();
+  setActive(order[0] || '');
+  $$('#toc a').forEach(function (a) {
+    if (a.getAttribute('href') === '#' + activeId) a.classList.add('is-active');
+  });
+  window.addEventListener('load', onScroll);
+
+  /* 전 화면(모바일) 키보드 ESC로 목차 닫기 */
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeToc();
+  });
+
+  /* 진행률 초기화 */
+  var resetBtn = $('#btnReset');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      if (!window.confirm('체크 표시와 진행률을 모두 초기화할까요?')) return;
+      done = {};
+      set(CHK_KEY, '{}');
+      checks.forEach(function (c) { c.checked = false; });
+      updateProgress();
+      toast('진행률을 초기화했습니다');
+    });
+  }
+})();
+</script>
+</body>
+</html>
