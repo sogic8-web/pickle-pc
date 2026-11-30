@@ -2249,7 +2249,7 @@ function captureAI(){
         '<div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="파일 선택">' +
           '<div class="dz-ico">' + ICONS.scan + '</div>' +
           '<strong>파일을 끌어 놓거나 눌러서 선택</strong>' +
-          '<span>JPG · PNG · WEBP · HEIC · PDF · 파일당 10MB까지</span>' +
+          '<span>JPG · PNG · PDF · 여러 장 한꺼번에 선택 가능 (자동 합치기)</span>' +
           '<input type="file" id="fileInput" accept="image/*,application/pdf" multiple hidden>' +
         '</div>' +
         '<div class="file-list" id="fileList"></div>' +
@@ -2696,27 +2696,68 @@ function base64FromBuffer(buf){
 }
 
 /* ---------- AI 분석 ---------- */
+function parseRetryDelayMs(err){
+  var b = String((err && err.body) || '');
+  var m = b.match(/try again in\s+([0-9.]+)\s*s/i);
+  if(m){
+    var sec = Math.ceil(parseFloat(m[1])) + 2;
+    return Math.min(35000, Math.max(5000, sec * 1000));
+  }
+  return 12000;
+}
+
 async function analyzeFiles(){
   if(!state.pendingFiles.length){ toast('먼저 결과지 사진이나 PDF를 올려 주세요.', 'err'); return; }
   var eng = state.cfg.engine;
+  var engName = ({gemini:'Gemini',groq:'Groq',openai:'OpenAI'})[eng];
   var key = eng === 'gemini' ? state.cfg.geminiKey : eng === 'groq' ? state.cfg.groqKey : state.cfg.openaiKey;
   var status = $('#aiStatus');
   if(!key){
-    if(status) status.innerHTML = '<span style="color:var(--danger)">' + ({gemini:'Gemini',groq:'Groq',openai:'OpenAI'})[eng] + ' API 키가 설정되어 있지 않습니다. 설정 → AI 엔진에서 키를 넣어 주세요.</span>';
+    if(status) status.innerHTML = '<span style="color:var(--danger)">' + engName + ' API 키가 설정되어 있지 않습니다. 설정 → AI 엔진에서 키를 넣어 주세요.</span>';
     toast('AI 키가 없습니다. 텍스트 붙여넣기나 직접 입력을 이용해 주세요.', 'err');
     return;
   }
+  var total = state.pendingFiles.length;
   var btn = $('#btnAnalyze');
-  if(btn){ btn.disabled = true; btn.innerHTML = '<span class="spin"></span>분석 중…'; }
-  if(status) status.innerHTML = '<span style="display:inline-flex;gap:8px;align-items:center"><span class="spin dark"></span>' + state.pendingFiles.length + '개 파일을 ' + ({gemini:'Gemini',groq:'Groq',openai:'OpenAI'})[eng] + '로 분석하고 있습니다…</span>';
+  if(btn){ btn.disabled = true; btn.innerHTML = '<span class="spin"></span>분석 중 (0/' + total + ')'; }
+  if(status) status.innerHTML = '<span style="display:inline-flex;gap:8px;align-items:center"><span class="spin dark"></span>' + total + '개 파일을 ' + engName + '로 분석하고 있습니다…</span>';
   try{
     var results = [];
-    for(var i=0;i<state.pendingFiles.length;i++){
+    var failed = [];
+    for(var i=0;i<total;i++){
       var f = state.pendingFiles[i];
-      if(status) status.innerHTML = '<span style="display:inline-flex;gap:8px;align-items:center"><span class="spin dark"></span>' + (i + 1) + '/' + state.pendingFiles.length + '번째 파일(' + esc(f.name) + ')을 ' + ({gemini:'Gemini',groq:'Groq',openai:'OpenAI'})[eng] + '로 분석 중…</span>';
-      results.push(await analyzeOne(f, eng, key));
+      if(i > 0 && (eng === 'groq' || eng === 'gemini')){
+        await new Promise(function(r){ setTimeout(r, 1500); });
+      }
+      if(btn) btn.innerHTML = '<span class="spin"></span>분석 중 (' + (i + 1) + '/' + total + ')';
+      if(status) status.innerHTML = '<span style="display:inline-flex;gap:8px;align-items:center"><span class="spin dark"></span>' + (i + 1) + '/' + total + '번째 파일(' + esc(f.name) + ')을 ' + engName + '로 분석 중…' + (results.length ? ' (완료 ' + results.length + '건)' : '') + '</span>';
+      try{
+        results.push(await analyzeOne(f, eng, key));
+      }catch(e){
+        if(e && e.name === 'AIError' && (e.status === 401 || e.status === 403)) throw e;
+        if(e && e.name === 'AIError' && e.status === 429){
+          var waitMs = parseRetryDelayMs(e);
+          if(status) status.innerHTML = '<span style="display:inline-flex;gap:8px;align-items:center"><span class="spin dark"></span>사용량 한도 대기로 ' + Math.round(waitMs/1000) + '초 후 ' + (i + 1) + '/' + total + '번째 파일(' + esc(f.name) + ')을 자동 재시도합니다…</span>';
+          await new Promise(function(r){ setTimeout(r, waitMs); });
+          try{
+            results.push(await analyzeOne(f, eng, key));
+          }catch(e2){
+            if(e2 && e2.name === 'AIError' && (e2.status === 401 || e2.status === 403)) throw e2;
+            failed.push({ name:f.name, reason:friendlyAIError(e2, eng) });
+          }
+        } else {
+          failed.push({ name:f.name, reason:friendlyAIError(e, eng) });
+        }
+      }
+    }
+    if(!results.length){
+      var firstErr = failed.length ? failed[0].reason : '항목을 추출하지 못했습니다.';
+      if(status) status.innerHTML = '<span style="color:var(--danger)">' + esc(firstErr) + '</span>';
+      toast(firstErr, 'err');
+      return;
     }
     var merged = mergeAnalyses(results);
+    var failNote = failed.length ? (' · 실패 ' + failed.length + '개(' + failed.map(function(x){ return x.name; }).join(', ') + ')') : '';
     var draft = {
       examDate: merged.examDate || todayISO(),
       hospital: merged.hospital || '',
@@ -2729,8 +2770,13 @@ async function analyzeFiles(){
         return { id:uid('att'), name:file.name, mime:file.type, size:file.size, blob:file, path:'' };
       })
     };
-    if(status) status.innerHTML = '<span style="color:var(--ok)">' + merged.items.length + '개 항목을 찾았습니다. 검수 화면에서 확인해 주세요.</span>';
-    openReview(draft, { title:'AI 인식 결과 검수', sub: '인식 결과 ' + merged.items.length + '개 항목 · 저장 전에 확인하세요.' });
+    if(status){
+      status.innerHTML = failed.length
+        ? '<span style="color:var(--warn)">' + results.length + '/' + total + '개 파일에서 ' + merged.items.length + '개 항목을 찾았습니다' + esc(failNote) + '</span>'
+        : '<span style="color:var(--ok)">' + total + '개 파일에서 ' + merged.items.length + '개 항목을 찾았습니다. 검수 화면에서 확인해 주세요.</span>';
+    }
+    if(failed.length) toast(results.length + '/' + total + '개 파일 추출 완료 (실패 ' + failed.length + '개)', 'warn');
+    openReview(draft, { title:'AI 인식 결과 검수', sub: '인식 결과 ' + merged.items.length + '개 항목 (' + results.length + '/' + total + '개 파일' + failNote + ') · 저장 전에 확인하세요.' });
   }catch(err){
     var msg = friendlyAIError(err, eng);
     if(status) status.innerHTML = '<span style="color:var(--danger)">' + esc(msg) + '</span>';
