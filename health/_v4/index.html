@@ -154,7 +154,8 @@ svg{display:block}
 .kpi-v{font-size:22px;font-weight:740;letter-spacing:-.035em;margin-top:5px;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:3px}
 .kpi-v small{font-size:11px;color:var(--ink-4);font-weight:600;letter-spacing:0}
 .kpi-b{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:var(--ink-3);font-weight:600}
-.kpi-spark{position:absolute;right:8px;bottom:8px;opacity:.9}
+.kpi-spark{position:absolute;right:10px;top:11px;opacity:.75;pointer-events:none}
+.kpi-spark svg{display:block}
 
 /* ---------------- panel cards / lists ---------------- */
 .grid-2{display:grid;grid-template-columns:1fr;gap:12px}
@@ -234,8 +235,8 @@ td.na{color:#c3c9d8}
 .chart-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px}
 .chart-t{font-size:14px;font-weight:720;letter-spacing:-.02em}
 .chart-s{font-size:11.5px;color:var(--ink-4);margin-top:2px}
-.chart-box{width:100%;height:190px;margin-top:6px;position:relative}
-.chart-box svg{width:100%;height:100%;overflow:visible}
+.chart-box{width:100%;height:190px;margin-top:6px;position:relative;overflow:visible}
+.chart-box svg{width:100%;height:100%;overflow:visible;display:block}
 .pick-list{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
 .pick-list::-webkit-scrollbar{display:none}
 
@@ -465,6 +466,20 @@ function fmtNum(n){
   var s = (Math.round(n * 100) / 100).toString();
   return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
+/* 인쇄된 소수 자릿수를 그대로 살리며 천단위만 끊는다 (1.022 → 1.022, 1673 → 1,673) */
+function fmtVal(it){
+  if(!it) return '';
+  var s = String(it.value == null ? '' : it.value).trim();
+  var m = s.match(/^([-+]?)(\d+)(\.\d+)?$/);
+  if(!m) return s;
+  return m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (m[3] || '');
+}
+function fmtAxis(v, range){
+  if(v == null || !isFinite(v)) return '';
+  var d = range < 1 ? 3 : range < 10 ? 1 : 0;
+  var r = Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
+  return String(r);
+}
 function fmtDelta(a, b, digits){
   if(a == null || b == null) return null;
   var d = b - a;
@@ -692,6 +707,7 @@ var DEFS = [
   {key:'ca199', label:'CA19-9(췌장암)', cat:'blood', unit:'U/mL', ref:'0 ~ 39', dir:'high', aliases:['췌장암표지자ca199','ca199','ca199췌장암']},
   {key:'psa', label:'PSA(전립선)', cat:'blood', unit:'ng/mL', ref:'0 ~ 4.1', dir:'high', aliases:['전립선암표지자psa','psa']},
   {key:'rpr', label:'매독검사(RPR)', cat:'blood', unit:'', dir:'text', aliases:['매독검사rpr','rpr','매독검사']},
+  {key:'ra', label:'류마티스 인자(RA)', cat:'blood', unit:'', ref:'0 ~ 14', dir:'high', aliases:['류마티스인자rafactor','류마티스인자','rafactor','ra']},
   {key:'hav', label:'A형간염 항체(HAV IgG)', cat:'blood', unit:'', dir:'text', aliases:['a형간염항체havigg','havigg','a형간염항체']},
   {key:'hbsag', label:'B형간염 s항원', cat:'blood', unit:'', dir:'text', aliases:['b형간염s항원hbsag','hbsag','b형간염s항원']},
   {key:'hbsab', label:'B형간염 s항체', cat:'blood', unit:'', dir:'text', aliases:['b형간염s항체hbsab','hbsab','b형간염s항체']},
@@ -709,7 +725,7 @@ var DEFS = [
   {key:'uProt', label:'요단백', cat:'urine', unit:'', dir:'text', aliases:['요단백','단백뇨','urineprotein']},
   {key:'uGlu', label:'요당', cat:'urine', unit:'', dir:'text', aliases:['요당','urineglucose']},
   {key:'uKet', label:'케톤체', cat:'urine', unit:'', dir:'text', aliases:['케톤체','요케톤','케톤','ketone']},
-  {key:'uBil', label:'요 빌리루빈', cat:'urine', unit:'', dir:'text', aliases:['요빌리루빈','빌리루빈','urinebilirubin']},
+  {key:'uBil', label:'요 빌리루빈', cat:'urine', unit:'', dir:'text', aliases:['요빌리루빈','urinebilirubin']},
   {key:'uUro', label:'유로빌리노겐', cat:'urine', unit:'', dir:'text', aliases:['유로빌리노겐','urobilinogen']},
   {key:'uBlood', label:'요잠혈', cat:'urine', unit:'', dir:'text', aliases:['요잠혈','잠혈','urineblood','occultblood']},
   {key:'uNit', label:'아질산염', cat:'urine', unit:'', dir:'text', aliases:['아질산염','nitrite']},
@@ -786,6 +802,24 @@ function canonical(name){
 }
 function defOf(k){ return DEF[k] || null; }
 function catName(c){ return (CATS[c] || CATS.etc).name; }
+/* 표 이름(섹션)까지 보고 가르는 항목 — 같은 이름이 다른 검사에 쓰이는 경우 */
+function canonicalIn(name, section){
+  var c = canonical(name);
+  var n = cleanName(name);
+  var s = String(section || '');
+  var isUrine = /요[화학검사]|소변|urine/i.test(s);
+  if(isUrine){
+    if(/^빌리루빈$/.test(n)) c = pick('uBil');
+    else if(/^백혈구$/.test(n)) c = pick('uWbc');
+    else if(/^pH$/i.test(n)) c = pick('uPh');
+  }
+  if(/체성분|inbody|인바디|accuniq/i.test(s) && /^단백질$/.test(n)) c = pick('bodyProtein');
+  return c;
+}
+function pick(k){
+  var d = DEF[k];
+  return d ? { key:d.key, label:d.label, cat:d.cat, unit:d.unit, ref:d.ref, dir:d.dir, order:d.order } : canonical(k);
+}
 function catIcon(c){ return (CATS[c] || CATS.etc).icon; }
 
 /* --------------------------- 참고범위 · 판정 --------------------------- */
@@ -868,7 +902,8 @@ function normalizeItem(it){
   if(!it) return null;
   var name = cleanName(it.name || it.item || it.label || it.title);
   if(!name) return null;
-  var c = canonical(name);
+  var section = String(it.section || it.panel || '').trim();
+  var c = canonicalIn(name, section);
   var value = it.value == null ? '' : String(it.value).trim();
   var rr = parseRef(it.ref || it.range || it.reference || '');
   var item = {
@@ -876,7 +911,7 @@ function normalizeItem(it){
     label:c.label || name,
     key:c.key,
     cat:c.cat,
-    section:String(it.section || it.panel || '').trim(),
+    section:section,
     value:value,
     v:num(value),
     unit:String(it.unit || c.unit || '').replace(/\s+/g, ' ').trim(),
@@ -1969,57 +2004,63 @@ function sparkline(vals, w, h, color){
 }
 function lineChart(points, ref, opts){
   opts = opts || {};
-  var W = 340, H = 200, L = 38, R = 16, T = 14, B = 30;
+  var W = Math.max(240, opts.w || 340), H = Math.max(150, opts.h || 210);
+  var L = 42, R = 18, T = 18, B = 30;
   var vals = points.map(function(p){ return p.v; }).filter(function(v){ return v != null; });
   if(!vals.length) return '<div class="muted tiny" style="padding:30px 0;text-align:center">표시할 수치가 없습니다</div>';
   var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
   if(ref && ref.lo != null) lo = Math.min(lo, ref.lo);
-  if(ref && ref.hi != null) hi = Math.max(hi, Math.min(ref.hi, hi + (hi - lo) * 0.6 + 1));
+  if(ref && ref.hi != null && ref.hi > lo) hi = Math.max(hi, Math.min(ref.hi, hi + (hi - lo) * 0.9 + 1));
   if(hi === lo){ hi = lo + Math.abs(lo || 1) * 0.2 + 1; }
-  var padY = (hi - lo) * 0.14;
+  var padY = (hi - lo) * 0.16;
   lo -= padY; hi += padY;
+  var range = hi - lo;
   var n = points.length;
-  var xAt = function(i){ return n === 1 ? W / 2 : L + (W - L - R) * (i / (n - 1)); };
-  var yAt = function(v){ return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
-  var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="추이 차트">';
-  out += '<defs><linearGradient id="gBand" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0f9d76" stop-opacity=".13"/><stop offset="100%" stop-color="#0f9d76" stop-opacity=".05"/></linearGradient>' +
-         '<linearGradient id="gFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4a48e8" stop-opacity=".22"/><stop offset="100%" stop-color="#4a48e8" stop-opacity="0"/></linearGradient></defs>';
+  var xAt = function(i){ return n === 1 ? L + (W - L - R) / 2 : L + (W - L - R) * (i / (n - 1)); };
+  var yAt = function(v){ return T + (H - T - B) * (1 - (v - lo) / range); };
+  var gid = 'c' + Math.random().toString(36).slice(2, 8);
+  var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="추이 차트">';
+  out += '<defs><linearGradient id="' + gid + 'b" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0f9d76" stop-opacity=".16"/><stop offset="100%" stop-color="#0f9d76" stop-opacity=".05"/></linearGradient>' +
+         '<linearGradient id="' + gid + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4a48e8" stop-opacity=".20"/><stop offset="100%" stop-color="#4a48e8" stop-opacity="0"/></linearGradient></defs>';
   if(ref && ref.lo != null && ref.hi != null && ref.hi > ref.lo){
-    var y1 = yAt(Math.min(ref.hi, hi)), y2 = yAt(Math.max(ref.lo, lo));
-    out += '<rect x="' + L + '" y="' + y1.toFixed(1) + '" width="' + (W - L - R) + '" height="' + Math.max(1, y2 - y1).toFixed(1) + '" fill="url(#gBand)"/>';
-    out += '<line x1="' + L + '" y1="' + y1.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y1.toFixed(1) + '" stroke="#0f9d76" stroke-opacity=".35" stroke-dasharray="3 3"/>';
-    out += '<line x1="' + L + '" y1="' + y2.toFixed(1) + '" x2="' + (W - R) + '" y2="' + y2.toFixed(1) + '" stroke="#0f9d76" stroke-opacity=".35" stroke-dasharray="3 3"/>';
+    var y1 = Math.max(T, yAt(Math.min(ref.hi, hi))), y2 = Math.min(H - B, yAt(Math.max(ref.lo, lo)));
+    if(y2 > y1) out += '<rect x="' + L + '" y="' + y1.toFixed(1) + '" width="' + (W - L - R) + '" height="' + (y2 - y1).toFixed(1) + '" fill="url(#' + gid + 'b)" rx="3"/>';
+    if(yAt(ref.hi) > T && yAt(ref.hi) < H - B) out += '<line x1="' + L + '" y1="' + yAt(ref.hi).toFixed(1) + '" x2="' + (W - R) + '" y2="' + yAt(ref.hi).toFixed(1) + '" stroke="#0f9d76" stroke-opacity=".45" stroke-dasharray="4 3"/>';
+    if(yAt(ref.lo) > T && yAt(ref.lo) < H - B) out += '<line x1="' + L + '" y1="' + yAt(ref.lo).toFixed(1) + '" x2="' + (W - R) + '" y2="' + yAt(ref.lo).toFixed(1) + '" stroke="#0f9d76" stroke-opacity=".45" stroke-dasharray="4 3"/>';
   }
   for(var g = 0; g <= 3; g++){
     var gy = T + (H - T - B) * (g / 3);
-    var gv = hi - (hi - lo) * (g / 3);
+    var gv = hi - range * (g / 3);
     out += '<line x1="' + L + '" y1="' + gy.toFixed(1) + '" x2="' + (W - R) + '" y2="' + gy.toFixed(1) + '" stroke="#eef1f8"/>';
-    out += '<text x="' + (L - 6) + '" y="' + (gy + 3.5).toFixed(1) + '" text-anchor="end" font-size="9" fill="#98a0b8">' + (Math.abs(gv) >= 100 ? Math.round(gv) : (Math.round(gv * 10) / 10)) + '</text>';
+    out += '<text x="' + (L - 8) + '" y="' + (gy + 3.6).toFixed(1) + '" text-anchor="end" font-size="10" fill="#98a0b8">' + esc(fmtAxis(gv, range)) + '</text>';
   }
-  var segs = [], area = '';
-  points.forEach(function(p, i){
-    if(p.v == null) return;
-    segs.push({ x:xAt(i), y:yAt(p.v), p:p, i:i });
-  });
-  if(segs.length){
+  var segs = [];
+  points.forEach(function(p, i){ if(p.v != null) segs.push({ x:xAt(i), y:yAt(p.v), t:p.t, p:p }); });
+  if(segs.length > 1){
     var line = segs.map(function(s, i){ return (i ? 'L' : 'M') + s.x.toFixed(1) + ' ' + s.y.toFixed(1); }).join(' ');
-    area = line + ' L' + segs[segs.length - 1].x.toFixed(1) + ' ' + (H - B) + ' L' + segs[0].x.toFixed(1) + ' ' + (H - B) + ' Z';
-    out += '<path d="' + area + '" fill="url(#gFill)"/>';
-    out += '<path d="' + line + '" fill="none" stroke="#4a48e8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
+    out += '<path d="' + line + ' L' + segs[segs.length - 1].x.toFixed(1) + ' ' + (H - B) + ' L' + segs[0].x.toFixed(1) + ' ' + (H - B) + ' Z" fill="url(#' + gid + 'f)"/>';
+    out += '<path d="' + line + '" fill="none" stroke="#4a48e8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
   }
   points.forEach(function(p, i){
     var x = xAt(i);
-    out += '<text x="' + x.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-size="9.5" fill="#8b93ad">' + esc(p.y) + '</text>';
+    out += '<text x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10.5" font-weight="600" fill="#8b93ad">' + esc(p.y) + '</text>';
     if(p.v == null){
-      out += '<text x="' + x.toFixed(1) + '" y="' + (T + (H - T - B) / 2) + '" text-anchor="middle" font-size="9" fill="#c3c9d8">—</text>';
+      out += '<text x="' + x.toFixed(1) + '" y="' + (T + (H - T - B) / 2) + '" text-anchor="middle" font-size="10" fill="#c3c9d8">—</text>';
       return;
     }
     var y = yAt(p.v);
-    out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.2" fill="#fff" stroke="#4a48e8" stroke-width="2.2"/>';
-    out += '<text x="' + x.toFixed(1) + '" y="' + (y - 9).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a2040">' + esc(fmtNum(p.v)) + '</text>';
+    out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="13" fill="#4a48e8" fill-opacity=".08"/>';
+    out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.4" fill="#fff" stroke="#4a48e8" stroke-width="2.4"/>';
+    out += '<text x="' + x.toFixed(1) + '" y="' + (y - 12).toFixed(1) + '" text-anchor="middle" font-size="11.5" font-weight="750" fill="#1a2040">' + esc(p.t != null ? p.t : fmtNum(p.v)) + '</text>';
   });
   out += '</svg>';
   return out;
+}
+function drawCharts(){
+  var box = document.querySelector('[data-chart]');
+  if(!box || !state._chart) return;
+  var w = box.clientWidth || 340, h = box.clientHeight || 210;
+  box.innerHTML = lineChart(state._chart.points, state._chart.ref, { w:w, h:h });
 }
 
 /* =========================================================================
@@ -2108,32 +2149,36 @@ function homeKpis(rec, prev){
 function homeTasks(rec){
   var out = [];
   if(!rec) return out;
+  var ORDER = { danger:0, warn:1 };
+  var CATW = { image:0, thyroid:1, lipid:2, body:3, urine:4 };
   (rec.items || []).forEach(function(it){
     if(it.flag !== 'danger' && it.flag !== 'warn') return;
     if(!/^(image|thyroid|lipid|body|urine)$/.test(it.cat)) return;
-    if(it.v != null && it.cat === 'body' && !/bodyfat|bmi|waist/.test(it.key)) return;
+    if(it.cat === 'body' && !/bodyfat|bmi|waist|weight/.test(it.key)) return;
+    if(it.cat === 'urine' && it.key !== 'uProt') return;
     var label = it.label || it.name;
+    var note = String(it.note || '').replace(/\s+/g, ' ').trim();
     var msg = '';
-    if(it.cat === 'thyroid' || /초음파|내시경/.test(label)){
-      msg = (it.note || '').split('. ')[0] || '정기 추적검사가 필요합니다.';
+    if(/초음파|내시경/.test(label) || it.cat === 'thyroid'){
+      msg = note || '정기 추적검사가 필요합니다.';
     }else if(it.cat === 'lipid'){
       msg = '식습관·운동 관리와 2~3개월 후 재검을 권고합니다.';
-    }else if(it.key === 'bmi' || it.key === 'bodyfat' || it.key === 'waist'){
+    }else if(it.cat === 'body'){
       msg = '주 4회 30분 이상 운동과 저지방 식사로 정상 범위 유지가 권고됩니다.';
     }else{
-      msg = (it.note || '결과지 소견을 확인해 주세요.');
+      msg = note || '결과지 소견을 확인해 주세요.';
     }
     out.push({
-      flag:it.flag, title:label + ' — ' + (it.value || ''),
-      sub:msg.length > 90 ? msg.slice(0, 88) + '…' : msg,
-      icon:/초음파|내시경/.test(label) ? 'scan' : (it.cat === 'lipid' ? 'droplet' : 'warn')
+      flag:it.flag, title:label + ' — ' + (it.v != null ? fmtVal(it) : it.value),
+      sub:msg.length > 96 ? msg.slice(0, 94) + '…' : msg,
+      icon:/초음파|내시경/.test(label) ? 'scan' : (it.cat === 'lipid' ? 'droplet' : (it.cat === 'body' ? 'activity' : 'warn')),
+      w:(ORDER[it.flag] || 9) * 10 + (CATW[it.cat] == null ? 5 : CATW[it.cat])
     });
   });
   var seen = {};
-  return out.filter(function(t){
-    if(seen[t.title]) return false;
-    seen[t.title] = 1; return true;
-  }).slice(0, 4);
+  out = out.filter(function(t){ if(seen[t.title]) return false; seen[t.title] = 1; return true; });
+  out.sort(function(a, b){ return a.w - b.w; });
+  return out.slice(0, 4);
 }
 function viewHome(){
   var recs = sortedRecords();
@@ -2176,6 +2221,7 @@ function viewHome(){
   }).join('');
 
   var weightSeries = years.map(function(y){ var x = valueForYear('weight', y); return x ? x.v : null; });
+  void weightSeries;
   h += '<section class="hero">' +
     '<div class="hero-top"><div><div class="hero-kicker">최근 검진</div>' +
     '<div class="hero-date">' + ic('clock').replace('<svg', '<svg style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;display:inline-block;vertical-align:-2px"') + ' ' + esc(fmtDateKo(rec.examDate)) + ' · ' + esc(rec.hospitalShort || rec.hospital) + '</div></div>' +
@@ -2188,8 +2234,6 @@ function viewHome(){
     '<button class="hero-btn" data-act="open-record" data-id="' + rec.id + '">' + ic('file') + '결과 자세히</button>' +
     '<button class="hero-btn" data-act="go" data-view="capture">' + ic('upload') + '추가 등록</button>' +
     '</div>' +
-    (weightSeries.filter(function(v){ return v != null; }).length > 1 ?
-      '<div class="hero-spark">' + sparkline(weightSeries.filter(function(v){ return v != null; }), 220, 90, 'rgba(255,255,255,.55)') + '</div>' : '') +
     '</section>';
 
   /* --- kpi --- */
@@ -2218,7 +2262,7 @@ function viewHome(){
       var it = itemOf(rec, k), pv = prev ? itemOf(prev, k) : null;
       if(!it) return '';
       var def = defOf(k);
-      var txt = it.v != null ? fmtNum(it.v) : it.value;
+      var txt = it.v != null ? fmtVal(it) : it.value;
       return '<div class="prow"><div class="prow-l"><i class="dot ' + flagClass(it.flag) + '"></i><span>' + esc(def ? def.label : it.name) + '</span></div>' +
         '<div class="prow-r"><span class="' + valueClass(it.flag) + '">' + esc(txt) + '</span>' +
         (it.unit ? '<small>' + esc(it.unit) + '</small>' : '') + deltaChip(it.v, pv ? pv.v : null, def, 1) + '</div></div>';
@@ -2295,7 +2339,7 @@ function keysByCat(cat){
 function cellFor(key, y){
   var it = valueForYear(key, y);
   if(!it) return '<td class="na">—</td>';
-  var txt = it.v != null ? fmtNum(it.v) : it.value;
+  var txt = it.v != null ? fmtVal(it) : it.value;
   var cls = valueClass(it.flag);
   return '<td class="' + cls + '">' + esc(txt) + '</td>';
 }
@@ -2359,18 +2403,23 @@ function viewCompare(){
     var def = defOf(curKey);
     var it0 = null;
     for(var i = 0; i < years.length; i++){ it0 = valueForYear(curKey, years[i]); if(it0) break; }
-    var series = years.map(function(y){ var it = valueForYear(curKey, y); return { y:y, v:it ? it.v : null }; });
+    var series = years.map(function(y){
+      var it = valueForYear(curKey, y);
+      return { y:y, v:it ? it.v : null, t:it ? fmtVal(it) : '' };
+    });
     var ref = null;
     years.forEach(function(y){ var it = valueForYear(curKey, y); if(!ref && it){ var rf = refFor(it); if(rf.rr) ref = rf.rr; } });
-    var first = series.filter(function(s){ return s.v != null; })[0];
-    var last = series.filter(function(s){ return s.v != null; }).slice(-1)[0];
-    var dd = first && last && first !== last ? fmtDelta(first.v, last.v, 1) : null;
+    var pts = series.filter(function(v){ return v.v != null; });
+    var first = pts[0], last = pts.slice(-1)[0];
+    var dd = first && last && pts.length > 1 ? fmtDelta(first.v, last.v, 2) : null;
+    var dTxt = dd ? (dd.v === 0 ? '변화 없음' : (first.y + '→' + last.y + ' ' + dd.txt)) : '';
+    state._chart = { points:series, ref:ref };
     h += '<div class="card chart-card" style="margin-top:2px">' +
       '<div class="chart-head"><div><div class="chart-t">' + esc(def ? def.label : curKey) + (it0 && it0.unit ? ' <span class="tiny muted" style="font-weight:600">' + esc(it0.unit) + '</span>' : '') + '</div>' +
-      '<div class="chart-s">' + (ref ? '초록 띠 = 참고범위 ' + esc((ref.lo != null ? ref.lo : '') + ' ~ ' + (ref.hi != null ? ref.hi : '')) : '참고범위 없음') +
-      (dd ? ' · ' + esc(first.y) + '→' + esc(last.y) + ' ' + esc(dd.txt) : '') + '</div></div>' +
-      (dd ? '<span class="chip ' + (dd.v > 0 ? 'warn' : 'ok') + '">' + esc(dd.txt) + '</span>' : '') + '</div>' +
-      '<div class="chart-box">' + lineChart(series, ref) + '</div>' +
+      '<div class="chart-s">' + (ref ? '초록 영역 = 참고범위 ' + esc((ref.lo != null ? fmtAxis(ref.lo, (ref.hi || 0) - (ref.lo || 0)) : '') + ' ~ ' + (ref.hi != null ? fmtAxis(ref.hi, (ref.hi || 0) - (ref.lo || 0)) : '')) : '참고범위 없음') +
+      (dTxt ? ' · ' + esc(dTxt) : '') + '</div></div>' +
+      (dd && dd.v !== 0 ? '<span class="chip ' + (dd.v > 0 ? 'warn' : 'ok') + '">' + esc(dd.txt) + '</span>' : '') + '</div>' +
+      '<div class="chart-box" data-chart="1"></div>' +
       '<div class="pick-list">' + picks.map(function(p){
         return '<button class="seg-b ' + (p.key === curKey ? 'on' : '') + '" style="height:28px;font-size:11.5px" data-act="pick" data-key="' + esc(p.key) + '">' + esc(p.label) + '</button>';
       }).join('') + '</div></div>';
@@ -2412,7 +2461,7 @@ function viewRecords(){
       (r.attachments.length ? '<span class="chip line">' + r.attachments.length + '개 원본</span>' : '') +
       '</div>' +
       '<div class="rec-items">' + picks.map(function(it){
-        return '<div class="ri"><div class="ri-v ' + valueClass(it.flag) + '">' + esc(it.v != null ? fmtNum(it.v) : it.value) + '</div>' +
+        return '<div class="ri"><div class="ri-v ' + valueClass(it.flag) + '">' + esc(it.v != null ? fmtVal(it) : it.value) + '</div>' +
           '<div class="ri-l">' + esc(it.label || it.name) + '</div></div>';
       }).join('') + '</div></button>';
   });
@@ -2448,7 +2497,7 @@ function openRecord(id){
     body += '<div class="sect" style="margin-top:16px"><div class="sect-kicker" style="margin-bottom:6px">' + esc(s) + '</div><div class="card" style="padding:2px 14px">';
     map[s].forEach(function(it){
       body += '<div class="kv"><div class="kv-k">' + esc(it.label || it.name) + '</div>' +
-        '<div class="kv-v ' + valueClass(it.flag) + '">' + esc(it.v != null ? fmtNum(it.v) : it.value) + (it.unit ? ' <span class="tiny muted">' + esc(it.unit) + '</span>' : '') + '</div></div>';
+        '<div class="kv-v ' + valueClass(it.flag) + '">' + esc(it.v != null ? fmtVal(it) : it.value) + (it.unit ? ' <span class="tiny muted">' + esc(it.unit) + '</span>' : '') + '</div></div>';
       if(it.note) body += '<div class="tiny muted" style="padding:0 0 8px;line-height:1.55">' + esc(it.note) + '</div>';
     });
     body += '</div></div>';
@@ -2748,8 +2797,8 @@ function render(){
   var view = $('#view');
   view.innerHTML = html;
   view.scrollTop = 0;
-  if(v === 'compare'){ window.scrollTo({ top:0, behavior:'instant' in window ? 'instant' : 'auto' }); }
   bindView();
+  if(v === 'compare') drawCharts();
 }
 function bindView(){
   var dz = $('#dropZone');
@@ -3068,6 +3117,11 @@ function boot(){
     syncPull(true);
   }
 }
+var __rz = null;
+window.addEventListener('resize', function(){
+  clearTimeout(__rz);
+  __rz = setTimeout(function(){ if(currentView() === 'compare') drawCharts(); }, 160);
+});
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 
