@@ -2651,8 +2651,124 @@ function openRecord(id){
     sub:fmtDate(r.examDate) + ' · ' + r.hospital,
     body:body,
     foot:'<button class="btn btn-ghost" data-act="go" data-view="compare">' + ic('chart') + '추이 비교</button>' +
+      '<button class="btn btn-ghost" data-act="edit-record" data-id="' + esc(r.id) + '">수정</button>' +
       '<button class="btn btn-primary btn-block" data-act="close-modal">닫기</button>'
   });
+}
+
+function openRecordEdit(id){
+  var r = recordById(id);
+  if(!r) return;
+  state.editDraft = {
+    id: r.id,
+    examDate: r.examDate || '',
+    hospital: r.hospital || '',
+    verdict: r.verdict || '',
+    title: r.title || '',
+    items: (r.items || []).map(function(it){
+      return { section: it.section || '', name: it.name || '', value: it.value == null ? '' : String(it.value), unit: it.unit || '', ref: it.ref || '', flag: it.flag || 'unknown', note: it.note || '' };
+    })
+  };
+  renderRecordEdit();
+}
+
+function syncEditDraftFromDom(){
+  var ed = state.editDraft;
+  if(!ed) return;
+  $$('[data-ed]').forEach(function(el){ ed[el.getAttribute('data-ed')] = el.value.trim(); });
+  var rows = $$('[data-ed-row]');
+  rows.forEach(function(row){
+    var idx = Number(row.getAttribute('data-ed-row'));
+    var it = ed.items[idx];
+    if(!it) return;
+    var n = row.querySelector('[data-edf="name"]');
+    var v = row.querySelector('[data-edf="value"]');
+    var u = row.querySelector('[data-edf="unit"]');
+    if(n) it.name = n.value.trim();
+    if(v) it.value = v.value.trim();
+    if(u) it.unit = u.value.trim();
+  });
+}
+
+function renderRecordEdit(){
+  var ed = state.editDraft;
+  if(!ed) return;
+  var body = '';
+  body += '<div class="row-2">' +
+    '<div class="field"><label class="field-l">검진일</label><input class="input" type="date" value="' + esc(ed.examDate) + '" data-ed="examDate"></div>' +
+    '<div class="field"><label class="field-l">검진기관</label><input class="input" type="text" value="' + esc(ed.hospital) + '" data-ed="hospital" placeholder="병원명"></div>' +
+    '</div>';
+  body += '<div class="row-2" style="margin-bottom:12px">' +
+    '<div class="field"><label class="field-l">판정</label><input class="input" type="text" value="' + esc(ed.verdict) + '" data-ed="verdict" placeholder="정상B 등"></div>' +
+    '<div class="field"><label class="field-l">제목</label><input class="input" type="text" value="' + esc(ed.title) + '" data-ed="title" placeholder="2024년 건강검진"></div>' +
+    '</div>';
+  body += '<div class="sect-head" style="margin:10px 0 8px"><div><div class="sect-kicker">EDIT ITEMS</div>' +
+    '<div class="sect-title" style="font-size:14px">항목 ' + ed.items.length + '개</div></div>' +
+    '<button class="btn btn-ghost btn-sm" data-act="ed-add-item">+ 항목 추가</button></div>';
+  body += '<div style="display:grid;gap:8px">';
+  ed.items.forEach(function(it, idx){
+    body += '<div class="card" style="padding:8px 10px" data-ed-row="' + idx + '">' +
+      '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">' +
+        '<input class="input" style="flex:1;min-width:0;padding:6px 8px;font-size:13px" type="text" value="' + esc(it.name) + '" data-edf="name" placeholder="항목명">' +
+        '<button class="btn btn-ghost btn-sm" style="color:var(--danger);padding:4px 8px;flex-shrink:0" data-act="ed-del-item" data-idx="' + idx + '">삭제</button>' +
+      '</div>' +
+      '<div style="display:flex;gap:6px;align-items:center">' +
+        '<input class="input" style="flex:1;min-width:0;padding:6px 8px;font-size:13px" type="text" value="' + esc(it.value) + '" data-edf="value" placeholder="수치/결과">' +
+        '<input class="input" style="width:92px;padding:6px 8px;font-size:13px" type="text" value="' + esc(it.unit) + '" data-edf="unit" placeholder="단위">' +
+      '</div></div>';
+  });
+  body += '</div>';
+  body += '<div style="margin-top:16px;text-align:right">' +
+    '<button class="btn btn-ghost btn-sm" style="color:var(--danger)" data-act="ed-del-record" data-id="' + esc(ed.id) + '">이 검진기록 전체 삭제</button>' +
+    '</div>';
+
+  openModal({
+    title:'검진기록 수정',
+    sub:'수치·항목명을 고친 뒤 저장하면 추이 비교에 바로 반영됩니다',
+    body:body,
+    foot:'<button class="btn btn-ghost" data-act="open-record" data-id="' + esc(ed.id) + '">취소</button>' +
+      '<button class="btn btn-primary btn-block" data-act="ed-save">' + ic('check') + '저장</button>'
+  });
+}
+
+function saveRecordEdit(){
+  syncEditDraftFromDom();
+  var ed = state.editDraft;
+  if(!ed) return;
+  if(!ed.examDate){ toast('검진일을 입력해 주세요.', 'err'); return; }
+  var r = recordById(ed.id);
+  if(!r) return;
+  var cleanItems = ed.items.filter(function(it){ return it.name; }).map(function(it){
+    return { section: it.section, name: it.name, value: it.value, unit: it.unit, ref: it.ref, flag: it.flag, note: it.note };
+  });
+  var norm = normalizeRecord({
+    id: r.id,
+    examDate: ed.examDate,
+    year: yearOf(ed.examDate),
+    dateApprox: r.dateApprox,
+    hospital: ed.hospital,
+    examType: r.examType,
+    title: ed.title || (yearOf(ed.examDate) + '년 ' + (r.examType || '건강검진')),
+    verdict: ed.verdict,
+    memo: r.memo,
+    channel: r.channel,
+    notes: r.notes,
+    items: cleanItems,
+    attachments: r.attachments,
+    createdAt: r.createdAt,
+    updatedAt: new Date().toISOString()
+  });
+  if(norm){
+    for(var i = 0; i < state.records.length; i++){
+      if(state.records[i].id === r.id){ state.records[i] = norm; break; }
+    }
+  }
+  state.editDraft = null;
+  saveLocal();
+  render();
+  openRecord(r.id);
+  toast('검진기록을 수정했습니다.', 'ok');
+  if(state.cfg.token && state.cfg.autoSync) syncPush();
 }
 
 /* =========================================================================
@@ -3186,7 +3302,35 @@ document.addEventListener('click', function(e){
     state.compareKey = t.getAttribute('data-key');
     render();
   }else if(act === 'open-record'){
+    state.editDraft = null;
     openRecord(t.getAttribute('data-id'));
+  }else if(act === 'edit-record'){
+    openRecordEdit(t.getAttribute('data-id'));
+  }else if(act === 'ed-add-item'){
+    syncEditDraftFromDom();
+    if(state.editDraft){
+      state.editDraft.items.unshift({ section:'직접 추가', name:'', value:'', unit:'', ref:'', flag:'unknown', note:'' });
+      renderRecordEdit();
+    }
+  }else if(act === 'ed-del-item'){
+    syncEditDraftFromDom();
+    if(state.editDraft){
+      state.editDraft.items.splice(Number(t.getAttribute('data-idx')), 1);
+      renderRecordEdit();
+    }
+  }else if(act === 'ed-del-record'){
+    var delId = t.getAttribute('data-id');
+    if(confirm('이 검진기록을 삭제할까요?')){
+      state.records = state.records.filter(function(x){ return x.id !== delId; });
+      state.editDraft = null;
+      saveLocal();
+      closeModal();
+      render();
+      toast('검진기록을 삭제했습니다.');
+      if(state.cfg.token && state.cfg.autoSync) syncPush();
+    }
+  }else if(act === 'ed-save'){
+    saveRecordEdit();
   }else if(act === 'close-modal'){
     closeModal();
   }else if(act === 'sync'){
