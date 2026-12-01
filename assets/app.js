@@ -1239,6 +1239,7 @@
       badge.textContent = t.label;
     }
     showBusy(bodyEl, '불러오는 중…');
+    bodyEl.scrollTop = 0;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
     var e = ext(name);
