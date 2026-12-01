@@ -30,9 +30,27 @@
     txt: ['TXT', 't-txt']
   };
 
-  var TEMPLATES = {
-    summary: {
+  /* 빠른 템플릿 기본값 — 사용자가 편집하면 localStorage 값이 우선합니다. */
+  var LS_TPL = 'picklePc.templates.v1';
+  var TPL_MAX = 12;
+
+  var TPL_ICONS = {
+    sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6 13.9 9l5.5 1.9-5.5 2L12 18.4 10.1 12.9 4.6 10.9 10.1 9z"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h14"/><path d="M14.5 4.8 19 9.3 11.4 16.9 6.6 17.3l.4-4.8z"/></svg>',
+    chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><rect x="6" y="11" width="3.2" height="6" rx="1"/><rect x="11.4" y="7.5" width="3.2" height="9.5" rx="1"/><rect x="16.8" y="13.5" width="3.2" height="3.5" rx="1"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/><path d="M9 12.5h6"/><path d="M9 16h6"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="m4.5 7.5 7.5 5 7.5-5"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.6 12h16.8"/><path d="M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5z"/></svg>'
+  };
+  var TPL_ICON_ORDER = ['sparkle', 'pen', 'chart', 'doc', 'mail', 'globe'];
+  var TPL_ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h14"/><path d="M15.2 4.6 18.9 8.3 11.1 16 6.4 16.4l.4-4.6z"/></svg>';
+
+  var DEFAULT_TEMPLATES = [
+    {
+      id: 'summary',
+      label: '문서 요약 → PDF',
       title: '문서 요약 정리',
+      icon: 'sparkle',
       body: [
         '첨부한 문서를 다음 형식으로 정리해 줘.',
         '',
@@ -43,8 +61,11 @@
         '표와 목록은 마크다운으로 정리하고, 마지막에 같은 내용을 PDF 파일로 outbox/ 에도 올려 줘.'
       ].join('\n')
     },
-    draft: {
+    {
+      id: 'draft',
+      label: '메일·보고서 초안',
       title: '메일 초안 작성',
+      icon: 'pen',
       body: [
         '아래 조건으로 상급자 보고용 메일 초안을 써 줘.',
         '',
@@ -56,8 +77,11 @@
         '마지막에 제목 후보 3개를 덧붙여 줘.'
       ].join('\n')
     },
-    analyze: {
+    {
+      id: 'analyze',
+      label: '자료 분석',
       title: '자료 분석',
+      icon: 'chart',
       body: [
         '첨부한 자료를 분석해 줘.',
         '',
@@ -69,7 +93,7 @@
         '원본 숫자는 그대로 인용하고, 표는 마크다운으로 작성해 줘.'
       ].join('\n')
     }
-  };
+  ];
 
   var state = {
     token: '',
@@ -77,6 +101,9 @@
     conn: 'idle',          // idle | checking | ok | error
     connMessage: '',
     repoInfo: null,
+    outboxStats: null,     // { count, bytes } — 받은 결과물 용량 합계
+    templates: [],         // 빠른 템플릿 (localStorage)
+    tplDraft: null,        // 편집 중인 템플릿 목록
     files: [],             // 첨부 대기 파일
     lastSent: null,        // { path, copyText }
     loaded: { outbox: false, inbox: false, inboxFiles: false },
@@ -131,6 +158,18 @@
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
     return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  /** GitHub 저장소 size 필드는 KB 단위입니다. */
+  function fmtKb(kb) {
+    if (typeof kb !== 'number' || !isFinite(kb) || kb < 0) return '—';
+    return fmtSize(kb * 1024) || '0 B';
+  }
+
+  function fmtPct(p) {
+    if (typeof p !== 'number' || !isFinite(p) || p <= 0) return '0%';
+    if (p >= 10) return Math.round(p) + '%';
+    return p.toFixed(1) + '%';
   }
 
   function ext(name) {
@@ -479,6 +518,8 @@
     var flink = $('footerRepoLink');
     if (link) { link.href = repoUrl(); link.textContent = repoUrl(); }
     if (flink) flink.href = repoUrl();
+
+    renderStorage();
   }
 
   function showTab(name) {
@@ -927,11 +968,17 @@
     }))) return;
     emptyState(ul, { title: '불러오는 중…' }, 'loading');
     try {
-      var items = await listDir('outbox');
+      var res = await Promise.all([listDir('outbox'), refreshRepoSize()]);
+      var items = res[0];
       items = items.filter(function (it) { return it.type === 'file' && it.name !== '.gitkeep'; })
         .sort(function (a, b) { return String(b.name).localeCompare(String(a.name)); });
       state.counts.outbox = items.length;
+      state.outboxStats = {
+        count: items.length,
+        bytes: items.reduce(function (s, it) { return s + (typeof it.size === 'number' ? it.size : 0); }, 0)
+      };
       renderCounts();
+      renderStorage();
       if (!items.length) {
         emptyState(ul, {
           icon: 'tray',
@@ -1831,6 +1878,11 @@
       return renderDocument(name, bytes, host || $('previewBody'), { cancelled: false });
     }
   };
+  window.PicklePcTemplates = {
+    key: LS_TPL,
+    list: function () { return cloneTemplates(state.templates); },
+    defaults: function () { return cloneTemplates(DEFAULT_TEMPLATES); }
+  };
 
   /** 아주 작은 마크다운 렌더러 (HTML은 먼저 이스케이프하므로 스크립트가 실행되지 않습니다) */
   function renderMarkdown(src) {
@@ -1890,6 +1942,372 @@
     return out;
   }
 
+  /* ---------------------------------------------------------------- 빠른 템플릿 */
+  function cloneTemplates(list) {
+    return (list || []).map(function (t) {
+      return { id: t.id, label: t.label, title: t.title, icon: t.icon, body: t.body };
+    });
+  }
+
+  function newTplId() {
+    return 'tpl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  /** localStorage에서 읽은 값을 쓸 수 있는 모양으로 다듬습니다. 배열이 아니면 null(→기본값). */
+  function normTemplates(raw) {
+    if (!Array.isArray(raw)) return null;
+    var out = [];
+    for (var i = 0; i < raw.length && out.length < TPL_MAX; i++) {
+      var t = raw[i];
+      if (!t || typeof t !== 'object') continue;
+      var label = String(t.label == null ? '' : t.label).replace(/\s+/g, ' ').trim();
+      var body = String(t.body == null ? '' : t.body);
+      if (!label && !body.trim()) continue;
+      var firstLine = (body.split('\n').map(function (s) { return s.trim(); }).filter(Boolean)[0] || '템플릿');
+      out.push({
+        id: /^[A-Za-z0-9_-]{1,40}$/.test(String(t.id || '')) ? String(t.id) : newTplId(),
+        label: truncate(label || firstLine, 24),
+        title: truncate(String(t.title == null ? '' : t.title).replace(/\s+/g, ' ').trim(), 80),
+        icon: TPL_ICONS[String(t.icon || '')] ? String(t.icon) : TPL_ICON_ORDER[i % TPL_ICON_ORDER.length],
+        body: body
+      });
+    }
+    return out;
+  }
+
+  function loadTemplates() {
+    var list = null;
+    try { list = normTemplates(JSON.parse(localStorage.getItem(LS_TPL) || 'null')); } catch (e) { list = null; }
+    state.templates = list === null ? cloneTemplates(DEFAULT_TEMPLATES) : list;
+  }
+
+  function saveTemplates(list) {
+    state.templates = cloneTemplates(list);
+    try { localStorage.setItem(LS_TPL, JSON.stringify(state.templates)); } catch (e) { /* 무시 */ }
+  }
+
+  function renderTplRow() {
+    var row = $('tplRow');
+    if (!row) return;
+    row.innerHTML = '';
+
+    var lab = document.createElement('span');
+    lab.className = 'tpl-label';
+    lab.textContent = '빠른 템플릿';
+    row.appendChild(lab);
+
+    var chips = document.createElement('div');
+    chips.className = 'tpl-chips';
+
+    if (!state.templates.length) {
+      var none = document.createElement('span');
+      none.className = 'tpl-none';
+      none.textContent = '템플릿 없음';
+      chips.appendChild(none);
+    }
+
+    state.templates.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tpl';
+      b.setAttribute('data-tpl', t.id);
+      b.title = truncate(String(t.body || '').replace(/\s+/g, ' ').trim(), 90) || t.label;
+      b.innerHTML = TPL_ICONS[t.icon] || TPL_ICONS.sparkle;
+      b.appendChild(document.createTextNode(t.label));
+      chips.appendChild(b);
+    });
+    row.appendChild(chips);
+
+    var edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'tpl tpl-edit';
+    edit.id = 'btnTplEdit';
+    edit.title = '템플릿 이름·내용 수정, 추가, 삭제';
+    edit.setAttribute('aria-label', '빠른 템플릿 편집');
+    edit.innerHTML = TPL_ICON_EDIT;
+    var editLabel = document.createElement('span');
+    editLabel.className = 'tpl-edit-label';
+    editLabel.textContent = '편집';
+    edit.appendChild(editLabel);
+    row.appendChild(edit);
+  }
+
+  /* ---- 편집 모달 ---- */
+  function openTplEditor() {
+    state.tplDraft = cloneTemplates(state.templates);
+    renderTplEditor();
+    var m = $('tplModal');
+    if (!m) return;
+    m.hidden = false;
+    document.body.style.overflow = 'hidden';
+    var host = $('tplBody');
+    if (host) host.scrollTop = 0;
+  }
+
+  function closeTplEditor() {
+    var m = $('tplModal');
+    if (!m) return;
+    m.hidden = true;
+    state.tplDraft = null;
+    document.body.style.overflow = '';
+  }
+
+  /** 저장하지 않은 수정이 있으면 닫기 전에 확인합니다. */
+  function tryCloseTplEditor() {
+    var m = $('tplModal');
+    if (!m || m.hidden) return;
+    if (tplDraftDirty() && !window.confirm('저장하지 않은 변경이 있습니다.\n닫으면 수정한 내용이 사라집니다. 계속할까요?')) return;
+    closeTplEditor();
+  }
+
+  function tplSig(list) {
+    return JSON.stringify((list || []).map(function (t) { return [t.label, t.title, t.body]; }));
+  }
+
+  function tplDraftDirty() {
+    if (!state.tplDraft) return false;
+    return tplSig(collectTplDraft()) !== tplSig(state.templates);
+  }
+
+  function renderTplEditor() {
+    var host = $('tplBody');
+    if (!host) return;
+    host.innerHTML = '';
+    var draft = state.tplDraft || [];
+    var tag = $('tplCountTag');
+    if (tag) tag.textContent = draft.length + '개';
+
+    if (!draft.length) {
+      var empty = document.createElement('div');
+      empty.className = 'tpl-editor-empty';
+      empty.innerHTML = '<strong>템플릿이 없습니다</strong><span>아래 <b>새 템플릿</b>을 눌러 하나 추가해 보세요.</span>';
+      host.appendChild(empty);
+      return;
+    }
+
+    var list = document.createElement('div');
+    list.className = 'tpl-list';
+    draft.forEach(function (t, i) { list.appendChild(tplEditorItem(t, i)); });
+    host.appendChild(list);
+  }
+
+  function tplEditorItem(t, i) {
+    var item = document.createElement('div');
+    item.className = 'tpl-item';
+    item.setAttribute('data-id', t.id);
+    item.setAttribute('data-icon', t.icon || 'sparkle');
+
+    var head = document.createElement('div');
+    head.className = 'tpl-item-head';
+
+    var num = document.createElement('span');
+    num.className = 'tpl-item-num';
+    num.textContent = String(i + 1);
+    head.appendChild(num);
+
+    var icon = document.createElement('span');
+    icon.className = 'tpl-item-ico';
+    icon.innerHTML = TPL_ICONS[t.icon] || TPL_ICONS.sparkle;
+    head.appendChild(icon);
+
+    var name = document.createElement('input');
+    name.type = 'text';
+    name.className = 'input tpl-name';
+    name.maxLength = 24;
+    name.value = t.label || '';
+    name.placeholder = '버튼 이름 — 예: 문서 요약 → PDF';
+    name.setAttribute('aria-label', (i + 1) + '번 템플릿 버튼 이름');
+    head.appendChild(name);
+
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'btn btn-danger-ghost btn-sm tpl-del';
+    del.textContent = '삭제';
+    del.setAttribute('aria-label', (i + 1) + '번 템플릿 삭제');
+    del.addEventListener('click', function () {
+      collectTplDraft();
+      state.tplDraft = (state.tplDraft || []).filter(function (x) { return x.id !== t.id; });
+      renderTplEditor();
+    });
+    head.appendChild(del);
+    item.appendChild(head);
+
+    var titleLabel = document.createElement('label');
+    titleLabel.className = 'tpl-mini-label';
+    titleLabel.textContent = '제목 칸에 채울 이름 (선택)';
+    item.appendChild(titleLabel);
+
+    var title = document.createElement('input');
+    title.type = 'text';
+    title.className = 'input tpl-title';
+    title.maxLength = 80;
+    title.value = t.title || '';
+    title.placeholder = '비우면 제목을 채우지 않습니다';
+    title.setAttribute('aria-label', (i + 1) + '번 템플릿 제목');
+    item.appendChild(title);
+
+    var bodyLabel = document.createElement('label');
+    bodyLabel.className = 'tpl-mini-label';
+    bodyLabel.textContent = '프롬프트 본문';
+    item.appendChild(bodyLabel);
+
+    var body = document.createElement('textarea');
+    body.className = 'textarea tpl-body';
+    body.value = t.body || '';
+    body.placeholder = '이 템플릿을 누를 때 프롬프트 칸에 들어갈 내용';
+    body.setAttribute('aria-label', (i + 1) + '번 템플릿 프롬프트 본문');
+    item.appendChild(body);
+
+    return item;
+  }
+
+  /** 모달의 현재 입력값을 state.tplDraft로 모음니다(스크롤 재렌더 전에 호출). */
+  function collectTplDraft() {
+    var host = $('tplBody');
+    if (!host) return state.tplDraft || [];
+    var rows = host.querySelectorAll('.tpl-item');
+    if (!rows.length) { state.tplDraft = []; return state.tplDraft; }
+    var out = [];
+    Array.prototype.forEach.call(rows, function (row) {
+      var nameEl = row.querySelector('.tpl-name');
+      var titleEl = row.querySelector('.tpl-title');
+      var bodyEl = row.querySelector('.tpl-body');
+      out.push({
+        id: row.getAttribute('data-id') || newTplId(),
+        icon: row.getAttribute('data-icon') || 'sparkle',
+        label: (nameEl ? nameEl.value : '').replace(/\s+/g, ' ').trim(),
+        title: (titleEl ? titleEl.value : '').replace(/\s+/g, ' ').trim(),
+        body: (bodyEl ? bodyEl.value : '').replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\s+$/, '')
+      });
+    });
+    state.tplDraft = out;
+    return out;
+  }
+
+  function addTplDraft() {
+    var draft = collectTplDraft();
+    if (draft.length >= TPL_MAX) {
+      toast('템플릿은 최대 ' + TPL_MAX + '개까지 만들 수 있습니다.', 'error');
+      return;
+    }
+    draft.push({
+      id: newTplId(),
+      icon: TPL_ICON_ORDER[draft.length % TPL_ICON_ORDER.length],
+      label: '',
+      title: '',
+      body: ''
+    });
+    state.tplDraft = draft;
+    renderTplEditor();
+    var host = $('tplBody');
+    if (host) host.scrollTop = host.scrollHeight;
+    var names = host ? host.querySelectorAll('.tpl-name') : [];
+    if (names.length) { try { names[names.length - 1].focus(); } catch (e) { /* 무시 */ } }
+  }
+
+  function saveTplDraft() {
+    var draft = collectTplDraft();
+    var cleaned = [];
+    for (var i = 0; i < draft.length; i++) {
+      var t = draft[i];
+      if (!t.label && !t.title && !t.body) continue;         /* 빈 칸은 조용히 버림 */
+      if (!t.body) {
+        toast('‘' + (t.label || (i + 1) + '번 템플릿') + '’의 프롬프트 본문을 입력해 주세요.', 'error');
+        focusTplField(i, '.tpl-body');
+        return;
+      }
+      if (!t.label) {
+        t.label = truncate((t.body.split('\n').map(function (s) { return s.trim(); }).filter(Boolean)[0] || '템플릿'), 24);
+      }
+      cleaned.push(t);
+    }
+    saveTemplates(cleaned);
+    renderTplRow();
+    closeTplEditor();
+    toast(cleaned.length ? '템플릿 ' + cleaned.length + '개를 저장했습니다.' : '템플릿을 모두 지웠습니다.', 'ok');
+  }
+
+  function focusTplField(index, selector) {
+    var host = $('tplBody');
+    if (!host) return;
+    var rows = host.querySelectorAll('.tpl-item');
+    var row = rows[index];
+    if (!row) return;
+    var el = row.querySelector(selector);
+    if (!el) return;
+    try { el.focus(); el.scrollIntoView({ block: 'center' }); } catch (e) { /* 무시 */ }
+  }
+
+  function resetTplDraft() {
+    if (!window.confirm('빠른 템플릿을 처음 기본값 3개로 되돌릴까요?\n지금까지 수정한 내용은 저장 전이라 사라집니다.')) return;
+    state.tplDraft = cloneTemplates(DEFAULT_TEMPLATES);
+    renderTplEditor();
+    toast('기본 템플릿으로 되돌렸습니다. 저장을 눌러 적용하세요.');
+  }
+
+  /* ---------------------------------------------------------------- 저장공간 */
+  var REPO_LIMIT_KB = 1024 * 1024;   /* GitHub 권장 1 GB */
+
+  /** 저장소 정보를 가볍게 다시 읽어 size(KB)를 갱신합니다. */
+  async function refreshRepoSize() {
+    try {
+      var res = await api(repoBase());
+      var info = await res.json();
+      if (info && typeof info === 'object') {
+        state.repoInfo = Object.assign({}, state.repoInfo || {}, info);
+      }
+    } catch (e) { /* 용량은 부가 정보 — 실패해도 목록은 그립니다 */ }
+  }
+
+  function renderStorage() {
+    var card = $('storageCard');
+    if (!card) return;
+    var on = state.conn === 'ok' && !!state.repoInfo;
+    card.hidden = !on;
+    if (!on) return;
+
+    var kb = (typeof state.repoInfo.size === 'number') ? state.repoInfo.size : null;
+    var pct = kb == null ? 0 : Math.max(0, Math.min(100, (kb / REPO_LIMIT_KB) * 100));
+    var pctText = kb == null ? '—' : fmtPct(pct);
+    var used = fmtKb(kb);
+
+    var pctEl = $('storagePct');
+    if (pctEl) pctEl.textContent = pctText;
+
+    var numEl = $('storageNum');
+    if (numEl) numEl.innerHTML = '전체 저장소 <strong>' + esc(used) + '</strong> / 1 GB';
+
+    var fill = $('storageFill');
+    if (fill) fill.style.width = (pct > 0 && pct < 0.8 ? 0.8 : pct) + '%';
+
+    var bar = $('storageBar');
+    if (bar) {
+      bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+      bar.setAttribute('aria-valuetext', used + ' / 1 GB (' + pctText + ')');
+    }
+
+    var st = state.outboxStats;
+    var sub = $('storageSub');
+    if (sub) {
+      sub.innerHTML = st
+        ? '받은 결과물 <strong>' + st.count + '건</strong> · ' + esc(fmtSize(st.bytes) || '0 B')
+        : '받은 결과물 —';
+    }
+
+    card.classList.toggle('is-warn', pct >= 80 && pct < 95);
+    card.classList.toggle('is-danger', pct >= 95);
+
+    var alertEl = $('storageAlert');
+    if (alertEl) {
+      alertEl.hidden = pct < 80;
+      if (pct >= 95) {
+        alertEl.textContent = '저장공간이 거의 찼습니다. GitHub 권장 한도(1 GB)를 넘기 전에 오래된 결과물을 지워 주세요.';
+      } else if (pct >= 80) {
+        alertEl.textContent = '저장공간이 80%를 넘었습니다. 오래된 결과물을 정리해 두면 좋습니다.';
+      }
+    }
+  }
+
   /* ---------------------------------------------------------------- 이벤트 */
   function updateCounter() {
     var el = $('charCount');
@@ -1898,9 +2316,15 @@
     el.textContent = ta.value.length.toLocaleString('ko-KR') + '자';
   }
 
-  function applyTemplate(key) {
-    var t = TEMPLATES[key];
-    if (!t) return;
+  function applyTemplate(id) {
+    var t = null;
+    for (var i = 0; i < state.templates.length; i++) {
+      if (state.templates[i].id === id) { t = state.templates[i]; break; }
+    }
+    if (!t) {
+      toast('템플릿을 찾지 못했습니다. ‘편집’에서 다시 만들어 주세요.', 'error');
+      return;
+    }
     var ta = $('promptBody');
     var titleEl = $('promptTitle');
     if (!ta) return;
@@ -1910,7 +2334,7 @@
     } else {
       ta.value = t.body;
     }
-    if (titleEl && !titleEl.value.trim()) titleEl.value = t.title;
+    if (titleEl && !titleEl.value.trim() && t.title) titleEl.value = t.title;
     ta.focus();
     try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { /* 무시 */ }
     updateCounter();
@@ -1953,13 +2377,28 @@
       if (state.preview) downloadFile(state.preview.path, state.preview.name);
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closePreview();
+      if (e.key !== 'Escape') return;
+      var tm = $('tplModal');
+      if (tm && !tm.hidden) { tryCloseTplEditor(); return; }
+      closePreview();
     });
 
-    /* 빠른 템플릿 */
-    document.querySelectorAll('.tpl').forEach(function (chip) {
-      chip.addEventListener('click', function () { applyTemplate(chip.getAttribute('data-tpl')); });
+    /* 빠른 템플릿 — 칩을 매번 다시 그리므로 클릭은 위임으로 받습니다 */
+    on($('tplRow'), 'click', function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest('.tpl') : null;
+      if (!chip) return;
+      if (chip.classList.contains('tpl-edit')) { openTplEditor(); return; }
+      var id = chip.getAttribute('data-tpl');
+      if (id) applyTemplate(id);
     });
+
+    /* 템플릿 편집 모달 */
+    document.querySelectorAll('[data-action="close-tpl"]').forEach(function (b) {
+      b.addEventListener('click', tryCloseTplEditor);
+    });
+    on($('tplAdd'), 'click', addTplDraft);
+    on($('tplSave'), 'click', saveTplDraft);
+    on($('tplReset'), 'click', resetTplDraft);
 
     /* 프롬프트 */
     var ta = $('promptBody');
@@ -2101,11 +2540,14 @@
 
   function init() {
     loadStored();
+    loadTemplates();
+    renderTplRow();
     wire();
     updateCounter();
     renderFiles();
     renderCounts();
     refreshConnUI();
+    renderStorage();
     if (state.token) connect(true);
   }
 
