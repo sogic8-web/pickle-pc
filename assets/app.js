@@ -347,6 +347,76 @@
     }
   }
 
+  var COMMIT_DATE_CACHE_KEY = 'picklePc.commitDates.v1';
+
+  function loadDateCache() {
+    try {
+      var raw = localStorage.getItem(COMMIT_DATE_CACHE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveDateCache(cache) {
+    try {
+      var keys = Object.keys(cache);
+      if (keys.length > 200) {
+        var trimmed = {};
+        keys.slice(keys.length - 150).forEach(function (k) { trimmed[k] = cache[k]; });
+        cache = trimmed;
+      }
+      localStorage.setItem(COMMIT_DATE_CACHE_KEY, JSON.stringify(cache));
+    } catch (e) {}
+  }
+
+  async function attachCommitDates(items) {
+    var cache = loadDateCache();
+    var dirty = false;
+    var pending = [];
+    items.forEach(function (it) {
+      if (it.updated_at) return;
+      var k = it.path + ':' + (it.sha || '');
+      if (it.sha && cache[k]) {
+        it.updated_at = cache[k];
+      } else {
+        pending.push(it);
+      }
+    });
+    if (pending.length) {
+      var BATCH = 6;
+      for (var i = 0; i < pending.length; i += BATCH) {
+        var slice = pending.slice(i, i + BATCH);
+        await Promise.all(slice.map(async function (it) {
+          try {
+            var res = await api(repoBase() + '/commits?path=' + encodeURIComponent(it.path) + '&per_page=1');
+            var commits = await res.json();
+            var dt = commits && commits[0] && commits[0].commit && (commits[0].commit.committer && commits[0].commit.committer.date || commits[0].commit.author && commits[0].commit.author.date);
+            if (dt) {
+              it.updated_at = dt;
+              if (it.sha) {
+                cache[it.path + ':' + it.sha] = dt;
+                dirty = true;
+              }
+            }
+          } catch (e) {}
+        }));
+      }
+      if (dirty) saveDateCache(cache);
+    }
+    return items;
+  }
+
+  function itemTimestamp(it) {
+    if (it && it.updated_at) {
+      var t = Date.parse(it.updated_at);
+      if (!isNaN(t)) return t;
+    }
+    var m = /^(\d{4})(\d{2})(\d{2})(?:_(\d{2})(\d{2})(\d{2}))?/.exec((it && it.name) || '');
+    if (m) {
+      return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0)) - 9 * 3600 * 1000;
+    }
+    return 0;
+  }
+
   async function listDir(path) {
     try {
       var res = await api(repoBase() + '/contents/' + encPath(path));
@@ -969,9 +1039,13 @@
     emptyState(ul, { title: '불러오는 중…' }, 'loading');
     try {
       var res = await Promise.all([listDir('outbox'), refreshRepoSize()]);
-      var items = res[0];
-      items = items.filter(function (it) { return it.type === 'file' && it.name !== '.gitkeep'; })
-        .sort(function (a, b) { return String(b.name).localeCompare(String(a.name)); });
+      var items = res[0].filter(function (it) { return it.type === 'file' && it.name !== '.gitkeep'; });
+      await attachCommitDates(items);
+      items.sort(function (a, b) {
+        var diff = itemTimestamp(b) - itemTimestamp(a);
+        if (diff !== 0) return diff;
+        return String(b.name).localeCompare(String(a.name));
+      });
       state.counts.outbox = items.length;
       state.outboxStats = {
         count: items.length,
