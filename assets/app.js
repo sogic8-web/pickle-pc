@@ -1338,6 +1338,9 @@
     document.querySelectorAll('[data-action="open-settings"]').forEach(function (b) {
       b.addEventListener('click', function () { showTab('settings'); });
     });
+    document.querySelectorAll('[data-action="reload-page"]').forEach(function (b) {
+      b.addEventListener('click', function () { window.location.reload(); });
+    });
     document.querySelectorAll('[data-action="go-outbox"]').forEach(function (b) {
       b.addEventListener('click', function () { state.loaded.outbox = false; showTab('outbox'); });
     });
