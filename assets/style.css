@@ -1176,6 +1176,133 @@ svg { display: block; }
 .modal-body img { max-width: 100%; height: auto; border-radius: 10px; display: block; margin: 0 auto; }
 .modal-body iframe { width: 100%; height: 68vh; border: 0; border-radius: 10px; background: #fff; }
 
+/* ---------- PDF 미리보기 ---------- */
+.pdf-preview-wrap { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pdf-preview-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+  color: var(--muted);
+}
+.pdf-preview-bar .pdf-count strong { color: var(--ink); font-weight: 700; }
+.pdf-preview-bar .pdf-count-state { font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; }
+.pdf-page-card {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(11, 20, 16, .06);
+}
+.pdf-page-card canvas { display: block; width: 100%; height: auto; }
+.pdf-page-card.is-pending { background: var(--surface-2); border-style: dashed; }
+.pdf-page-ph {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1.414;
+  min-height: 120px;
+  color: var(--muted-2);
+  font-size: 11px;
+  background: #fafbfa;
+}
+.pdf-page-error { padding: 16px; font-size: 12px; color: var(--danger); text-align: center; }
+
+/* ---------- 문서 미리보기 (워드 · HWPX) ---------- */
+.doc-preview {
+  max-width: 100%;
+  margin: 0 auto;
+  font-size: 14px;
+  line-height: 1.78;
+  color: #1f2421;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.doc-preview > *:first-child { margin-top: 0; }
+.doc-preview p { margin: 0 0 .62em; }
+.doc-preview p:empty { margin: 0; }
+.doc-preview h1, .doc-preview h2, .doc-preview h3, .doc-preview h4 {
+  color: var(--ink);
+  line-height: 1.42;
+  margin: 1.05em 0 .48em;
+}
+.doc-preview h1, .doc-preview .doc-title { font-size: 20px; font-weight: 700; }
+.doc-preview h2 { font-size: 17px; font-weight: 700; }
+.doc-preview h3 { font-size: 15px; font-weight: 700; }
+.doc-preview .doc-subtitle { color: var(--muted); font-size: 13.5px; }
+.doc-preview strong { font-weight: 700; }
+.doc-preview em { font-style: italic; }
+.doc-preview u { text-decoration: underline; }
+.doc-preview ul, .doc-preview ol { margin: 0 0 .7em; padding-left: 1.35em; }
+.doc-preview li { margin: .12em 0; }
+.doc-preview li::marker { color: var(--brand); }
+.doc-preview img { display: block; max-width: 100%; height: auto; margin: 8px auto; border-radius: 6px; }
+.doc-preview a { color: var(--brand); }
+.doc-preview blockquote { margin: .8em 0; padding: .2em 0 .2em .9em; border-left: 3px solid var(--line-2); color: var(--muted); }
+.doc-preview hr { margin: 18px 0; border: 0; border-top: 1px solid var(--line); }
+.doc-preview .doc-obj {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px dashed var(--line-3);
+  border-radius: 4px;
+  color: var(--muted-2);
+  font-size: 11px;
+}
+
+.doc-table-wrap {
+  max-width: 100%;
+  margin: 0 0 1em;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.doc-table-wrap.is-wide table { min-width: 560px; }
+.doc-docx .doc-table-wrap.is-wide table { min-width: 560px; }
+.doc-docx td, .doc-docx th { word-break: keep-all; overflow-wrap: break-word; }
+.doc-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.doc-preview th, .doc-preview td {
+  padding: 6px 7px;
+  border: 1px solid #d5dbd7;
+  vertical-align: middle;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.doc-preview th { background: var(--surface-3); font-weight: 700; text-align: center; }
+.doc-preview th p, .doc-preview td p { margin: 0; }
+.doc-preview td .doc-table-wrap, .doc-preview th .doc-table-wrap { margin: 4px 0; }
+.doc-preview td table { font-size: 12px; }
+
+.doc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 44px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.doc-empty strong { color: var(--ink); font-size: 14px; font-weight: 650; }
+.doc-empty span { font-size: 12.5px; line-height: 1.6; }
+
 /* 마크다운 미리보기 */
 .md { max-width: 720px; margin: 0 auto; font-size: 14px; line-height: 1.75; color: var(--ink-2); }
 .md h1, .md h2, .md h3 { color: var(--ink); line-height: 1.35; }
@@ -1339,6 +1466,10 @@ svg { display: block; }
   .modal-card { max-height: 92vh; border-radius: 14px; }
   .modal-body { padding: 12px; }
   .modal-body iframe { height: 66vh; }
+  .pdf-preview-bar { top: -12px; }
+  .doc-preview { font-size: 13px; line-height: 1.74; }
+  .doc-preview table { font-size: 11.6px; }
+  .doc-preview th, .doc-preview td { padding: 5px 5px; }
   .copy-row { flex-direction: column; align-items: stretch; }
   .copy-text { width: 100%; }
   .tpl-row { gap: 5px; }

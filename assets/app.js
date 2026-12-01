@@ -1165,6 +1165,11 @@
   function closePreview() {
     var m = $('previewModal');
     if (!m) return;
+    if (previewToken) {
+      previewToken.cancelled = true;
+      if (previewToken.io) { try { previewToken.io.disconnect(); } catch (e) { /* 무시 */ } }
+      previewToken = null;
+    }
     m.hidden = true;
     var b = $('previewBody');
     if (b) b.innerHTML = '';
@@ -1172,10 +1177,59 @@
     document.body.style.overflow = '';
   }
 
+  /* ============================================================ 문서 미리보기
+   * PDF · 워드(docx) · 아래한글(hwpx)은 브라우저가 직접 열지 못하므로,
+   * 해당 형식을 처음 열 때만 변환 도구를 내려받아(지연 로딩) 화면에 그립니다.
+   * 사내망에서 CDN이 막히는 경우를 대비해 저장소에 함께 둔 사본을 먼저 쓰고,
+   * 그 사본을 못 쓰는 경우에만 CDN으로 넘어갑니다.
+   */
+  var DOC_LIBS = {
+    pdfjs: ['assets/vendor/pdf.min.js', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'],
+    mammoth: ['assets/vendor/mammoth.browser.min.js', 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js'],
+    jszip: ['assets/vendor/jszip.min.js', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js']
+  };
+  var docLibQueue = {};
+  var previewToken = null;
+
+  function loadScriptOnce(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(src); };
+      s.onerror = function () {
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error('script:' + src));
+      };
+      document.head.appendChild(s);
+    });
+  }
+
+  /** 라이브러리를 처음 쓰는 순간에만 불러오고, 실제로 성공한 주소를 돌려줍니다. */
+  function loadDocLib(name) {
+    if (!docLibQueue[name]) {
+      var urls = DOC_LIBS[name];
+      docLibQueue[name] = loadScriptOnce(urls[0]).catch(function () { return loadScriptOnce(urls[1]); });
+    }
+    return docLibQueue[name];
+  }
+
+  function showBusy(host, msg) {
+    host.innerHTML = '<p class="muted small" style="margin:0">' + esc(msg) + '</p>';
+  }
+
+  function showNotice(host, title, desc) {
+    host.innerHTML = '<div class="doc-empty"><strong>' + esc(title) + '</strong>' +
+      (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div>';
+  }
+
   async function previewFile(path, name) {
     var modal = $('previewModal');
     var bodyEl = $('previewBody');
     if (!modal || !bodyEl) return;
+    if (previewToken) previewToken.cancelled = true;
+    var token = { cancelled: false, io: null };
+    previewToken = token;
     state.preview = { path: path, name: name };
     $('previewTitle').textContent = name;
     var badge = $('previewBadge');
@@ -1184,12 +1238,13 @@
       badge.className = 'ftype lg ' + t.cls;
       badge.textContent = t.label;
     }
-    bodyEl.innerHTML = '<p class="muted small" style="margin:0">불러오는 중…</p>';
+    showBusy(bodyEl, '불러오는 중…');
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
+    var e = ext(name);
     try {
       var res = await fetchRaw(path);
-      var e = ext(name);
+      if (token.cancelled) return;
       if (IMAGE_EXT.indexOf(e) > -1) {
         var blob = await res.blob();
         var url = URL.createObjectURL(blob);
@@ -1199,18 +1254,14 @@
         img.addEventListener('load', function () { URL.revokeObjectURL(url); });
         bodyEl.innerHTML = '';
         bodyEl.appendChild(img);
-      } else if (e === 'pdf') {
-        var pblob = await res.blob();
-        var ptype = pblob.type && pblob.type !== 'application/octet-stream' ? pblob.type : 'application/pdf';
-        var purl = URL.createObjectURL(new Blob([pblob], { type: ptype }));
-        var frame = document.createElement('iframe');
-        frame.src = purl;
-        frame.title = name;
-        frame.addEventListener('load', function () { setTimeout(function () { URL.revokeObjectURL(purl); }, 10000); });
-        bodyEl.innerHTML = '';
-        bodyEl.appendChild(frame);
-      } else {
+      } else if (e === 'pdf' || e === 'docx' || e === 'hwpx') {
+        showBusy(bodyEl, e === 'pdf' ? 'PDF 문서를 표시하는 중…' : '문서를 변환하는 중…');
+        var buf = await res.arrayBuffer();
+        if (token.cancelled) return;
+        await renderDocument(name, buf, bodyEl, token);
+      } else if (TEXT_EXT.indexOf(e) > -1 || !e) {
         var text = await res.text();
+        if (token.cancelled) return;
         var truncated = text.length > TEXT_PREVIEW_LIMIT;
         if (truncated) text = text.slice(0, TEXT_PREVIEW_LIMIT);
         bodyEl.innerHTML = '';
@@ -1231,8 +1282,12 @@
           note.textContent = '내용이 길어 앞부분만 표시했습니다. 전체는 다운로드해 확인해 주세요.';
           bodyEl.appendChild(note);
         }
+      } else {
+        showNotice(bodyEl, '이 형식은 브라우저 미리보기를 지원하지 않습니다.',
+          '상단 다운로드 버튼으로 내려받아 확인해 주세요.');
       }
     } catch (err) {
+      if (token.cancelled) return;
       bodyEl.innerHTML = '';
       var p = document.createElement('p');
       p.className = 'small';
@@ -1241,6 +1296,540 @@
       bodyEl.appendChild(p);
     }
   }
+
+  function renderDocument(name, bytes, host, token) {
+    var e = ext(name);
+    if (e === 'pdf') return renderPdfPreview(bytes, host, token);
+    if (e === 'docx') return renderDocxPreview(bytes, host, token);
+    if (e === 'hwpx') return renderHwpxPreview(bytes, host, token);
+    showNotice(host, '이 형식은 브라우저 미리보기를 지원하지 않습니다.',
+      '상단 다운로드 버튼으로 내려받아 확인해 주세요.');
+    return Promise.resolve();
+  }
+
+  /* ---------------------------------------------------------------- PDF ---
+   * 모든 쪽을 캔버스로 그려 위아래로 넘겨 보게 합니다.
+   * 아래쪽 페이지는 화면에 가까워질 때 그려서, 긴 문서도 금방 열립니다.
+   */
+  async function renderPdfPreview(bytes, host, token) {
+    var src;
+    try {
+      src = await loadDocLib('pdfjs');
+    } catch (e) {
+      throw new Error('PDF 표시 도구를 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
+    }
+    if (token.cancelled) return;
+    var lib = window.pdfjsLib;
+    if (!lib) throw new Error('PDF 표시 도구를 준비하지 못했습니다.');
+    lib.GlobalWorkerOptions.workerSrc = src.replace(/pdf(\.min)?\.js$/, function (m, min) {
+      return 'pdf.worker' + (min || '') + '.js';
+    });
+
+    var pdf = await lib.getDocument({ data: new Uint8Array(bytes) }).promise;
+    if (token.cancelled) return;
+
+    host.innerHTML = '';
+    var wrap = document.createElement('div');
+    wrap.className = 'pdf-preview-wrap';
+    var bar = document.createElement('div');
+    bar.className = 'pdf-preview-bar';
+    var countEl = document.createElement('span');
+    countEl.className = 'pdf-count';
+    countEl.innerHTML = '총 <strong>' + pdf.numPages + '</strong>쪽';
+    var stateEl = document.createElement('span');
+    stateEl.className = 'pdf-count-state';
+    stateEl.textContent = '표시 중…';
+    bar.appendChild(countEl);
+    bar.appendChild(stateEl);
+    var pagesEl = document.createElement('div');
+    pagesEl.className = 'pdf-pages';
+    wrap.appendChild(bar);
+    wrap.appendChild(pagesEl);
+    host.appendChild(wrap);
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var queue = [];
+    var running = false;
+    var done = 0;
+
+    function bump() {
+      done++;
+      stateEl.textContent = done >= pdf.numPages ? '전체 표시' : done + ' / ' + pdf.numPages + '쪽';
+    }
+
+    async function draw(card, n) {
+      var page = await pdf.getPage(n);
+      if (token.cancelled) return;
+      var base = page.getViewport({ scale: 1 });
+      var w = pagesEl.clientWidth || 320;
+      var vp = page.getViewport({ scale: (w / base.width) * dpr });
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(vp.width));
+      canvas.height = Math.max(1, Math.round(vp.height));
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      if (token.cancelled) return;
+      card.innerHTML = '';
+      card.appendChild(canvas);
+      card.classList.remove('is-pending');
+      if (page.cleanup) page.cleanup();
+      bump();
+    }
+
+    async function pump() {
+      if (running) return;
+      running = true;
+      while (queue.length) {
+        if (token.cancelled) { running = false; return; }
+        var item = queue.shift();
+        try {
+          await draw(item.card, item.n);
+        } catch (err) {
+          item.card.innerHTML = '<div class="pdf-page-error">' + esc(item.n + '쪽을 표시하지 못했습니다.') + '</div>';
+          bump();
+        }
+      }
+      running = false;
+    }
+
+    function enqueue(card, n) {
+      if (card.dataset.queued) return;
+      card.dataset.queued = '1';
+      queue.push({ card: card, n: n });
+      pump();
+    }
+
+    var cards = [];
+    for (var n = 1; n <= pdf.numPages; n++) {
+      var card = document.createElement('div');
+      card.className = 'pdf-page-card is-pending';
+      card.setAttribute('aria-label', n + '쪽');
+      var ph = document.createElement('div');
+      ph.className = 'pdf-page-ph';
+      ph.textContent = n + '쪽';
+      card.appendChild(ph);
+      pagesEl.appendChild(card);
+      cards.push(card);
+    }
+
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          io.unobserve(en.target);
+          enqueue(en.target, cards.indexOf(en.target) + 1);
+        });
+      }, { root: host, rootMargin: '900px 0px' });
+      cards.forEach(function (c) { io.observe(c); });
+      token.io = io;
+    } else {
+      cards.forEach(function (c, i) { enqueue(c, i + 1); });
+    }
+  }
+
+  function stripUnsafe(html) {
+    var tpl = document.createElement('template');
+    tpl.innerHTML = html || '';
+    var drop = tpl.content.querySelectorAll('script,style,iframe,frame,frameset,object,embed,link,meta,form,input,textarea,select,button');
+    Array.prototype.forEach.call(drop, function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('*'), function (el) {
+      Array.prototype.slice.call(el.attributes).forEach(function (a) {
+        var an = a ? a.name.toLowerCase() : '';
+        if (!an) return;
+        if (an === 'style' || an.indexOf('on') === 0) { el.removeAttribute(a ? a.name : ''); return; }
+        if ((an === 'href' || an === 'src' || an === 'xlink:href') && /^\s*(javascript|vbscript|data:text\/html)/i.test(a.value || '')) {
+          el.removeAttribute(a ? a.name : '');
+        }
+      });
+    });
+    return tpl.content;
+  }
+
+  function tidyDoc(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('table'), function (t) {
+      var p = t.parentNode;
+      if (p && p.classList && p.classList.contains('doc-table-wrap')) return;
+      var wrap = document.createElement('div');
+      wrap.className = 'doc-table-wrap';
+      if (p) { p.insertBefore(wrap, t); }
+      wrap.appendChild(t);
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('table'), function (t) {
+      var firstRow = t.rows && t.rows[0];
+      if (firstRow && firstRow.cells.length >= 4) {
+        var w = t.closest('.doc-table-wrap');
+        if (w) w.classList.add('is-wide');
+      }
+    });
+  }
+
+  /* --------------------------------------------------------------- 워드 --- */
+  async function renderDocxPreview(bytes, host, token) {
+    try {
+      await loadDocLib('mammoth');
+    } catch (e) {
+      throw new Error('워드 문서 표시 도구를 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
+    }
+    if (token.cancelled) return;
+    var mammoth = window.mammoth;
+    if (!mammoth) throw new Error('워드 문서 표시 도구를 준비하지 못했습니다.');
+
+    var result = await mammoth.convertToHtml({ arrayBuffer: bytes }, {
+      styleMap: [
+        "p[style-name='Title'] => h1.doc-title:fresh",
+        "p[style-name='제목'] => h1.doc-title:fresh",
+        "p[style-name='Subtitle'] => p.doc-subtitle:fresh",
+        "p[style-name='부제목'] => p.doc-subtitle:fresh",
+        "p[style-name='heading 1'] => h1:fresh",
+        "p[style-name='heading 2'] => h2:fresh",
+        "p[style-name='heading 3'] => h3:fresh"
+      ]
+    });
+    if (token.cancelled) return;
+    var fragment = stripUnsafe(result && result.value);
+    if (!fragment || !fragment.textContent.trim() && !fragment.querySelector('table,img')) {
+      showNotice(host, '문서에서 표시할 내용을 찾지 못했습니다.',
+        '문서가 비어 있거나 암호가 걸려 있을 수 있습니다. 다운로드해 확인해 주세요.');
+      return;
+    }
+    var doc = document.createElement('div');
+    doc.className = 'doc-preview doc-docx';
+    doc.appendChild(fragment);
+    tidyDoc(doc);
+    host.innerHTML = '';
+    host.appendChild(doc);
+  }
+
+  /* ------------------------------------------------------------ 아래한글 --- */
+  function xname(el) {
+    return String((el && (el.localName || el.nodeName)) || '').replace(/^.*:/, '').toLowerCase();
+  }
+
+  /** XML은 속성 이름의 대소문자를 구분하므로 여러 표기를 함께 시도합니다. */
+  function xattr(el, name) {
+    if (!el) return null;
+    var tries = [name, name.toLowerCase()];
+    for (var i = 0; i < tries.length; i++) {
+      var v = el.getAttribute(tries[i]);
+      if (v !== null && v !== undefined) return v;
+    }
+    return null;
+  }
+
+  function xkids(el, name) {
+    var out = [];
+    if (!el || !el.children) return out;
+    for (var i = 0; i < el.children.length; i++) {
+      if (!name || xname(el.children[i]) === name) out.push(el.children[i]);
+    }
+    return out;
+  }
+
+  /** header.xml에서 글자 크기·색·굵기, 셀 음영, 문단 정렬을 읽어 옵니다. */
+  function parseHwpxStyles(xml) {
+    var styles = { char: {}, fill: {}, para: {}, border: {} };
+    if (!xml) return styles;
+    var doc;
+    try { doc = new DOMParser().parseFromString(xml, 'application/xml'); } catch (e) { return styles; }
+    var root = doc && doc.documentElement;
+    if (!root) return styles;
+    var all = root.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      var id = el.getAttribute('id');
+      if (id === null) continue;
+      var nm = xname(el);
+      if (nm === 'charpr') {
+        var h = parseFloat(el.getAttribute('height') || '0');
+        var u = xkids(el, 'underline')[0];
+        var color = String(el.getAttribute('textcolor') || el.getAttribute('textColor') || '').toLowerCase();
+        styles.char[id] = {
+          size: h > 0 ? Math.round(h / 10) / 10 : 0,
+          color: (color && color !== 'none') ? color : '',
+          bold: xkids(el, 'bold').length > 0,
+          italic: xkids(el, 'italic').length > 0,
+          underline: !!u && String(u.getAttribute('type') || 'NONE').toUpperCase() !== 'NONE'
+        };
+      } else if (nm === 'borderfill') {
+        var brush = xkids(el, 'fillbrush')[0];
+        var win = brush && xkids(brush, 'winbrush')[0];
+        var face = String((win && win.getAttribute('facecolor')) || (win && win.getAttribute('faceColor')) || '').toLowerCase();
+        styles.fill[id] = (face && face !== 'none' && face !== 'transparent') ? face : '';
+        var left = xkids(el, 'leftborder')[0];
+        styles.border[id] = left ? String(left.getAttribute('color') || '') : '';
+      } else if (nm === 'parapr') {
+        var al = xkids(el, 'align')[0];
+        var hor = String((al && al.getAttribute('horizontal')) || '').toUpperCase();
+        styles.para[id] = hor === 'CENTER' ? 'center' : hor === 'RIGHT' ? 'right' : hor === 'JUSTIFY' ? 'justify' : '';
+      }
+    }
+    return styles;
+  }
+
+  function hwpxSpan(styles, ref) {
+    var st = styles.char && styles.char[ref];
+    if (!st) return null;
+    var css = [];
+    if (st.size && Math.abs(st.size - 10) > 0.2) css.push('font-size:' + st.size + 'pt');
+    if (st.color && st.color !== '#000000') css.push('color:' + st.color);
+    if (st.bold) css.push('font-weight:700');
+    if (st.italic) css.push('font-style:italic');
+    if (st.underline) css.push('text-decoration:underline');
+    if (!css.length) return null;
+    var span = document.createElement('span');
+    span.setAttribute('style', css.join(';'));
+    return span;
+  }
+
+  function pushText(text, out) {
+    var parts = String(text == null ? '' : text).split(/\r?\n/);
+    parts.forEach(function (part, i) {
+      if (i > 0) out.push(document.createElement('br'));
+      if (part) out.push(document.createTextNode(part));
+    });
+  }
+
+  /** hp:t 안에는 텍스트 외에 줄바꿈·탭 같은 자식 요소가 섞여 있습니다. */
+  function pushInline(node, out) {
+    var kids = node.childNodes || [];
+    for (var i = 0; i < kids.length; i++) {
+      var n = kids[i];
+      if (n.nodeType === 3) {
+        pushText(n.nodeValue, out);
+      } else if (n.nodeType === 1) {
+        var nm = xname(n);
+        if (nm === 'linebreak') out.push(document.createElement('br'));
+        else if (nm === 'tab') out.push(document.createTextNode('\u00a0\u00a0\u00a0\u00a0'));
+        else if (nm === 'nbspace') out.push(document.createTextNode('\u00a0'));
+        else if (n.childNodes && n.childNodes.length) pushInline(n, out);
+      }
+    }
+  }
+
+  function isBlankPara(el) {
+    if (!el) return true;
+    if (el.tagName !== 'P') return false;
+    return !el.textContent.trim() && !el.querySelector('img,br,table');
+  }
+
+  function collapseBlanks(blocks) {
+    var out = [];
+    var prevBlank = false;
+    blocks.forEach(function (b) {
+      var blank = isBlankPara(b);
+      if (blank) {
+        if (prevBlank) return;
+        prevBlank = true;
+      } else {
+        prevBlank = false;
+      }
+      out.push(b);
+    });
+    while (out.length && isBlankPara(out[out.length - 1])) out.pop();
+    while (out.length && isBlankPara(out[0])) out.shift();
+    blocks.length = 0;
+    out.forEach(function (b) { blocks.push(b); });
+  }
+
+  /** 한 문단을 [문단, 표, 문단 …] 블록으로 나눕니다(표 안 문단이 중복되지 않게). */
+  function hwpxParagraphBlocks(p, styles) {
+    var blocks = [];
+    var inline = [];
+
+    function flush() {
+      if (!inline.length) {
+        var last = blocks[blocks.length - 1];
+        if (last && last.classList && last.classList.contains('doc-table-wrap')) return;
+      }
+      var para = document.createElement('p');
+      inline.forEach(function (n) { para.appendChild(n); });
+      inline = [];
+      var align = styles.para && styles.para[p.getAttribute('paraPrIDRef')];
+      if (align && align !== 'justify') para.style.textAlign = align;
+      blocks.push(para);
+    }
+
+    function walk(node, span) {
+      var kids = node.children || [];
+      for (var i = 0; i < kids.length; i++) {
+        var ch = kids[i];
+        var nm = xname(ch);
+        if (nm === 'run') {
+          walk(ch, hwpxSpan(styles, ch.getAttribute('charPrIDRef')) || span);
+        } else if (nm === 't') {
+          var nodes = [];
+          pushInline(ch, nodes);
+          if (!nodes.length) continue;
+          if (span) {
+            var s2 = span.cloneNode(false);
+            nodes.forEach(function (n) { s2.appendChild(n); });
+            inline.push(s2);
+          } else {
+            nodes.forEach(function (n) { inline.push(n); });
+          }
+        } else if (nm === 'tab') {
+          inline.push(document.createTextNode('\u00a0\u00a0\u00a0\u00a0'));
+        } else if (nm === 'linebreak') {
+          inline.push(document.createElement('br'));
+        } else if (nm === 'tbl') {
+          flush();
+          blocks.push(hwpxTable(ch, styles));
+        } else if (nm === 'pic' || nm === 'chart' || nm === 'equation' || nm === 'ole' || nm === 'container') {
+          var ph = document.createElement('span');
+          ph.className = 'doc-obj';
+          ph.textContent = nm === 'equation' ? '[수식]' : nm === 'chart' ? '[차트]' : '[그림]';
+          inline.push(ph);
+        } else if (nm === 'ctrl' || nm === 'secpr' || nm === 'ptr' || nm === 'fieldbegin' || nm === 'fieldend' || nm === 'hiddencomment') {
+          /* 각주·필드·구역 설정은 본문 흐름에서 건너뜁니다 */
+        } else if (ch.children && ch.children.length) {
+          walk(ch, span);
+        }
+      }
+    }
+
+    walk(p, null);
+    flush();
+    return blocks;
+  }
+
+  function hwpxTable(tbl, styles) {
+    var wrap = document.createElement('div');
+    wrap.className = 'doc-table-wrap';
+    var table = document.createElement('table');
+    table.className = 'doc-table';
+    wrap.appendChild(table);
+
+    var rows = xkids(tbl, 'tr');
+    rows.forEach(function (tr) {
+      var row = document.createElement('tr');
+      xkids(tr, 'tc').forEach(function (tc) {
+        var isHead = String(tc.getAttribute('header') || '0') === '1';
+        var cell = document.createElement(isHead ? 'th' : 'td');
+        var spanEl = xkids(tc, 'cellspan')[0];
+        var cs = spanEl ? parseInt(xattr(spanEl, 'colSpan') || '1', 10) : 1;
+        var rs = spanEl ? parseInt(xattr(spanEl, 'rowSpan') || '1', 10) : 1;
+        if (cs > 1) cell.colSpan = Math.min(cs, 50);
+        if (rs > 1) cell.rowSpan = Math.min(rs, 200);
+        var fill = styles.fill && styles.fill[xattr(tc, 'borderFillIDRef') || ''];
+        if (fill) cell.style.backgroundColor = fill;
+
+        var lists = xkids(tc, 'sublist');
+        var blocks = [];
+        lists.forEach(function (sl) {
+          xkids(sl, 'p').forEach(function (cp) {
+            hwpxParagraphBlocks(cp, styles).forEach(function (b) { blocks.push(b); });
+          });
+        });
+        collapseBlanks(blocks);
+        blocks.forEach(function (b) { cell.appendChild(b); });
+        var va = String((lists[0] && xattr(lists[0], 'vertAlign')) || '').toUpperCase();
+        if (va === 'CENTER') cell.style.verticalAlign = 'middle';
+        row.appendChild(cell);
+      });
+      if (row.children.length) table.appendChild(row);
+    });
+
+    /* 첫 줄 셀 너비를 비율로 힌트 (병합이 없는 단순한 표일 때만) */
+    var firstCells = rows.length ? xkids(rows[0], 'tc') : [];
+    var widths = [];
+    var simple = firstCells.length > 1;
+    firstCells.forEach(function (tc) {
+      var sz = xkids(tc, 'cellsz')[0];
+      var sp = xkids(tc, 'cellspan')[0];
+      var w = sz ? parseInt(xattr(sz, 'width') || '0', 10) : 0;
+      if (!w) simple = false;
+      if (sp && parseInt(xattr(sp, 'colSpan') || '1', 10) > 1) simple = false;
+      widths.push(w);
+    });
+    if (simple && widths.length) {
+      var sum = widths.reduce(function (a, b) { return a + b; }, 0);
+      if (sum > 0) {
+        var cg = document.createElement('colgroup');
+        widths.forEach(function (w) {
+          var col = document.createElement('col');
+          col.style.width = (Math.round((w / sum) * 1000) / 10) + '%';
+          cg.appendChild(col);
+        });
+        table.insertBefore(cg, table.firstChild);
+      }
+    }
+    /* 표의 실제 폭(HWPUNIT)을 픽셀로 바꿔 최소 폭으로 두면 열 비율이 원본과 같아집니다. */
+    var sizeEl = xkids(tbl, 'sz')[0];
+    var unitW = sizeEl ? parseInt(xattr(sizeEl, 'width') || '0', 10) : 0;
+    var relTo = String((sizeEl && xattr(sizeEl, 'widthRelTo')) || 'ABSOLUTE').toUpperCase();
+    if (unitW > 0 && relTo === 'ABSOLUTE') {
+      var px = Math.round(unitW * 0.0142);
+      if (px > 300) table.style.minWidth = Math.min(px, 980) + 'px';
+    }
+    return wrap;
+  }
+
+  async function renderHwpxPreview(bytes, host, token) {
+    try {
+      await loadDocLib('jszip');
+    } catch (e) {
+      throw new Error('아래한글 문서 표시 도구를 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
+    }
+    if (token.cancelled) return;
+    var JSZip = window.JSZip;
+    if (!JSZip) throw new Error('아래한글 문서 표시 도구를 준비하지 못했습니다.');
+
+    var zip = await JSZip.loadAsync(bytes);
+    var names = Object.keys(zip.files);
+    var sections = names.filter(function (n) { return /^Contents\/section\d*\.xml$/i.test(n); })
+      .sort(function (a, b) {
+        var na = parseInt((/section(\d+)/i.exec(a) || [0, 0])[1], 10) || 0;
+        var nb = parseInt((/section(\d+)/i.exec(b) || [0, 0])[1], 10) || 0;
+        return na - nb;
+      });
+    if (!sections.length) {
+      showNotice(host, 'HWPX 본문을 찾지 못했습니다.',
+        '파일이 손상되었을 수 있습니다. 상단 다운로드 버튼으로 내려받아 확인해 주세요.');
+      return;
+    }
+
+    var styles = { char: {}, fill: {}, para: {} };
+    var headerName = names.filter(function (n) { return /^Contents\/header\.xml$/i.test(n); })[0];
+    if (headerName) {
+      try {
+        styles = parseHwpxStyles(await zip.file(headerName).async('string'));
+      } catch (e) { /* 스타일을 못 읽어도 본문은 표시합니다 */ }
+    }
+
+    var blocks = [];
+    for (var i = 0; i < sections.length; i++) {
+      if (token.cancelled) return;
+      var xml = await zip.file(sections[i]).async('string');
+      var parsed = new DOMParser().parseFromString(xml, 'application/xml');
+      if (!parsed || !parsed.documentElement) continue;
+      if (parsed.getElementsByTagName('parsererror').length) continue;
+      xkids(parsed.documentElement, 'p').forEach(function (p) {
+        hwpxParagraphBlocks(p, styles).forEach(function (b) { blocks.push(b); });
+      });
+    }
+    if (token.cancelled) return;
+    collapseBlanks(blocks);
+    if (!blocks.length) {
+      showNotice(host, '표시할 내용을 찾지 못했습니다.',
+        '상단 다운로드 버튼으로 내려받아 확인해 주세요.');
+      return;
+    }
+    var doc = document.createElement('div');
+    doc.className = 'doc-preview doc-hwpx';
+    blocks.forEach(function (b) { doc.appendChild(b); });
+    host.innerHTML = '';
+    host.appendChild(doc);
+  }
+
+  /* 테스트·확장용 공개 지점 (사이트 동작에는 영향 없음) */
+  window.PicklePcPreview = {
+    open: previewFile,
+    render: function (name, bytes, host) {
+      return renderDocument(name, bytes, host || $('previewBody'), { cancelled: false });
+    }
+  };
 
   /** 아주 작은 마크다운 렌더러 (HTML은 먼저 이스케이프하므로 스크립트가 실행되지 않습니다) */
   function renderMarkdown(src) {
