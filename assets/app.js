@@ -996,7 +996,7 @@
 
   function isPreviewable(name) {
     var e = ext(name);
-    return IMAGE_EXT.indexOf(e) > -1 || e === 'pdf' || TEXT_EXT.indexOf(e) > -1;
+    return IMAGE_EXT.indexOf(e) > -1 || e === 'pdf' || e === 'docx' || e === 'hwpx' || TEXT_EXT.indexOf(e) > -1;
   }
 
   async function loadInbox() {
