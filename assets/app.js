@@ -2061,7 +2061,18 @@
   }
 
   function tplSig(list) {
-    return JSON.stringify((list || []).map(function (t) { return [t.label, t.title, t.body]; }));
+    return JSON.stringify((list || []).map(function (t) {
+      return [tplNormLine(t.label), tplNormLine(t.title), tplNormBody(t.body)];
+    }));
+  }
+
+  /* 입력값과 저장된 값을 같은 규칙으로 다듬어 비교합니다(줄 끝 공백 등으로 ‘수정됨’이 되지 않게). */
+  function tplNormLine(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  }
+
+  function tplNormBody(s) {
+    return String(s == null ? '' : s).replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\s+$/, '');
   }
 
   function tplDraftDirty() {
@@ -2175,9 +2186,9 @@
       out.push({
         id: row.getAttribute('data-id') || newTplId(),
         icon: row.getAttribute('data-icon') || 'sparkle',
-        label: (nameEl ? nameEl.value : '').replace(/\s+/g, ' ').trim(),
-        title: (titleEl ? titleEl.value : '').replace(/\s+/g, ' ').trim(),
-        body: (bodyEl ? bodyEl.value : '').replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\s+$/, '')
+        label: tplNormLine(nameEl ? nameEl.value : ''),
+        title: tplNormLine(titleEl ? titleEl.value : ''),
+        body: tplNormBody(bodyEl ? bodyEl.value : '')
       });
     });
     state.tplDraft = out;
