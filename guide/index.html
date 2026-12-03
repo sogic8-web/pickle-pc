@@ -124,7 +124,9 @@ main{min-width:0}
 .chip b{color:var(--brand-dark)}
 .chip svg{width:13px;height:13px;flex:none}
 
-.sec{margin-top:44px;scroll-margin-top:calc(var(--topbar-h) + 18px)}
+/* 섹션 상단 여백은 html의 scroll-padding-top 하나로만 처리합니다.
+   (둘 다 두면 브라우저가 두 값을 더해 목차를 눌렀을 때 제목이 상단 바 뒤로 숨습니다) */
+.sec{margin-top:44px}
 .sec-head{display:flex;align-items:flex-start;gap:13px;margin-bottom:16px}
 .sec-num{
   flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
