@@ -1,12 +1,22 @@
+<!--
+  Pickle PC — 단일 HTML 템플릿 (범용 · 개인정보 없음)
+  · 이 파일 하나를 본인 GitHub 저장소 최상위에 index.html 로 올리면 바로 쓸 수 있습니다.
+  · GitHub 토큰과 저장소 이름은 화면의 [설정] 탭에서 입력하며, 브라우저(localStorage)에만 저장됩니다.
+  · PDF·워드(docx)·HWPX 미리보기에 쓰는 변환 도구는 처음 열 때 공개 CDN에서 내려받습니다.
+  · 설치 방법은 함께 배포된 '피클 PC 설치 가이드'를 참고하세요.
+-->
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pickle PC — 프롬프트·파일 주고받기</title>
 <meta name="description" content="PC에서 긴 프롬프트를 쓰고 파일을 주고받는 피클 전용 워크스페이스. 모든 데이터는 내 비공개 GitHub 저장소에만 저장됩니다.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f9d63'/%3E%3Cg transform='rotate(-30 32 32)'%3E%3Cellipse cx='32' cy='32' rx='7.7' ry='18' fill='%23eafaf2'/%3E%3Ccircle cx='29' cy='23.4' r='1.9' fill='%2317a86d'/%3E%3Ccircle cx='34.2' cy='31' r='1.9' fill='%2317a86d'/%3E%3Ccircle cx='28.8' cy='38.4' r='1.9' fill='%2317a86d'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* ==========================================================================
    Pickle PC — Workspace UI
@@ -153,8 +163,21 @@ svg { display: block; }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 2px 8px 16px;
+  width: 100%;
+  padding: 6px 8px;
+  margin: -4px 0 10px;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .15s ease;
 }
+.brand:hover { background: rgba(15, 157, 99, .06); }
+.brand:active { transform: scale(.99); }
+.brand:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brand-line), 0 0 0 4px rgba(15, 157, 99, .16); }
 
 .brand-logo {
   width: 32px;
@@ -291,7 +314,22 @@ svg { display: block; }
 .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .topbar-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 
-.mobile-brand { display: none; align-items: center; gap: 7px; }
+.mobile-brand {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.mobile-brand:hover { background: rgba(15, 157, 99, .06); }
+.mobile-brand:active { transform: scale(.98); }
+.mobile-brand:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brand-line), 0 0 0 4px rgba(15, 157, 99, .16); }
 .mobile-brand strong { font-size: 14.5px; font-weight: 700; }
 
 .page-head { min-width: 0; }
@@ -622,6 +660,14 @@ svg { display: block; }
   font-weight: 650;
   color: var(--muted-2);
   margin-right: 2px;
+  flex: 0 0 auto;
+}
+.tpl-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 .tpl {
   display: inline-flex;
@@ -644,6 +690,11 @@ svg { display: block; }
 .tpl:hover svg { color: var(--brand); }
 .tpl:active { transform: translateY(1px); }
 .tpl:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(15, 157, 99, .16); }
+
+/* 편집 버튼과 빈 상태 */
+.tpl-edit { margin-left: auto; border-style: dashed; color: var(--muted); font-weight: 600; }
+.tpl-edit:hover { border-style: solid; }
+.tpl-none { font-size: 11.5px; color: var(--muted-2); }
 
 .send-row {
   display: flex;
@@ -906,6 +957,82 @@ svg { display: block; }
 .list-card { padding: 4px; overflow: hidden; }
 .itemlist { list-style: none; margin: 0; padding: 0; }
 
+/* ---------- 저장공간 ---------- */
+.storage-card { padding: 12px 15px 12px; margin-bottom: 12px; }
+.storage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.storage-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-2);
+  letter-spacing: -.01em;
+}
+.storage-name svg { width: 14px; height: 14px; color: var(--muted); }
+.storage-pct {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--brand-weak);
+  color: var(--brand-ink);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.storage-num { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.storage-num strong { color: var(--ink); font-weight: 650; }
+.storage-bar {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.storage-fill {
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1cb87c, var(--brand));
+  transition: width .5s var(--ease), background .2s;
+}
+.storage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--muted-2);
+}
+.storage-sub strong { color: var(--ink-3); font-weight: 650; }
+.storage-hint { color: var(--muted-2); }
+.storage-alert {
+  margin: 9px 0 0;
+  padding: 7px 10px;
+  border: 1px solid var(--warn-line);
+  border-radius: 8px;
+  background: var(--warn-weak);
+  color: var(--warn);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.storage-card.is-warn .storage-fill { background: linear-gradient(90deg, #e7b233, #c98a12); }
+.storage-card.is-warn .storage-pct { background: var(--warn-weak); color: var(--warn); }
+.storage-card.is-warn .storage-bar { background: #f6ecd6; }
+.storage-card.is-danger .storage-fill { background: linear-gradient(90deg, #e0674f, var(--danger)); }
+.storage-card.is-danger .storage-pct { background: var(--danger-weak); color: var(--danger); }
+.storage-card.is-danger .storage-bar { background: #f8e2de; }
+.storage-card.is-danger .storage-alert { border-color: var(--danger-line); background: var(--danger-weak); color: #9c2416; }
+
 .item {
   display: flex;
   align-items: center;
@@ -1158,6 +1285,216 @@ svg { display: block; }
 .modal-body img { max-width: 100%; height: auto; border-radius: 10px; display: block; margin: 0 auto; }
 .modal-body iframe { width: 100%; height: 68vh; border: 0; border-radius: 10px; background: #fff; }
 
+/* ---------- 템플릿 편집 모달 ---------- */
+.modal-card-tpl { width: min(760px, 100%); }
+.modal-body-tpl { padding: 0; background: var(--surface-2); }
+.modal-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+  flex-wrap: wrap;
+}
+.modal-foot .btn svg { width: 14px; height: 14px; }
+.modal-foot-right { display: flex; gap: 8px; margin-left: auto; }
+.modal-foot .btn-ghost#tplAdd { padding-left: 9px; }
+.tpl-count-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  flex: 0 0 auto;
+}
+.tpl-list { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.tpl-item {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 12px 12px;
+  box-shadow: var(--shadow-xs);
+}
+.tpl-item-head { display: flex; align-items: center; gap: 7px; }
+.tpl-item-num {
+  flex: 0 0 auto;
+  width: 20px; height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tpl-item-ico {
+  flex: 0 0 auto;
+  width: 26px; height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--brand-weak);
+  color: var(--brand-ink);
+}
+.tpl-item-ico svg { width: 14px; height: 14px; }
+.tpl-name { flex: 1 1 auto; min-width: 0; height: 36px; font-weight: 620; }
+.tpl-del { flex: 0 0 auto; }
+.tpl-item .input, .tpl-item .textarea { font-size: 12.5px; }
+.tpl-mini-label {
+  display: block;
+  margin: 10px 0 5px;
+  font-size: 10.8px;
+  font-weight: 650;
+  color: var(--muted-2);
+  letter-spacing: -.005em;
+}
+.tpl-item .tpl-title { height: 36px; }
+.tpl-item .tpl-body { height: 108px; min-height: 0; line-height: 1.62; }
+.tpl-editor-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 48px 20px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted-2);
+}
+.tpl-editor-empty strong { font-size: 13px; font-weight: 650; color: var(--ink-2); }
+.tpl-editor-empty b { color: var(--ink-3); font-weight: 650; }
+
+/* ---------- PDF 미리보기 ---------- */
+.pdf-preview-wrap { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pdf-preview-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+  color: var(--muted);
+}
+.pdf-preview-bar .pdf-count strong { color: var(--ink); font-weight: 700; }
+.pdf-preview-bar .pdf-count-state { font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; }
+.pdf-page-card {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(11, 20, 16, .06);
+}
+.pdf-page-card canvas { display: block; width: 100%; height: auto; }
+.pdf-page-card.is-pending { background: var(--surface-2); border-style: dashed; }
+.pdf-page-ph {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1.414;
+  min-height: 120px;
+  color: var(--muted-2);
+  font-size: 11px;
+  background: #fafbfa;
+}
+.pdf-page-error { padding: 16px; font-size: 12px; color: var(--danger); text-align: center; }
+
+/* ---------- 문서 미리보기 (워드 · HWPX) ---------- */
+.doc-preview {
+  max-width: 100%;
+  margin: 0 auto;
+  font-size: 14px;
+  line-height: 1.78;
+  color: #1f2421;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.doc-preview > *:first-child { margin-top: 0; }
+.doc-preview p { margin: 0 0 .62em; }
+.doc-preview p:empty { margin: 0; }
+.doc-preview h1, .doc-preview h2, .doc-preview h3, .doc-preview h4 {
+  color: var(--ink);
+  line-height: 1.42;
+  margin: 1.05em 0 .48em;
+}
+.doc-preview h1, .doc-preview .doc-title { font-size: 20px; font-weight: 700; }
+.doc-preview h2 { font-size: 17px; font-weight: 700; }
+.doc-preview h3 { font-size: 15px; font-weight: 700; }
+.doc-preview .doc-subtitle { color: var(--muted); font-size: 13.5px; }
+.doc-preview strong { font-weight: 700; }
+.doc-preview em { font-style: italic; }
+.doc-preview u { text-decoration: underline; }
+.doc-preview ul, .doc-preview ol { margin: 0 0 .7em; padding-left: 1.35em; }
+.doc-preview li { margin: .12em 0; }
+.doc-preview li::marker { color: var(--brand); }
+.doc-preview img { display: block; max-width: 100%; height: auto; margin: 8px auto; border-radius: 6px; }
+.doc-preview a { color: var(--brand); }
+.doc-preview blockquote { margin: .8em 0; padding: .2em 0 .2em .9em; border-left: 3px solid var(--line-2); color: var(--muted); }
+.doc-preview hr { margin: 18px 0; border: 0; border-top: 1px solid var(--line); }
+.doc-preview .doc-obj {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px dashed var(--line-3);
+  border-radius: 4px;
+  color: var(--muted-2);
+  font-size: 11px;
+}
+
+.doc-table-wrap {
+  max-width: 100%;
+  margin: 0 0 1em;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.doc-table-wrap.is-wide table { min-width: 560px; }
+.doc-docx .doc-table-wrap.is-wide table { min-width: 560px; }
+.doc-docx td, .doc-docx th { word-break: keep-all; overflow-wrap: break-word; }
+.doc-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.doc-preview th, .doc-preview td {
+  padding: 6px 7px;
+  border: 1px solid #d5dbd7;
+  vertical-align: middle;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.doc-preview th { background: var(--surface-3); font-weight: 700; text-align: center; }
+.doc-preview th p, .doc-preview td p { margin: 0; }
+.doc-preview td .doc-table-wrap, .doc-preview th .doc-table-wrap { margin: 4px 0; }
+.doc-preview td table { font-size: 12px; }
+
+.doc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 44px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.doc-empty strong { color: var(--ink); font-size: 14px; font-weight: 650; }
+.doc-empty span { font-size: 12.5px; line-height: 1.6; }
+
 /* 마크다운 미리보기 */
 .md { max-width: 720px; margin: 0 auto; font-size: 14px; line-height: 1.75; color: var(--ink-2); }
 .md h1, .md h2, .md h3 { color: var(--ink); line-height: 1.35; }
@@ -1321,10 +1658,28 @@ svg { display: block; }
   .modal-card { max-height: 92vh; border-radius: 14px; }
   .modal-body { padding: 12px; }
   .modal-body iframe { height: 66vh; }
+  .pdf-preview-bar { top: -12px; }
+  .doc-preview { font-size: 13px; line-height: 1.74; }
+  .doc-preview table { font-size: 11.6px; }
+  .doc-preview th, .doc-preview td { padding: 5px 5px; }
   .copy-row { flex-direction: column; align-items: stretch; }
   .copy-text { width: 100%; }
-  .tpl-row { gap: 5px; }
+  .tpl-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 6px 8px;
+  }
+  .tpl-label { grid-area: 1 / 1; display: block; margin: 0; }
+  .tpl-edit { grid-area: 1 / 3; margin-left: 0; justify-self: end; }
+  .tpl-chips { grid-area: 2 / 1 / 3 / 4; }
   .tpl { font-size: 11.5px; height: 27px; }
+  .tpl-list { padding: 10px; gap: 8px; }
+  .tpl-item { padding: 10px 10px 11px; }
+  .tpl-item .tpl-body { height: 96px; }
+  .modal-foot { padding: 9px 10px; }
+  .modal-foot-right { gap: 6px; }
+  .storage-card { padding: 11px 12px; }
   .conn-head { flex-direction: column; align-items: flex-start; }
   .toast { max-width: calc(100vw - 24px); }
 }
@@ -1336,14 +1691,12 @@ svg { display: block; }
   .card { border-radius: 12px; }
   .content-inner { padding: 12px 12px 22px; }
   .card-compose, .card-attach, .card-flow, .card-conn, .card-repo { padding: 13px; }
-  .tpl-label { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
   .content { scroll-behavior: auto; }
 }
-
 
 </style>
 </head>
@@ -1353,7 +1706,7 @@ svg { display: block; }
 
   <!-- ================= 사이드바 ================= -->
   <aside class="sidebar">
-    <div class="brand">
+    <button type="button" class="brand" data-action="reload-page" title="새로고침" aria-label="Pickle Workspace 새로고침">
       <svg class="brand-logo" viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <defs>
           <linearGradient id="pgA" x1="0" y1="0" x2="1" y2="1">
@@ -1372,7 +1725,7 @@ svg { display: block; }
         <strong>Pickle</strong>
         <span>Workspace</span>
       </span>
-    </div>
+    </button>
 
     <nav class="sb-nav" role="tablist" aria-label="화면 선택">
       <p class="nav-label">워크스페이스</p>
@@ -1435,14 +1788,14 @@ svg { display: block; }
 
     <header class="topbar">
       <div class="topbar-left">
-        <span class="mobile-brand">
+        <button type="button" class="mobile-brand" data-action="reload-page" title="새로고침" aria-label="Pickle 새로고침">
           <svg class="brand-logo sm" viewBox="0 0 40 40" fill="none" aria-hidden="true">
             <defs><linearGradient id="pgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#15b478"/><stop offset="1" stop-color="#0a7749"/></linearGradient></defs>
             <rect width="40" height="40" rx="11" fill="url(#pgB)"/>
             <g transform="rotate(-30 20 20)"><ellipse cx="20" cy="20" rx="4.9" ry="11.4" fill="#eafaf2"/><circle cx="18.1" cy="14.4" r="1.2" fill="#17a86d"/><circle cx="21.5" cy="19.3" r="1.2" fill="#17a86d"/><circle cx="18" cy="24.2" r="1.2" fill="#17a86d"/></g>
           </svg>
           <strong>Pickle</strong>
-        </span>
+        </button>
         <div class="page-head">
           <h1 id="pageTitle">보내기</h1>
           <p id="pageSub">긴 프롬프트를 쓰고 파일을 붙여 피클에게 보냅니다.</p>
@@ -1496,20 +1849,9 @@ svg { display: block; }
                 </span>
               </div>
 
-              <div class="tpl-row">
+              <div class="tpl-row" id="tplRow">
                 <span class="tpl-label">빠른 템플릿</span>
-                <button type="button" class="tpl" data-tpl="summary">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6 13.9 9l5.5 1.9-5.5 2L12 18.4 10.1 12.9 4.6 10.9 10.1 9z"/></svg>
-                  문서 요약 → PDF
-                </button>
-                <button type="button" class="tpl" data-tpl="draft">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h14"/><path d="M14.5 4.8 19 9.3 11.4 16.9 6.6 17.3l.4-4.8z"/></svg>
-                  메일·보고서 초안
-                </button>
-                <button type="button" class="tpl" data-tpl="analyze">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><rect x="6" y="11" width="3.2" height="6" rx="1"/><rect x="11.4" y="7.5" width="3.2" height="9.5" rx="1"/><rect x="16.8" y="13.5" width="3.2" height="3.5" rx="1"/></svg>
-                  자료 분석
-                </button>
+                <!-- 칩 목록은 app.js가 localStorage 값을 읽어 그립니다 -->
               </div>
 
               <div class="field">
@@ -1619,6 +1961,24 @@ svg { display: block; }
               새로고침
             </button>
           </div>
+          <div class="card storage-card" id="storageCard" hidden>
+            <div class="storage-head">
+              <span class="storage-name">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6.2" rx="7.2" ry="2.8"/><path d="M4.8 6.2v11.6c0 1.6 3.2 2.9 7.2 2.9s7.2-1.3 7.2-2.9V6.2"/><path d="M4.8 12c0 1.6 3.2 2.9 7.2 2.9s7.2-1.3 7.2-2.9"/></svg>
+                저장공간
+                <span class="storage-pct" id="storagePct">0%</span>
+              </span>
+              <span class="storage-num" id="storageNum">전체 저장소 — / 1 GB</span>
+            </div>
+            <div class="storage-bar" id="storageBar" role="progressbar" aria-label="저장공간 사용률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span class="storage-fill" id="storageFill"></span>
+            </div>
+            <div class="storage-foot">
+              <span class="storage-sub" id="storageSub">받은 결과물 —</span>
+              <span class="storage-hint">GitHub 집계 기준</span>
+            </div>
+            <p class="storage-alert" id="storageAlert" hidden></p>
+          </div>
           <div class="card list-card">
             <ul class="itemlist" id="outboxList"><li class="list-state loading">불러오는 중…</li></ul>
           </div>
@@ -1708,14 +2068,14 @@ svg { display: block; }
           <div class="step-grid">
             <article class="step-card">
               <div class="step-top"><span class="step-num">1</span><h3>토큰 발급</h3></div>
-              <p class="small muted"><strong>Classic</strong> 토큰에 <code>repo</code>를 체크하는 방법이 가장 확실합니다. Fine-grained도 되지만 설정이 하나라도 어긋나면 404가 납니다.</p>
+              <p class="small muted"><strong>Fine-grained</strong> 방식이 더 안전합니다. 저장소는 <code>pickle-workspace</code> 하나만 고르세요.</p>
               <div class="step-actions">
-                <a class="btn btn-secondary btn-sm" href="https://github.com/settings/tokens/new?scopes=repo&amp;description=pickle-pc-office" target="_blank" rel="noopener">Classic (권장)</a>
-                <a class="btn btn-ghost btn-sm" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained</a>
+                <a class="btn btn-secondary btn-sm" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained (권장)</a>
+                <a class="btn btn-ghost btn-sm" href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Pickle-PC" target="_blank" rel="noopener">Classic</a>
               </div>
               <ul class="bullets small muted">
-                <li>Note: <code>pickle-pc-office</code> · Expiration: <code>90 days</code></li>
-                <li>Select scopes → <code>repo</code> <strong>전체</strong> 체크</li>
+                <li>Repository access → <em>Only select repositories</em> → <code>pickle-workspace</code></li>
+                <li>Permissions → <em>Contents: Read and write</em> 만 켜기</li>
               </ul>
             </article>
 
@@ -1760,7 +2120,7 @@ svg { display: block; }
               <button type="button" class="btn btn-secondary btn-sm" id="btnSaveCfg">저장</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnResetCfg">기본값으로</button>
             </div>
-            <p class="hint tiny">계정에는 <strong>본인 GitHub 아이디</strong>를, 저장소에는 <code>pickle-workspace</code>를 넣으세요. 저장한 뒤 <strong>연결 테스트</strong>를 눌러야 적용됩니다.</p>
+            <p class="hint tiny">계정에는 <strong>본인 GitHub 아이디</strong>를, 저장소에는 <code>pickle-workspace</code>를 넣고 <strong>저장</strong>을 누르세요.</p>
             <p class="hint tiny">비공개 저장소 주소: <a id="repoLink" href="https://github.com/" target="_blank" rel="noopener">https://github.com/아이디/pickle-workspace</a></p>
           </div>
         </section>
@@ -1795,6 +2155,36 @@ svg { display: block; }
       </div>
     </div>
     <div class="modal-body" id="previewBody"></div>
+  </div>
+</div>
+
+<!-- 빠른 템플릿 편집 모달 -->
+<div class="modal" id="tplModal" hidden>
+  <div class="modal-backdrop" data-action="close-tpl"></div>
+  <div class="modal-card modal-card-tpl" role="dialog" aria-modal="true" aria-labelledby="tplModalTitle">
+    <div class="modal-head">
+      <div class="modal-title-wrap">
+        <span class="modal-title" id="tplModalTitle">빠른 템플릿 편집</span>
+        <span class="tpl-count-tag" id="tplCountTag">0개</span>
+      </div>
+      <div class="modal-head-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="tplReset">기본값으로</button>
+        <button type="button" class="icon-btn" data-action="close-tpl" aria-label="닫기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="modal-body modal-body-tpl" id="tplBody"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-ghost btn-sm" id="tplAdd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        새 템플릿
+      </button>
+      <div class="modal-foot-right">
+        <button type="button" class="btn btn-ghost" data-action="close-tpl">취소</button>
+        <button type="button" class="btn btn-primary" id="tplSave">저장</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1833,9 +2223,27 @@ svg { display: block; }
     txt: ['TXT', 't-txt']
   };
 
-  var TEMPLATES = {
-    summary: {
+  /* 빠른 템플릿 기본값 — 사용자가 편집하면 localStorage 값이 우선합니다. */
+  var LS_TPL = 'picklePc.templates.v1';
+  var TPL_MAX = 12;
+
+  var TPL_ICONS = {
+    sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6 13.9 9l5.5 1.9-5.5 2L12 18.4 10.1 12.9 4.6 10.9 10.1 9z"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h14"/><path d="M14.5 4.8 19 9.3 11.4 16.9 6.6 17.3l.4-4.8z"/></svg>',
+    chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><rect x="6" y="11" width="3.2" height="6" rx="1"/><rect x="11.4" y="7.5" width="3.2" height="9.5" rx="1"/><rect x="16.8" y="13.5" width="3.2" height="3.5" rx="1"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/><path d="M9 12.5h6"/><path d="M9 16h6"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="m4.5 7.5 7.5 5 7.5-5"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.6 12h16.8"/><path d="M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5z"/></svg>'
+  };
+  var TPL_ICON_ORDER = ['sparkle', 'pen', 'chart', 'doc', 'mail', 'globe'];
+  var TPL_ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h14"/><path d="M15.2 4.6 18.9 8.3 11.1 16 6.4 16.4l.4-4.6z"/></svg>';
+
+  var DEFAULT_TEMPLATES = [
+    {
+      id: 'summary',
+      label: '문서 요약 → PDF',
       title: '문서 요약 정리',
+      icon: 'sparkle',
       body: [
         '첨부한 문서를 다음 형식으로 정리해 줘.',
         '',
@@ -1846,8 +2254,11 @@ svg { display: block; }
         '표와 목록은 마크다운으로 정리하고, 마지막에 같은 내용을 PDF 파일로 outbox/ 에도 올려 줘.'
       ].join('\n')
     },
-    draft: {
+    {
+      id: 'draft',
+      label: '메일·보고서 초안',
       title: '메일 초안 작성',
+      icon: 'pen',
       body: [
         '아래 조건으로 상급자 보고용 메일 초안을 써 줘.',
         '',
@@ -1859,8 +2270,11 @@ svg { display: block; }
         '마지막에 제목 후보 3개를 덧붙여 줘.'
       ].join('\n')
     },
-    analyze: {
+    {
+      id: 'analyze',
+      label: '자료 분석',
       title: '자료 분석',
+      icon: 'chart',
       body: [
         '첨부한 자료를 분석해 줘.',
         '',
@@ -1872,7 +2286,7 @@ svg { display: block; }
         '원본 숫자는 그대로 인용하고, 표는 마크다운으로 작성해 줘.'
       ].join('\n')
     }
-  };
+  ];
 
   var state = {
     token: '',
@@ -1880,6 +2294,9 @@ svg { display: block; }
     conn: 'idle',          // idle | checking | ok | error
     connMessage: '',
     repoInfo: null,
+    outboxStats: null,     // { count, bytes } — 받은 결과물 용량 합계
+    templates: [],         // 빠른 템플릿 (localStorage)
+    tplDraft: null,        // 편집 중인 템플릿 목록
     files: [],             // 첨부 대기 파일
     lastSent: null,        // { path, copyText }
     loaded: { outbox: false, inbox: false, inboxFiles: false },
@@ -1934,6 +2351,18 @@ svg { display: block; }
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
     return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  /** GitHub 저장소 size 필드는 KB 단위입니다. */
+  function fmtKb(kb) {
+    if (typeof kb !== 'number' || !isFinite(kb) || kb < 0) return '—';
+    return fmtSize(kb * 1024) || '0 B';
+  }
+
+  function fmtPct(p) {
+    if (typeof p !== 'number' || !isFinite(p) || p <= 0) return '0%';
+    if (p >= 10) return Math.round(p) + '%';
+    return p.toFixed(1) + '%';
   }
 
   function ext(name) {
@@ -2111,6 +2540,76 @@ svg { display: block; }
     }
   }
 
+  var COMMIT_DATE_CACHE_KEY = 'picklePc.commitDates.v1';
+
+  function loadDateCache() {
+    try {
+      var raw = localStorage.getItem(COMMIT_DATE_CACHE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveDateCache(cache) {
+    try {
+      var keys = Object.keys(cache);
+      if (keys.length > 200) {
+        var trimmed = {};
+        keys.slice(keys.length - 150).forEach(function (k) { trimmed[k] = cache[k]; });
+        cache = trimmed;
+      }
+      localStorage.setItem(COMMIT_DATE_CACHE_KEY, JSON.stringify(cache));
+    } catch (e) {}
+  }
+
+  async function attachCommitDates(items) {
+    var cache = loadDateCache();
+    var dirty = false;
+    var pending = [];
+    items.forEach(function (it) {
+      if (it.updated_at) return;
+      var k = it.path + ':' + (it.sha || '');
+      if (it.sha && cache[k]) {
+        it.updated_at = cache[k];
+      } else {
+        pending.push(it);
+      }
+    });
+    if (pending.length) {
+      var BATCH = 6;
+      for (var i = 0; i < pending.length; i += BATCH) {
+        var slice = pending.slice(i, i + BATCH);
+        await Promise.all(slice.map(async function (it) {
+          try {
+            var res = await api(repoBase() + '/commits?path=' + encodeURIComponent(it.path) + '&per_page=1');
+            var commits = await res.json();
+            var dt = commits && commits[0] && commits[0].commit && (commits[0].commit.committer && commits[0].commit.committer.date || commits[0].commit.author && commits[0].commit.author.date);
+            if (dt) {
+              it.updated_at = dt;
+              if (it.sha) {
+                cache[it.path + ':' + it.sha] = dt;
+                dirty = true;
+              }
+            }
+          } catch (e) {}
+        }));
+      }
+      if (dirty) saveDateCache(cache);
+    }
+    return items;
+  }
+
+  function itemTimestamp(it) {
+    if (it && it.updated_at) {
+      var t = Date.parse(it.updated_at);
+      if (!isNaN(t)) return t;
+    }
+    var m = /^(\d{4})(\d{2})(\d{2})(?:_(\d{2})(\d{2})(\d{2}))?/.exec((it && it.name) || '');
+    if (m) {
+      return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0)) - 9 * 3600 * 1000;
+    }
+    return 0;
+  }
+
   async function listDir(path) {
     try {
       var res = await api(repoBase() + '/contents/' + encPath(path));
@@ -2193,7 +2692,7 @@ svg { display: block; }
   }
 
   function repoLabel() {
-    return (state.repoInfo && state.repoInfo.full_name) ? state.repoInfo.full_name : (state.cfg.owner + '/' + state.cfg.repo);
+    return (state.repoInfo && state.repoInfo.full_name) ? state.repoInfo.full_name : ((state.cfg.owner || '아이디') + '/' + state.cfg.repo);
   }
 
   function refreshConnUI() {
@@ -2248,7 +2747,7 @@ svg { display: block; }
         : state.conn === 'checking' ? '확인 중…'
           : state.conn === 'error' ? '연결 오류' : '연결 안 됨';
     }
-    if (wsRepo) wsRepo.textContent = state.conn === 'ok' ? repoLabel() : (state.cfg.owner + '/' + state.cfg.repo);
+    if (wsRepo) wsRepo.textContent = state.conn === 'ok' ? repoLabel() : ((state.cfg.owner || '아이디') + '/' + state.cfg.repo);
     if (wsPrivacy) {
       wsPrivacy.textContent = isPublic ? '공개 저장소 — 주의' : '비공개 저장소 · 토큰은 브라우저에만';
     }
@@ -2282,6 +2781,8 @@ svg { display: block; }
     var flink = $('footerRepoLink');
     if (link) { link.href = repoUrl(); link.textContent = repoUrl(); }
     if (flink) flink.href = repoUrl();
+
+    renderStorage();
   }
 
   function showTab(name) {
@@ -2330,16 +2831,6 @@ svg { display: block; }
           cr0.className = 'conn-result err';
           cr0.textContent = '먼저 토큰을 입력하고 저장해 주세요.';
         }
-      }
-      return false;
-    }
-    if (!state.cfg.owner) {
-      state.conn = 'idle';
-      refreshConnUI();
-      var cr1 = $('connResult');
-      if (cr1) {
-        cr1.className = 'conn-result err';
-        cr1.textContent = '아래 [저장소]의 계정(또는 조직)에 본인 GitHub 아이디를 입력하고 저장한 뒤 다시 눌러 주세요.';
       }
       return false;
     }
@@ -2740,11 +3231,21 @@ svg { display: block; }
     }))) return;
     emptyState(ul, { title: '불러오는 중…' }, 'loading');
     try {
-      var items = await listDir('outbox');
-      items = items.filter(function (it) { return it.type === 'file' && it.name !== '.gitkeep'; })
-        .sort(function (a, b) { return String(b.name).localeCompare(String(a.name)); });
+      var res = await Promise.all([listDir('outbox'), refreshRepoSize()]);
+      var items = res[0].filter(function (it) { return it.type === 'file' && it.name !== '.gitkeep'; });
+      await attachCommitDates(items);
+      items.sort(function (a, b) {
+        var diff = itemTimestamp(b) - itemTimestamp(a);
+        if (diff !== 0) return diff;
+        return String(b.name).localeCompare(String(a.name));
+      });
       state.counts.outbox = items.length;
+      state.outboxStats = {
+        count: items.length,
+        bytes: items.reduce(function (s, it) { return s + (typeof it.size === 'number' ? it.size : 0); }, 0)
+      };
       renderCounts();
+      renderStorage();
       if (!items.length) {
         emptyState(ul, {
           icon: 'tray',
@@ -2809,7 +3310,7 @@ svg { display: block; }
 
   function isPreviewable(name) {
     var e = ext(name);
-    return IMAGE_EXT.indexOf(e) > -1 || e === 'pdf' || TEXT_EXT.indexOf(e) > -1;
+    return IMAGE_EXT.indexOf(e) > -1 || e === 'pdf' || e === 'docx' || e === 'hwpx' || TEXT_EXT.indexOf(e) > -1;
   }
 
   async function loadInbox() {
@@ -2978,6 +3479,11 @@ svg { display: block; }
   function closePreview() {
     var m = $('previewModal');
     if (!m) return;
+    if (previewToken) {
+      previewToken.cancelled = true;
+      if (previewToken.io) { try { previewToken.io.disconnect(); } catch (e) { /* 무시 */ } }
+      previewToken = null;
+    }
     m.hidden = true;
     var b = $('previewBody');
     if (b) b.innerHTML = '';
@@ -2985,10 +3491,77 @@ svg { display: block; }
     document.body.style.overflow = '';
   }
 
+  /* ============================================================ 문서 미리보기
+   * PDF · 워드(docx) · 아래한글(hwpx)은 브라우저가 직접 열지 못하므로,
+   * 해당 형식을 처음 열 때만 변환 도구를 내려받아(지연 로딩) 화면에 그립니다.
+   * 이 파일은 단일 HTML 템플릿이라 함께 둔 사본이 없으므로,
+   * 널리 쓰이는 CDN 여러 곳을 차례로 시도합니다(하나가 막혀도 다음 곳에서 받습니다).
+   */
+  var DOC_LIBS = {
+    pdfjs: [
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+      'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'
+    ],
+    mammoth: [
+      'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',
+      'https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js'
+    ],
+    jszip: [
+      'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+      'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
+    ]
+  };
+  var docLibQueue = {};
+  var previewToken = null;
+
+  function loadScriptOnce(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(src); };
+      s.onerror = function () {
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error('script:' + src));
+      };
+      document.head.appendChild(s);
+    });
+  }
+
+  /** 라이브러리를 처음 쓰는 순간에만 불러오고, 실제로 성공한 주소를 돌려줍니다. */
+  function loadDocLib(name) {
+    if (!docLibQueue[name]) {
+      var urls = DOC_LIBS[name];
+      var p = (function tryAt(i) {
+        return loadScriptOnce(urls[i]).catch(function (err) {
+          return (i + 1 < urls.length) ? tryAt(i + 1) : Promise.reject(err);
+        });
+      })(0);
+      docLibQueue[name] = p;
+      /* 모두 실패했다면 기록을 지워, 다음에 열 때 다시 시도합니다. */
+      p.catch(function () { if (docLibQueue[name] === p) delete docLibQueue[name]; });
+    }
+    return docLibQueue[name];
+  }
+
+  function showBusy(host, msg) {
+    host.innerHTML = '<p class="muted small" style="margin:0">' + esc(msg) + '</p>';
+  }
+
+  function showNotice(host, title, desc) {
+    host.innerHTML = '<div class="doc-empty"><strong>' + esc(title) + '</strong>' +
+      (desc ? '<span>' + esc(desc) + '</span>' : '') + '</div>';
+  }
+
   async function previewFile(path, name) {
     var modal = $('previewModal');
     var bodyEl = $('previewBody');
     if (!modal || !bodyEl) return;
+    if (previewToken) previewToken.cancelled = true;
+    var token = { cancelled: false, io: null };
+    previewToken = token;
     state.preview = { path: path, name: name };
     $('previewTitle').textContent = name;
     var badge = $('previewBadge');
@@ -2997,12 +3570,14 @@ svg { display: block; }
       badge.className = 'ftype lg ' + t.cls;
       badge.textContent = t.label;
     }
-    bodyEl.innerHTML = '<p class="muted small" style="margin:0">불러오는 중…</p>';
+    showBusy(bodyEl, '불러오는 중…');
+    bodyEl.scrollTop = 0;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
+    var e = ext(name);
     try {
       var res = await fetchRaw(path);
-      var e = ext(name);
+      if (token.cancelled) return;
       if (IMAGE_EXT.indexOf(e) > -1) {
         var blob = await res.blob();
         var url = URL.createObjectURL(blob);
@@ -3012,18 +3587,14 @@ svg { display: block; }
         img.addEventListener('load', function () { URL.revokeObjectURL(url); });
         bodyEl.innerHTML = '';
         bodyEl.appendChild(img);
-      } else if (e === 'pdf') {
-        var pblob = await res.blob();
-        var ptype = pblob.type && pblob.type !== 'application/octet-stream' ? pblob.type : 'application/pdf';
-        var purl = URL.createObjectURL(new Blob([pblob], { type: ptype }));
-        var frame = document.createElement('iframe');
-        frame.src = purl;
-        frame.title = name;
-        frame.addEventListener('load', function () { setTimeout(function () { URL.revokeObjectURL(purl); }, 10000); });
-        bodyEl.innerHTML = '';
-        bodyEl.appendChild(frame);
-      } else {
+      } else if (e === 'pdf' || e === 'docx' || e === 'hwpx') {
+        showBusy(bodyEl, e === 'pdf' ? 'PDF 문서를 표시하는 중…' : '문서를 변환하는 중…');
+        var buf = await res.arrayBuffer();
+        if (token.cancelled) return;
+        await renderDocument(name, buf, bodyEl, token);
+      } else if (TEXT_EXT.indexOf(e) > -1 || !e) {
         var text = await res.text();
+        if (token.cancelled) return;
         var truncated = text.length > TEXT_PREVIEW_LIMIT;
         if (truncated) text = text.slice(0, TEXT_PREVIEW_LIMIT);
         bodyEl.innerHTML = '';
@@ -3044,8 +3615,12 @@ svg { display: block; }
           note.textContent = '내용이 길어 앞부분만 표시했습니다. 전체는 다운로드해 확인해 주세요.';
           bodyEl.appendChild(note);
         }
+      } else {
+        showNotice(bodyEl, '이 형식은 브라우저 미리보기를 지원하지 않습니다.',
+          '상단 다운로드 버튼으로 내려받아 확인해 주세요.');
       }
     } catch (err) {
+      if (token.cancelled) return;
       bodyEl.innerHTML = '';
       var p = document.createElement('p');
       p.className = 'small';
@@ -3054,6 +3629,545 @@ svg { display: block; }
       bodyEl.appendChild(p);
     }
   }
+
+  function renderDocument(name, bytes, host, token) {
+    var e = ext(name);
+    if (e === 'pdf') return renderPdfPreview(bytes, host, token);
+    if (e === 'docx') return renderDocxPreview(bytes, host, token);
+    if (e === 'hwpx') return renderHwpxPreview(bytes, host, token);
+    showNotice(host, '이 형식은 브라우저 미리보기를 지원하지 않습니다.',
+      '상단 다운로드 버튼으로 내려받아 확인해 주세요.');
+    return Promise.resolve();
+  }
+
+  /* ---------------------------------------------------------------- PDF ---
+   * 모든 쪽을 캔버스로 그려 위아래로 넘겨 보게 합니다.
+   * 아래쪽 페이지는 화면에 가까워질 때 그려서, 긴 문서도 금방 열립니다.
+   */
+  async function renderPdfPreview(bytes, host, token) {
+    var src;
+    try {
+      src = await loadDocLib('pdfjs');
+    } catch (e) {
+      throw new Error('PDF 표시 도구를 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
+    }
+    if (token.cancelled) return;
+    var lib = window.pdfjsLib;
+    if (!lib) throw new Error('PDF 표시 도구를 준비하지 못했습니다.');
+    lib.GlobalWorkerOptions.workerSrc = src.replace(/pdf(\.min)?\.js$/, function (m, min) {
+      return 'pdf.worker' + (min || '') + '.js';
+    });
+
+    var pdf = await lib.getDocument({ data: new Uint8Array(bytes) }).promise;
+    if (token.cancelled) return;
+
+    host.innerHTML = '';
+    var wrap = document.createElement('div');
+    wrap.className = 'pdf-preview-wrap';
+    var bar = document.createElement('div');
+    bar.className = 'pdf-preview-bar';
+    var countEl = document.createElement('span');
+    countEl.className = 'pdf-count';
+    countEl.innerHTML = '총 <strong>' + pdf.numPages + '</strong>쪽';
+    var stateEl = document.createElement('span');
+    stateEl.className = 'pdf-count-state';
+    stateEl.textContent = '표시 중…';
+    bar.appendChild(countEl);
+    bar.appendChild(stateEl);
+    var pagesEl = document.createElement('div');
+    pagesEl.className = 'pdf-pages';
+    wrap.appendChild(bar);
+    wrap.appendChild(pagesEl);
+    host.appendChild(wrap);
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var queue = [];
+    var running = false;
+    var done = 0;
+
+    function bump() {
+      done++;
+      stateEl.textContent = done >= pdf.numPages ? '전체 표시' : done + ' / ' + pdf.numPages + '쪽';
+    }
+
+    async function draw(card, n) {
+      var page = await pdf.getPage(n);
+      if (token.cancelled) return;
+      var base = page.getViewport({ scale: 1 });
+      var w = pagesEl.clientWidth || 320;
+      var vp = page.getViewport({ scale: (w / base.width) * dpr });
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(vp.width));
+      canvas.height = Math.max(1, Math.round(vp.height));
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      if (token.cancelled) return;
+      card.innerHTML = '';
+      card.appendChild(canvas);
+      card.classList.remove('is-pending');
+      if (page.cleanup) page.cleanup();
+      bump();
+    }
+
+    async function pump() {
+      if (running) return;
+      running = true;
+      while (queue.length) {
+        if (token.cancelled) { running = false; return; }
+        var item = queue.shift();
+        try {
+          await draw(item.card, item.n);
+        } catch (err) {
+          item.card.innerHTML = '<div class="pdf-page-error">' + esc(item.n + '쪽을 표시하지 못했습니다.') + '</div>';
+          bump();
+        }
+      }
+      running = false;
+    }
+
+    function enqueue(card, n) {
+      if (card.dataset.queued) return;
+      card.dataset.queued = '1';
+      queue.push({ card: card, n: n });
+      pump();
+    }
+
+    var cards = [];
+    for (var n = 1; n <= pdf.numPages; n++) {
+      var card = document.createElement('div');
+      card.className = 'pdf-page-card is-pending';
+      card.setAttribute('aria-label', n + '쪽');
+      var ph = document.createElement('div');
+      ph.className = 'pdf-page-ph';
+      ph.textContent = n + '쪽';
+      card.appendChild(ph);
+      pagesEl.appendChild(card);
+      cards.push(card);
+    }
+
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          io.unobserve(en.target);
+          enqueue(en.target, cards.indexOf(en.target) + 1);
+        });
+      }, { root: host, rootMargin: '900px 0px' });
+      cards.forEach(function (c) { io.observe(c); });
+      token.io = io;
+    } else {
+      cards.forEach(function (c, i) { enqueue(c, i + 1); });
+    }
+  }
+
+  function stripUnsafe(html) {
+    var tpl = document.createElement('template');
+    tpl.innerHTML = html || '';
+    var drop = tpl.content.querySelectorAll('script,style,iframe,frame,frameset,object,embed,link,meta,form,input,textarea,select,button');
+    Array.prototype.forEach.call(drop, function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+    Array.prototype.forEach.call(tpl.content.querySelectorAll('*'), function (el) {
+      Array.prototype.slice.call(el.attributes).forEach(function (a) {
+        var an = a ? a.name.toLowerCase() : '';
+        if (!an) return;
+        if (an === 'style' || an.indexOf('on') === 0) { el.removeAttribute(a ? a.name : ''); return; }
+        if ((an === 'href' || an === 'src' || an === 'xlink:href') && /^\s*(javascript|vbscript|data:text\/html)/i.test(a.value || '')) {
+          el.removeAttribute(a ? a.name : '');
+        }
+      });
+    });
+    return tpl.content;
+  }
+
+  function tidyDoc(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('table'), function (t) {
+      var p = t.parentNode;
+      if (p && p.classList && p.classList.contains('doc-table-wrap')) return;
+      var wrap = document.createElement('div');
+      wrap.className = 'doc-table-wrap';
+      if (p) { p.insertBefore(wrap, t); }
+      wrap.appendChild(t);
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('table'), function (t) {
+      var firstRow = t.rows && t.rows[0];
+      if (firstRow && firstRow.cells.length >= 4) {
+        var w = t.closest('.doc-table-wrap');
+        if (w) w.classList.add('is-wide');
+      }
+    });
+  }
+
+  /* --------------------------------------------------------------- 워드 --- */
+  async function renderDocxPreview(bytes, host, token) {
+    try {
+      await loadDocLib('mammoth');
+    } catch (e) {
+      throw new Error('워드 문서 표시 도구를 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
+    }
+    if (token.cancelled) return;
+    var mammoth = window.mammoth;
+    if (!mammoth) throw new Error('워드 문서 표시 도구를 준비하지 못했습니다.');
+
+    var result = await mammoth.convertToHtml({ arrayBuffer: bytes }, {
+      styleMap: [
+        "p[style-name='Title'] => h1.doc-title:fresh",
+        "p[style-name='제목'] => h1.doc-title:fresh",
+        "p[style-name='Subtitle'] => p.doc-subtitle:fresh",
+        "p[style-name='부제목'] => p.doc-subtitle:fresh",
+        "p[style-name='heading 1'] => h1:fresh",
+        "p[style-name='heading 2'] => h2:fresh",
+        "p[style-name='heading 3'] => h3:fresh"
+      ]
+    });
+    if (token.cancelled) return;
+    var fragment = stripUnsafe(result && result.value);
+    if (!fragment || !fragment.textContent.trim() && !fragment.querySelector('table,img')) {
+      showNotice(host, '문서에서 표시할 내용을 찾지 못했습니다.',
+        '문서가 비어 있거나 암호가 걸려 있을 수 있습니다. 다운로드해 확인해 주세요.');
+      return;
+    }
+    var doc = document.createElement('div');
+    doc.className = 'doc-preview doc-docx';
+    doc.appendChild(fragment);
+    tidyDoc(doc);
+    host.innerHTML = '';
+    host.appendChild(doc);
+  }
+
+  /* ------------------------------------------------------------ 아래한글 --- */
+  function xname(el) {
+    return String((el && (el.localName || el.nodeName)) || '').replace(/^.*:/, '').toLowerCase();
+  }
+
+  /** XML은 속성 이름의 대소문자를 구분하므로 여러 표기를 함께 시도합니다. */
+  function xattr(el, name) {
+    if (!el) return null;
+    var tries = [name, name.toLowerCase()];
+    for (var i = 0; i < tries.length; i++) {
+      var v = el.getAttribute(tries[i]);
+      if (v !== null && v !== undefined) return v;
+    }
+    return null;
+  }
+
+  function xkids(el, name) {
+    var out = [];
+    if (!el || !el.children) return out;
+    for (var i = 0; i < el.children.length; i++) {
+      if (!name || xname(el.children[i]) === name) out.push(el.children[i]);
+    }
+    return out;
+  }
+
+  /** header.xml에서 글자 크기·색·굵기, 셀 음영, 문단 정렬을 읽어 옵니다. */
+  function parseHwpxStyles(xml) {
+    var styles = { char: {}, fill: {}, para: {}, border: {} };
+    if (!xml) return styles;
+    var doc;
+    try { doc = new DOMParser().parseFromString(xml, 'application/xml'); } catch (e) { return styles; }
+    var root = doc && doc.documentElement;
+    if (!root) return styles;
+    var all = root.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      var id = el.getAttribute('id');
+      if (id === null) continue;
+      var nm = xname(el);
+      if (nm === 'charpr') {
+        var h = parseFloat(el.getAttribute('height') || '0');
+        var u = xkids(el, 'underline')[0];
+        var color = String(el.getAttribute('textcolor') || el.getAttribute('textColor') || '').toLowerCase();
+        styles.char[id] = {
+          size: h > 0 ? Math.round(h / 10) / 10 : 0,
+          color: (color && color !== 'none') ? color : '',
+          bold: xkids(el, 'bold').length > 0,
+          italic: xkids(el, 'italic').length > 0,
+          underline: !!u && String(u.getAttribute('type') || 'NONE').toUpperCase() !== 'NONE'
+        };
+      } else if (nm === 'borderfill') {
+        var brush = xkids(el, 'fillbrush')[0];
+        var win = brush && xkids(brush, 'winbrush')[0];
+        var face = String((win && win.getAttribute('facecolor')) || (win && win.getAttribute('faceColor')) || '').toLowerCase();
+        styles.fill[id] = (face && face !== 'none' && face !== 'transparent') ? face : '';
+        var left = xkids(el, 'leftborder')[0];
+        styles.border[id] = left ? String(left.getAttribute('color') || '') : '';
+      } else if (nm === 'parapr') {
+        var al = xkids(el, 'align')[0];
+        var hor = String((al && al.getAttribute('horizontal')) || '').toUpperCase();
+        styles.para[id] = hor === 'CENTER' ? 'center' : hor === 'RIGHT' ? 'right' : hor === 'JUSTIFY' ? 'justify' : '';
+      }
+    }
+    return styles;
+  }
+
+  function hwpxSpan(styles, ref) {
+    var st = styles.char && styles.char[ref];
+    if (!st) return null;
+    var css = [];
+    if (st.size && Math.abs(st.size - 10) > 0.2) css.push('font-size:' + st.size + 'pt');
+    if (st.color && st.color !== '#000000') css.push('color:' + st.color);
+    if (st.bold) css.push('font-weight:700');
+    if (st.italic) css.push('font-style:italic');
+    if (st.underline) css.push('text-decoration:underline');
+    if (!css.length) return null;
+    var span = document.createElement('span');
+    span.setAttribute('style', css.join(';'));
+    return span;
+  }
+
+  function pushText(text, out) {
+    var parts = String(text == null ? '' : text).split(/\r?\n/);
+    parts.forEach(function (part, i) {
+      if (i > 0) out.push(document.createElement('br'));
+      if (part) out.push(document.createTextNode(part));
+    });
+  }
+
+  /** hp:t 안에는 텍스트 외에 줄바꿈·탭 같은 자식 요소가 섞여 있습니다. */
+  function pushInline(node, out) {
+    var kids = node.childNodes || [];
+    for (var i = 0; i < kids.length; i++) {
+      var n = kids[i];
+      if (n.nodeType === 3) {
+        pushText(n.nodeValue, out);
+      } else if (n.nodeType === 1) {
+        var nm = xname(n);
+        if (nm === 'linebreak') out.push(document.createElement('br'));
+        else if (nm === 'tab') out.push(document.createTextNode('\u00a0\u00a0\u00a0\u00a0'));
+        else if (nm === 'nbspace') out.push(document.createTextNode('\u00a0'));
+        else if (n.childNodes && n.childNodes.length) pushInline(n, out);
+      }
+    }
+  }
+
+  function isBlankPara(el) {
+    if (!el) return true;
+    if (el.tagName !== 'P') return false;
+    return !el.textContent.trim() && !el.querySelector('img,br,table');
+  }
+
+  function collapseBlanks(blocks) {
+    var out = [];
+    var prevBlank = false;
+    blocks.forEach(function (b) {
+      var blank = isBlankPara(b);
+      if (blank) {
+        if (prevBlank) return;
+        prevBlank = true;
+      } else {
+        prevBlank = false;
+      }
+      out.push(b);
+    });
+    while (out.length && isBlankPara(out[out.length - 1])) out.pop();
+    while (out.length && isBlankPara(out[0])) out.shift();
+    blocks.length = 0;
+    out.forEach(function (b) { blocks.push(b); });
+  }
+
+  /** 한 문단을 [문단, 표, 문단 …] 블록으로 나눕니다(표 안 문단이 중복되지 않게). */
+  function hwpxParagraphBlocks(p, styles) {
+    var blocks = [];
+    var inline = [];
+
+    function flush() {
+      if (!inline.length) {
+        var last = blocks[blocks.length - 1];
+        if (last && last.classList && last.classList.contains('doc-table-wrap')) return;
+      }
+      var para = document.createElement('p');
+      inline.forEach(function (n) { para.appendChild(n); });
+      inline = [];
+      var align = styles.para && styles.para[p.getAttribute('paraPrIDRef')];
+      if (align && align !== 'justify') para.style.textAlign = align;
+      blocks.push(para);
+    }
+
+    function walk(node, span) {
+      var kids = node.children || [];
+      for (var i = 0; i < kids.length; i++) {
+        var ch = kids[i];
+        var nm = xname(ch);
+        if (nm === 'run') {
+          walk(ch, hwpxSpan(styles, ch.getAttribute('charPrIDRef')) || span);
+        } else if (nm === 't') {
+          var nodes = [];
+          pushInline(ch, nodes);
+          if (!nodes.length) continue;
+          if (span) {
+            var s2 = span.cloneNode(false);
+            nodes.forEach(function (n) { s2.appendChild(n); });
+            inline.push(s2);
+          } else {
+            nodes.forEach(function (n) { inline.push(n); });
+          }
+        } else if (nm === 'tab') {
+          inline.push(document.createTextNode('\u00a0\u00a0\u00a0\u00a0'));
+        } else if (nm === 'linebreak') {
+          inline.push(document.createElement('br'));
+        } else if (nm === 'tbl') {
+          flush();
+          blocks.push(hwpxTable(ch, styles));
+        } else if (nm === 'pic' || nm === 'chart' || nm === 'equation' || nm === 'ole' || nm === 'container') {
+          var ph = document.createElement('span');
+          ph.className = 'doc-obj';
+          ph.textContent = nm === 'equation' ? '[수식]' : nm === 'chart' ? '[차트]' : '[그림]';
+          inline.push(ph);
+        } else if (nm === 'ctrl' || nm === 'secpr' || nm === 'ptr' || nm === 'fieldbegin' || nm === 'fieldend' || nm === 'hiddencomment') {
+          /* 각주·필드·구역 설정은 본문 흐름에서 건너뜁니다 */
+        } else if (ch.children && ch.children.length) {
+          walk(ch, span);
+        }
+      }
+    }
+
+    walk(p, null);
+    flush();
+    return blocks;
+  }
+
+  function hwpxTable(tbl, styles) {
+    var wrap = document.createElement('div');
+    wrap.className = 'doc-table-wrap';
+    var table = document.createElement('table');
+    table.className = 'doc-table';
+    wrap.appendChild(table);
+
+    var rows = xkids(tbl, 'tr');
+    rows.forEach(function (tr) {
+      var row = document.createElement('tr');
+      xkids(tr, 'tc').forEach(function (tc) {
+        var isHead = String(tc.getAttribute('header') || '0') === '1';
+        var cell = document.createElement(isHead ? 'th' : 'td');
+        var spanEl = xkids(tc, 'cellspan')[0];
+        var cs = spanEl ? parseInt(xattr(spanEl, 'colSpan') || '1', 10) : 1;
+        var rs = spanEl ? parseInt(xattr(spanEl, 'rowSpan') || '1', 10) : 1;
+        if (cs > 1) cell.colSpan = Math.min(cs, 50);
+        if (rs > 1) cell.rowSpan = Math.min(rs, 200);
+        var fill = styles.fill && styles.fill[xattr(tc, 'borderFillIDRef') || ''];
+        if (fill) cell.style.backgroundColor = fill;
+
+        var lists = xkids(tc, 'sublist');
+        var blocks = [];
+        lists.forEach(function (sl) {
+          xkids(sl, 'p').forEach(function (cp) {
+            hwpxParagraphBlocks(cp, styles).forEach(function (b) { blocks.push(b); });
+          });
+        });
+        collapseBlanks(blocks);
+        blocks.forEach(function (b) { cell.appendChild(b); });
+        var va = String((lists[0] && xattr(lists[0], 'vertAlign')) || '').toUpperCase();
+        if (va === 'CENTER') cell.style.verticalAlign = 'middle';
+        row.appendChild(cell);
+      });
+      if (row.children.length) table.appendChild(row);
+    });
+
+    /* 첫 줄 셀 너비를 비율로 힌트 (병합이 없는 단순한 표일 때만) */
+    var firstCells = rows.length ? xkids(rows[0], 'tc') : [];
+    var widths = [];
+    var simple = firstCells.length > 1;
+    firstCells.forEach(function (tc) {
+      var sz = xkids(tc, 'cellsz')[0];
+      var sp = xkids(tc, 'cellspan')[0];
+      var w = sz ? parseInt(xattr(sz, 'width') || '0', 10) : 0;
+      if (!w) simple = false;
+      if (sp && parseInt(xattr(sp, 'colSpan') || '1', 10) > 1) simple = false;
+      widths.push(w);
+    });
+    if (simple && widths.length) {
+      var sum = widths.reduce(function (a, b) { return a + b; }, 0);
+      if (sum > 0) {
+        var cg = document.createElement('colgroup');
+        widths.forEach(function (w) {
+          var col = document.createElement('col');
+          col.style.width = (Math.round((w / sum) * 1000) / 10) + '%';
+          cg.appendChild(col);
+        });
+        table.insertBefore(cg, table.firstChild);
+      }
+    }
+    /* 표의 실제 폭(HWPUNIT)을 픽셀로 바꿔 최소 폭으로 두면 열 비율이 원본과 같아집니다. */
+    var sizeEl = xkids(tbl, 'sz')[0];
+    var unitW = sizeEl ? parseInt(xattr(sizeEl, 'width') || '0', 10) : 0;
+    var relTo = String((sizeEl && xattr(sizeEl, 'widthRelTo')) || 'ABSOLUTE').toUpperCase();
+    if (unitW > 0 && relTo === 'ABSOLUTE') {
+      var px = Math.round(unitW * 0.0142);
+      if (px > 300) table.style.minWidth = Math.min(px, 980) + 'px';
+    }
+    return wrap;
+  }
+
+  async function renderHwpxPreview(bytes, host, token) {
+    try {
+      await loadDocLib('jszip');
+    } catch (e) {
+      throw new Error('아래한글 문서 표시 도구를 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
+    }
+    if (token.cancelled) return;
+    var JSZip = window.JSZip;
+    if (!JSZip) throw new Error('아래한글 문서 표시 도구를 준비하지 못했습니다.');
+
+    var zip = await JSZip.loadAsync(bytes);
+    var names = Object.keys(zip.files);
+    var sections = names.filter(function (n) { return /^Contents\/section\d*\.xml$/i.test(n); })
+      .sort(function (a, b) {
+        var na = parseInt((/section(\d+)/i.exec(a) || [0, 0])[1], 10) || 0;
+        var nb = parseInt((/section(\d+)/i.exec(b) || [0, 0])[1], 10) || 0;
+        return na - nb;
+      });
+    if (!sections.length) {
+      showNotice(host, 'HWPX 본문을 찾지 못했습니다.',
+        '파일이 손상되었을 수 있습니다. 상단 다운로드 버튼으로 내려받아 확인해 주세요.');
+      return;
+    }
+
+    var styles = { char: {}, fill: {}, para: {} };
+    var headerName = names.filter(function (n) { return /^Contents\/header\.xml$/i.test(n); })[0];
+    if (headerName) {
+      try {
+        styles = parseHwpxStyles(await zip.file(headerName).async('string'));
+      } catch (e) { /* 스타일을 못 읽어도 본문은 표시합니다 */ }
+    }
+
+    var blocks = [];
+    for (var i = 0; i < sections.length; i++) {
+      if (token.cancelled) return;
+      var xml = await zip.file(sections[i]).async('string');
+      var parsed = new DOMParser().parseFromString(xml, 'application/xml');
+      if (!parsed || !parsed.documentElement) continue;
+      if (parsed.getElementsByTagName('parsererror').length) continue;
+      xkids(parsed.documentElement, 'p').forEach(function (p) {
+        hwpxParagraphBlocks(p, styles).forEach(function (b) { blocks.push(b); });
+      });
+    }
+    if (token.cancelled) return;
+    collapseBlanks(blocks);
+    if (!blocks.length) {
+      showNotice(host, '표시할 내용을 찾지 못했습니다.',
+        '상단 다운로드 버튼으로 내려받아 확인해 주세요.');
+      return;
+    }
+    var doc = document.createElement('div');
+    doc.className = 'doc-preview doc-hwpx';
+    blocks.forEach(function (b) { doc.appendChild(b); });
+    host.innerHTML = '';
+    host.appendChild(doc);
+  }
+
+  /* 테스트·확장용 공개 지점 (사이트 동작에는 영향 없음) */
+  window.PicklePcPreview = {
+    open: previewFile,
+    render: function (name, bytes, host) {
+      return renderDocument(name, bytes, host || $('previewBody'), { cancelled: false });
+    }
+  };
+  window.PicklePcTemplates = {
+    key: LS_TPL,
+    list: function () { return cloneTemplates(state.templates); },
+    defaults: function () { return cloneTemplates(DEFAULT_TEMPLATES); }
+  };
 
   /** 아주 작은 마크다운 렌더러 (HTML은 먼저 이스케이프하므로 스크립트가 실행되지 않습니다) */
   function renderMarkdown(src) {
@@ -3113,6 +4227,383 @@ svg { display: block; }
     return out;
   }
 
+  /* ---------------------------------------------------------------- 빠른 템플릿 */
+  function cloneTemplates(list) {
+    return (list || []).map(function (t) {
+      return { id: t.id, label: t.label, title: t.title, icon: t.icon, body: t.body };
+    });
+  }
+
+  function newTplId() {
+    return 'tpl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  /** localStorage에서 읽은 값을 쓸 수 있는 모양으로 다듬습니다. 배열이 아니면 null(→기본값). */
+  function normTemplates(raw) {
+    if (!Array.isArray(raw)) return null;
+    var out = [];
+    for (var i = 0; i < raw.length && out.length < TPL_MAX; i++) {
+      var t = raw[i];
+      if (!t || typeof t !== 'object') continue;
+      var label = String(t.label == null ? '' : t.label).replace(/\s+/g, ' ').trim();
+      var body = String(t.body == null ? '' : t.body);
+      if (!label && !body.trim()) continue;
+      var firstLine = (body.split('\n').map(function (s) { return s.trim(); }).filter(Boolean)[0] || '템플릿');
+      out.push({
+        id: /^[A-Za-z0-9_-]{1,40}$/.test(String(t.id || '')) ? String(t.id) : newTplId(),
+        label: truncate(label || firstLine, 24),
+        title: truncate(String(t.title == null ? '' : t.title).replace(/\s+/g, ' ').trim(), 80),
+        icon: TPL_ICONS[String(t.icon || '')] ? String(t.icon) : TPL_ICON_ORDER[i % TPL_ICON_ORDER.length],
+        body: body
+      });
+    }
+    return out;
+  }
+
+  function loadTemplates() {
+    var list = null;
+    try { list = normTemplates(JSON.parse(localStorage.getItem(LS_TPL) || 'null')); } catch (e) { list = null; }
+    state.templates = list === null ? cloneTemplates(DEFAULT_TEMPLATES) : list;
+  }
+
+  function saveTemplates(list) {
+    state.templates = cloneTemplates(list);
+    try { localStorage.setItem(LS_TPL, JSON.stringify(state.templates)); } catch (e) { /* 무시 */ }
+  }
+
+  function renderTplRow() {
+    var row = $('tplRow');
+    if (!row) return;
+    row.innerHTML = '';
+
+    var lab = document.createElement('span');
+    lab.className = 'tpl-label';
+    lab.textContent = '빠른 템플릿';
+    row.appendChild(lab);
+
+    var chips = document.createElement('div');
+    chips.className = 'tpl-chips';
+
+    if (!state.templates.length) {
+      var none = document.createElement('span');
+      none.className = 'tpl-none';
+      none.textContent = '템플릿 없음';
+      chips.appendChild(none);
+    }
+
+    state.templates.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tpl';
+      b.setAttribute('data-tpl', t.id);
+      b.title = truncate(String(t.body || '').replace(/\s+/g, ' ').trim(), 90) || t.label;
+      b.innerHTML = TPL_ICONS[t.icon] || TPL_ICONS.sparkle;
+      b.appendChild(document.createTextNode(t.label));
+      chips.appendChild(b);
+    });
+    row.appendChild(chips);
+
+    var edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'tpl tpl-edit';
+    edit.id = 'btnTplEdit';
+    edit.title = '템플릿 이름·내용 수정, 추가, 삭제';
+    edit.setAttribute('aria-label', '빠른 템플릿 편집');
+    edit.innerHTML = TPL_ICON_EDIT;
+    var editLabel = document.createElement('span');
+    editLabel.className = 'tpl-edit-label';
+    editLabel.textContent = '편집';
+    edit.appendChild(editLabel);
+    row.appendChild(edit);
+  }
+
+  /* ---- 편집 모달 ---- */
+  function openTplEditor() {
+    state.tplDraft = cloneTemplates(state.templates);
+    renderTplEditor();
+    var m = $('tplModal');
+    if (!m) return;
+    m.hidden = false;
+    document.body.style.overflow = 'hidden';
+    var host = $('tplBody');
+    if (host) host.scrollTop = 0;
+  }
+
+  function closeTplEditor() {
+    var m = $('tplModal');
+    if (!m) return;
+    m.hidden = true;
+    state.tplDraft = null;
+    document.body.style.overflow = '';
+  }
+
+  /** 저장하지 않은 수정이 있으면 닫기 전에 확인합니다. */
+  function tryCloseTplEditor() {
+    var m = $('tplModal');
+    if (!m || m.hidden) return;
+    if (tplDraftDirty() && !window.confirm('저장하지 않은 변경이 있습니다.\n닫으면 수정한 내용이 사라집니다. 계속할까요?')) return;
+    closeTplEditor();
+  }
+
+  function tplSig(list) {
+    return JSON.stringify((list || []).map(function (t) {
+      return [tplNormLine(t.label), tplNormLine(t.title), tplNormBody(t.body)];
+    }));
+  }
+
+  /* 입력값과 저장된 값을 같은 규칙으로 다듬어 비교합니다(줄 끝 공백 등으로 ‘수정됨’이 되지 않게). */
+  function tplNormLine(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  }
+
+  function tplNormBody(s) {
+    return String(s == null ? '' : s).replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\s+$/, '');
+  }
+
+  function tplDraftDirty() {
+    if (!state.tplDraft) return false;
+    return tplSig(collectTplDraft()) !== tplSig(state.templates);
+  }
+
+  function renderTplEditor() {
+    var host = $('tplBody');
+    if (!host) return;
+    host.innerHTML = '';
+    var draft = state.tplDraft || [];
+    var tag = $('tplCountTag');
+    if (tag) tag.textContent = draft.length + '개';
+
+    if (!draft.length) {
+      var empty = document.createElement('div');
+      empty.className = 'tpl-editor-empty';
+      empty.innerHTML = '<strong>템플릿이 없습니다</strong><span>아래 <b>새 템플릿</b>을 눌러 하나 추가해 보세요.</span>';
+      host.appendChild(empty);
+      return;
+    }
+
+    var list = document.createElement('div');
+    list.className = 'tpl-list';
+    draft.forEach(function (t, i) { list.appendChild(tplEditorItem(t, i)); });
+    host.appendChild(list);
+  }
+
+  function tplEditorItem(t, i) {
+    var item = document.createElement('div');
+    item.className = 'tpl-item';
+    item.setAttribute('data-id', t.id);
+    item.setAttribute('data-icon', t.icon || 'sparkle');
+
+    var head = document.createElement('div');
+    head.className = 'tpl-item-head';
+
+    var num = document.createElement('span');
+    num.className = 'tpl-item-num';
+    num.textContent = String(i + 1);
+    head.appendChild(num);
+
+    var icon = document.createElement('span');
+    icon.className = 'tpl-item-ico';
+    icon.innerHTML = TPL_ICONS[t.icon] || TPL_ICONS.sparkle;
+    head.appendChild(icon);
+
+    var name = document.createElement('input');
+    name.type = 'text';
+    name.className = 'input tpl-name';
+    name.maxLength = 24;
+    name.value = t.label || '';
+    name.placeholder = '버튼 이름 — 예: 문서 요약 → PDF';
+    name.setAttribute('aria-label', (i + 1) + '번 템플릿 버튼 이름');
+    head.appendChild(name);
+
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'btn btn-danger-ghost btn-sm tpl-del';
+    del.textContent = '삭제';
+    del.setAttribute('aria-label', (i + 1) + '번 템플릿 삭제');
+    del.addEventListener('click', function () {
+      collectTplDraft();
+      state.tplDraft = (state.tplDraft || []).filter(function (x) { return x.id !== t.id; });
+      renderTplEditor();
+    });
+    head.appendChild(del);
+    item.appendChild(head);
+
+    var titleLabel = document.createElement('label');
+    titleLabel.className = 'tpl-mini-label';
+    titleLabel.textContent = '제목 칸에 채울 이름 (선택)';
+    item.appendChild(titleLabel);
+
+    var title = document.createElement('input');
+    title.type = 'text';
+    title.className = 'input tpl-title';
+    title.maxLength = 80;
+    title.value = t.title || '';
+    title.placeholder = '비우면 제목을 채우지 않습니다';
+    title.setAttribute('aria-label', (i + 1) + '번 템플릿 제목');
+    item.appendChild(title);
+
+    var bodyLabel = document.createElement('label');
+    bodyLabel.className = 'tpl-mini-label';
+    bodyLabel.textContent = '프롬프트 본문';
+    item.appendChild(bodyLabel);
+
+    var body = document.createElement('textarea');
+    body.className = 'textarea tpl-body';
+    body.value = t.body || '';
+    body.placeholder = '이 템플릿을 누를 때 프롬프트 칸에 들어갈 내용';
+    body.setAttribute('aria-label', (i + 1) + '번 템플릿 프롬프트 본문');
+    item.appendChild(body);
+
+    return item;
+  }
+
+  /** 모달의 현재 입력값을 state.tplDraft로 모음니다(스크롤 재렌더 전에 호출). */
+  function collectTplDraft() {
+    var host = $('tplBody');
+    if (!host) return state.tplDraft || [];
+    var rows = host.querySelectorAll('.tpl-item');
+    if (!rows.length) { state.tplDraft = []; return state.tplDraft; }
+    var out = [];
+    Array.prototype.forEach.call(rows, function (row) {
+      var nameEl = row.querySelector('.tpl-name');
+      var titleEl = row.querySelector('.tpl-title');
+      var bodyEl = row.querySelector('.tpl-body');
+      out.push({
+        id: row.getAttribute('data-id') || newTplId(),
+        icon: row.getAttribute('data-icon') || 'sparkle',
+        label: tplNormLine(nameEl ? nameEl.value : ''),
+        title: tplNormLine(titleEl ? titleEl.value : ''),
+        body: tplNormBody(bodyEl ? bodyEl.value : '')
+      });
+    });
+    state.tplDraft = out;
+    return out;
+  }
+
+  function addTplDraft() {
+    var draft = collectTplDraft();
+    if (draft.length >= TPL_MAX) {
+      toast('템플릿은 최대 ' + TPL_MAX + '개까지 만들 수 있습니다.', 'error');
+      return;
+    }
+    draft.push({
+      id: newTplId(),
+      icon: TPL_ICON_ORDER[draft.length % TPL_ICON_ORDER.length],
+      label: '',
+      title: '',
+      body: ''
+    });
+    state.tplDraft = draft;
+    renderTplEditor();
+    var host = $('tplBody');
+    if (host) host.scrollTop = host.scrollHeight;
+    var names = host ? host.querySelectorAll('.tpl-name') : [];
+    if (names.length) { try { names[names.length - 1].focus(); } catch (e) { /* 무시 */ } }
+  }
+
+  function saveTplDraft() {
+    var draft = collectTplDraft();
+    var cleaned = [];
+    for (var i = 0; i < draft.length; i++) {
+      var t = draft[i];
+      if (!t.label && !t.title && !t.body) continue;         /* 빈 칸은 조용히 버림 */
+      if (!t.body) {
+        toast('‘' + (t.label || (i + 1) + '번 템플릿') + '’의 프롬프트 본문을 입력해 주세요.', 'error');
+        focusTplField(i, '.tpl-body');
+        return;
+      }
+      if (!t.label) {
+        t.label = truncate((t.body.split('\n').map(function (s) { return s.trim(); }).filter(Boolean)[0] || '템플릿'), 24);
+      }
+      cleaned.push(t);
+    }
+    saveTemplates(cleaned);
+    renderTplRow();
+    closeTplEditor();
+    toast(cleaned.length ? '템플릿 ' + cleaned.length + '개를 저장했습니다.' : '템플릿을 모두 지웠습니다.', 'ok');
+  }
+
+  function focusTplField(index, selector) {
+    var host = $('tplBody');
+    if (!host) return;
+    var rows = host.querySelectorAll('.tpl-item');
+    var row = rows[index];
+    if (!row) return;
+    var el = row.querySelector(selector);
+    if (!el) return;
+    try { el.focus(); el.scrollIntoView({ block: 'center' }); } catch (e) { /* 무시 */ }
+  }
+
+  function resetTplDraft() {
+    if (!window.confirm('빠른 템플릿을 처음 기본값 3개로 되돌릴까요?\n지금까지 수정한 내용은 저장 전이라 사라집니다.')) return;
+    state.tplDraft = cloneTemplates(DEFAULT_TEMPLATES);
+    renderTplEditor();
+    toast('기본 템플릿으로 되돌렸습니다. 저장을 눌러 적용하세요.');
+  }
+
+  /* ---------------------------------------------------------------- 저장공간 */
+  var REPO_LIMIT_KB = 1024 * 1024;   /* GitHub 권장 1 GB */
+
+  /** 저장소 정보를 가볍게 다시 읽어 size(KB)를 갱신합니다. */
+  async function refreshRepoSize() {
+    try {
+      var res = await api(repoBase());
+      var info = await res.json();
+      if (info && typeof info === 'object') {
+        state.repoInfo = Object.assign({}, state.repoInfo || {}, info);
+      }
+    } catch (e) { /* 용량은 부가 정보 — 실패해도 목록은 그립니다 */ }
+  }
+
+  function renderStorage() {
+    var card = $('storageCard');
+    if (!card) return;
+    var on = state.conn === 'ok' && !!state.repoInfo;
+    card.hidden = !on;
+    if (!on) return;
+
+    var kb = (typeof state.repoInfo.size === 'number') ? state.repoInfo.size : null;
+    var pct = kb == null ? 0 : Math.max(0, Math.min(100, (kb / REPO_LIMIT_KB) * 100));
+    var pctText = kb == null ? '—' : fmtPct(pct);
+    var used = fmtKb(kb);
+
+    var pctEl = $('storagePct');
+    if (pctEl) pctEl.textContent = pctText;
+
+    var numEl = $('storageNum');
+    if (numEl) numEl.innerHTML = '전체 저장소 <strong>' + esc(used) + '</strong> / 1 GB';
+
+    var fill = $('storageFill');
+    if (fill) fill.style.width = (pct > 0 && pct < 0.8 ? 0.8 : pct) + '%';
+
+    var bar = $('storageBar');
+    if (bar) {
+      bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+      bar.setAttribute('aria-valuetext', used + ' / 1 GB (' + pctText + ')');
+    }
+
+    var st = state.outboxStats;
+    var sub = $('storageSub');
+    if (sub) {
+      sub.innerHTML = st
+        ? '받은 결과물 <strong>' + st.count + '건</strong> · ' + esc(fmtSize(st.bytes) || '0 B')
+        : '받은 결과물 —';
+    }
+
+    card.classList.toggle('is-warn', pct >= 80 && pct < 95);
+    card.classList.toggle('is-danger', pct >= 95);
+
+    var alertEl = $('storageAlert');
+    if (alertEl) {
+      alertEl.hidden = pct < 80;
+      if (pct >= 95) {
+        alertEl.textContent = '저장공간이 거의 찼습니다. GitHub 권장 한도(1 GB)를 넘기 전에 오래된 결과물을 지워 주세요.';
+      } else if (pct >= 80) {
+        alertEl.textContent = '저장공간이 80%를 넘었습니다. 오래된 결과물을 정리해 두면 좋습니다.';
+      }
+    }
+  }
+
   /* ---------------------------------------------------------------- 이벤트 */
   function updateCounter() {
     var el = $('charCount');
@@ -3121,9 +4612,15 @@ svg { display: block; }
     el.textContent = ta.value.length.toLocaleString('ko-KR') + '자';
   }
 
-  function applyTemplate(key) {
-    var t = TEMPLATES[key];
-    if (!t) return;
+  function applyTemplate(id) {
+    var t = null;
+    for (var i = 0; i < state.templates.length; i++) {
+      if (state.templates[i].id === id) { t = state.templates[i]; break; }
+    }
+    if (!t) {
+      toast('템플릿을 찾지 못했습니다. ‘편집’에서 다시 만들어 주세요.', 'error');
+      return;
+    }
     var ta = $('promptBody');
     var titleEl = $('promptTitle');
     if (!ta) return;
@@ -3133,7 +4630,7 @@ svg { display: block; }
     } else {
       ta.value = t.body;
     }
-    if (titleEl && !titleEl.value.trim()) titleEl.value = t.title;
+    if (titleEl && !titleEl.value.trim() && t.title) titleEl.value = t.title;
     ta.focus();
     try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { /* 무시 */ }
     updateCounter();
@@ -3150,6 +4647,9 @@ svg { display: block; }
     on($('btnGoSettings'), 'click', function () { showTab('settings'); });
     document.querySelectorAll('[data-action="open-settings"]').forEach(function (b) {
       b.addEventListener('click', function () { showTab('settings'); });
+    });
+    document.querySelectorAll('[data-action="reload-page"]').forEach(function (b) {
+      b.addEventListener('click', function () { window.location.reload(); });
     });
     document.querySelectorAll('[data-action="go-outbox"]').forEach(function (b) {
       b.addEventListener('click', function () { state.loaded.outbox = false; showTab('outbox'); });
@@ -3173,13 +4673,28 @@ svg { display: block; }
       if (state.preview) downloadFile(state.preview.path, state.preview.name);
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closePreview();
+      if (e.key !== 'Escape') return;
+      var tm = $('tplModal');
+      if (tm && !tm.hidden) { tryCloseTplEditor(); return; }
+      closePreview();
     });
 
-    /* 빠른 템플릿 */
-    document.querySelectorAll('.tpl').forEach(function (chip) {
-      chip.addEventListener('click', function () { applyTemplate(chip.getAttribute('data-tpl')); });
+    /* 빠른 템플릿 — 칩을 매번 다시 그리므로 클릭은 위임으로 받습니다 */
+    on($('tplRow'), 'click', function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest('.tpl') : null;
+      if (!chip) return;
+      if (chip.classList.contains('tpl-edit')) { openTplEditor(); return; }
+      var id = chip.getAttribute('data-tpl');
+      if (id) applyTemplate(id);
     });
+
+    /* 템플릿 편집 모달 */
+    document.querySelectorAll('[data-action="close-tpl"]').forEach(function (b) {
+      b.addEventListener('click', tryCloseTplEditor);
+    });
+    on($('tplAdd'), 'click', addTplDraft);
+    on($('tplSave'), 'click', saveTplDraft);
+    on($('tplReset'), 'click', resetTplDraft);
 
     /* 프롬프트 */
     var ta = $('promptBody');
@@ -3321,11 +4836,14 @@ svg { display: block; }
 
   function init() {
     loadStored();
+    loadTemplates();
+    renderTplRow();
     wire();
     updateCounter();
     renderFiles();
     renderCounts();
     refreshConnUI();
+    renderStorage();
     if (state.token) connect(true);
   }
 
@@ -3335,7 +4853,6 @@ svg { display: block; }
     init();
   }
 })();
-
 </script>
 </body>
 </html>
