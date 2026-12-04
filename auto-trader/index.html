@@ -1595,7 +1595,7 @@ svg.chart{display:block;width:100%;height:230px;overflow:visible}
     }).join('');
   }
 
-  const KIND_CLS = { '매수': 'neutral', '익절': 'up', '손절': 'down', '트레일링': 'warn', '기간종료': 'neutral' };
+  const KIND_CLS = { '매수': 'neutral', '익절': 'up', '손절': 'down', '소프트손절': 'down', '트레일링': 'warn', '기간종료': 'neutral' };
 
   function renderTradeTable() {
     const sim = state.sim;
