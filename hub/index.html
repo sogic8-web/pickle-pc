@@ -306,9 +306,12 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .inst-ok p b{color:#eafff6}
 
 /* ---------- bookmarks ---------- */
-.btn-bookmark{background:linear-gradient(140deg,rgba(247,201,87,.16),rgba(255,122,61,.12));border-color:rgba(247,201,87,.4);color:#ffdca8}
+.btn-bookmark{background:linear-gradient(140deg,rgba(247,201,87,.16),rgba(255,122,61,.12));border-color:rgba(247,201,87,.4);color:#ffdca8;padding:0 17px;gap:8px;font-size:13.5px}
 .btn-bookmark:hover{background:linear-gradient(140deg,rgba(247,201,87,.26),rgba(255,122,61,.18));border-color:rgba(247,201,87,.65);color:#fff2d4}
-.btn-bookmark .bm-emoji{font-size:14px;line-height:1;transform:translateY(-.5px)}
+.btn-bookmark .bm-emoji{font-size:18px;line-height:1;transform:translateY(-.5px)}
+/* 헤더 '+ 추가'는 북마크보다 한 단계 가볍게 — 패딩·아이콘을 줄여 컴팩트하게 */
+#addBtn{padding:0 10px;gap:5px;font-size:12.5px}
+#addBtn svg{width:15px;height:15px}
 .bm-bar{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;margin-bottom:12px;padding-bottom:2px}
 .bm-bar::-webkit-scrollbar{display:none}
 .bm-list{display:flex;flex-direction:column;gap:8px}
@@ -346,11 +349,6 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .bm-edit-preview .bm-fav{width:40px;height:40px;border-radius:12px}
 .bm-edit-preview strong{display:block;font-size:13.5px;font-weight:800}
 .bm-edit-preview span{display:block;font-size:11.5px;color:var(--ink-3);font-weight:600;margin-top:2px;word-break:break-all}
-@media(max-width:407px){
-  .btn-bookmark{padding:0;width:40px}
-  .btn-bookmark .bm-label{display:none}
-  .btn-bookmark .bm-emoji{font-size:16px}
-}
 
 /* ---------- 폰·PC 동기화 / 북마크 파일 ---------- */
 .bm-sync{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:rgba(59,167,255,.07);border:1px solid rgba(59,167,255,.22);margin-bottom:10px;flex-wrap:wrap}
@@ -460,6 +458,7 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
   .brand-text span{display:none}
   .brand-count{display:none}
   .top-actions .btn{padding:0 11px}
+  .btn-bookmark{padding:0 14px}
   .btn-label-long{display:none}
   .grid{gap:11px}
   .tile{min-height:142px;padding:14px 13px 12px;border-radius:19px}
@@ -476,13 +475,19 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
   .brand-mark svg{width:23px;height:23px}
   .brand-text strong{font-size:15px;white-space:nowrap;letter-spacing:-.03em}
   .top-actions{gap:6px}
-  .btn-bookmark{padding:0 10px;font-size:12.5px}
-  .btn-bookmark .bm-emoji{font-size:13.5px}
+  .btn-bookmark{padding:0 12px;font-size:12.5px}
+  .btn-bookmark .bm-emoji{font-size:17px}
   #editBtn{width:38px;padding:0}
   #editBtnLabel{display:none}
-  #addBtn{padding:0 12px}
+  #addBtn{padding:0 9px;font-size:12.5px;gap:4px}
+  #addBtn svg{width:14px;height:14px}
   .toolbar{padding:0 14px 10px}
   .shell{padding-left:14px;padding-right:14px}
+}
+@media(max-width:430px){
+  .btn-bookmark{padding:0;width:46px}
+  .btn-bookmark .bm-label{display:none}
+  .btn-bookmark .bm-emoji{font-size:19px}
 }
 @media(max-width:380px){
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
