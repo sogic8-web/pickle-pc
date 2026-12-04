@@ -359,6 +359,8 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .bm-sync.is-on .sy-dot{background:#12c184;box-shadow:0 0 0 3px rgba(16,185,129,.16)}
 .bm-sync.is-warn{background:rgba(255,122,61,.09);border-color:rgba(255,122,61,.3)}
 .bm-sync.is-warn .sy-dot{background:#ff8a3d;box-shadow:0 0 0 3px rgba(255,122,61,.18)}
+.bm-sync.is-pending{background:rgba(247,201,87,.09);border-color:rgba(247,201,87,.3)}
+.bm-sync.is-pending .sy-dot{background:#f7c957;box-shadow:0 0 0 3px rgba(247,201,87,.16)}
 .bm-sync.is-busy .sy-dot{animation:syPulse 1s infinite}
 .bm-sync .sy-text{font-size:11.6px;font-weight:700;color:var(--ink-2);line-height:1.4;min-width:0;flex:1}
 .bm-sync .sy-text b{color:var(--ink);font-weight:800}
@@ -712,14 +714,14 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
         <span class="sy-dot" aria-hidden="true"></span>
         <span class="sy-text" id="bmSyncText">이 기기에만 저장 중</span>
         <button type="button" class="sy-gear" id="bmSyncSet" aria-label="동기화 설정" title="동기화 설정">⚙</button>
-        <button type="button" class="btn" id="bmSyncNow">↻ 동기화</button>
+        <button type="button" class="btn" id="bmSyncNow">🔄 동기화</button>
       </div>
       <div class="bm-toolsbar">
         <button type="button" class="btn" id="bmImportBtn">📂 파일 가져오기</button>
         <button type="button" class="btn" id="bmExportBtn">📤 내보내기</button>
         <input type="file" id="bmFileInput" accept=".html,.htm,text/html" hidden>
       </div>
-      <p class="bm-tip">삼성 인터넷은 <b>설정 → 북마크 → 내보내기</b>로 만든 <b>.html</b> 파일을 고르면 됩니다. 크롬·엣지는 <b>북마크 관리자 → 내보내기</b>.</p>
+      <p class="bm-tip"><b>PC 크롬·엣지</b>(북마크 관리자 → 내보내기)로 만든 <b>.html</b> 파일을 고르면 됩니다. 삼성 브라우저는 PC 크롬 <b>'삼성 브라우저' 확장 프로그램</b>으로 옮긴 뒤 내보낼 수 있어요.</p>
       <p class="bm-result" id="bmResult" role="status" aria-live="polite"></p>
       <div class="bm-bar" id="bmChips" role="group" aria-label="북마크 분류"></div>
       <div class="bm-list" id="bmList"></div>
@@ -789,7 +791,7 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
       <div class="sy-card">
         <strong>동기화 상태</strong>
         <div class="sy-state" id="syState"><span class="sy-dot" aria-hidden="true"></span><span id="syStateText">확인 중…</span></div>
-        <p id="syStateNote">피클 PC에 이미 연결한 토큰이 있으면 자동으로 이어서 동기화됩니다.</p>
+        <p id="syStateNote">피클 PC에 이미 연결한 토큰이 있으면 이어서 쓸 수 있습니다.</p>
         <span class="sy-path" id="syPath">sogic8-web/pickle-workspace · launcher/hub-state.json</span>
       </div>
       <div class="sy-card">
@@ -802,10 +804,10 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
         <p class="manual-err" id="syErr" hidden></p>
       </div>
       <div class="sy-actions">
-        <button type="button" class="btn" id="syPullBtn">↻ 지금 동기화</button>
+        <button type="button" class="btn" id="syPullBtn">🔄 동기화</button>
         <button type="button" class="btn btn-danger-ghost" id="syDisconnectBtn">연결 해제</button>
       </div>
-      <p class="inst-note" style="margin-top:12px">북마크를 추가·수정·삭제하거나 사이트 순서를 바꾸면 몇 초 뒤 자동으로 저장됩니다. 다른 기기에서 바꾼 내용은 이 화면을 다시 열거나 <b>↻ 지금 동기화</b>를 누를 때, 또는 앱으로 돌아올 때 반영됩니다.</p>
+      <p class="inst-note" style="margin-top:12px">북마크나 사이트 순서를 바꾸면 이 기기에 저장되고 <b>변경됨</b>으로 표시됩니다. GitHub에는 <b>🔄 동기화</b>를 누를 때만 올라가고, 다른 기기에서 바꾼 내용도 그때 함께 받아옵니다.</p>
     </div>
     <footer class="sheet-foot">
       <span class="spacer"></span>
@@ -2253,7 +2255,7 @@ var SYNC_PATH = 'launcher/hub-state.json';
 var SYNC_META_KEY = 'pickleHub.sync.v1';
 var SYNC_DEFAULT_REPO = 'sogic8-web/pickle-workspace';
 
-var sync = { token:'', repo:SYNC_DEFAULT_REPO, sha:'', updatedAt:0, lastSyncAt:0, lastPushAt:0, status:'local', error:'', busy:false };
+var sync = { token:'', repo:SYNC_DEFAULT_REPO, sha:'', updatedAt:0, lastSyncAt:0, lastPushAt:0, status:'local', error:'', busy:false, dirty:false };
 var applyingRemote = false;
 var pushing = false;
 var pulling = false;
@@ -2280,23 +2282,24 @@ function loadSync(){
   sync.updatedAt = Number(m.updatedAt) || 0;
   sync.lastSyncAt = Number(m.lastSyncAt) || 0;
   sync.lastPushAt = Number(m.lastPushAt) || 0;
+  sync.dirty = !!m.dirty;
 }
 function saveSyncMeta(){
-  store(SYNC_META_KEY, { sha:sync.sha, updatedAt:sync.updatedAt, lastSyncAt:sync.lastSyncAt, lastPushAt:sync.lastPushAt });
+  store(SYNC_META_KEY, { sha:sync.sha, updatedAt:sync.updatedAt, lastSyncAt:sync.lastSyncAt, lastPushAt:sync.lastPushAt, dirty:!!sync.dirty });
 }
 
-/* 로컬 변경(북마크·사이트 순서)을 알리고 600ms 뒤 자동 저장한다. */
+/* 로컬 변경(북마크·사이트 순서)을 '변경됨'으로 표시만 한다.
+   GitHub에는 「🔄 동기화」를 눌렀을 때만 올린다(자동 Push 없음). */
 function localChange(){
   if(applyingRemote) return;
+  sync.dirty = true;
+  sync.updatedAt = Date.now();
+  saveSyncMeta();
   if(!sync.token){
     if(sync.status !== 'local'){ sync.status = 'local'; renderSyncUI(); }
     return;
   }
-  sync.updatedAt = Date.now();
-  saveSyncMeta();
-  setSyncStatus('pending');
-  clearTimeout(pushTimer);
-  pushTimer = setTimeout(function(){ pushRemote(false); }, 600);
+  if(sync.status !== 'syncing') setSyncStatus('pending');
 }
 
 function timeAgo(ts){
@@ -2312,14 +2315,16 @@ function timeAgo(ts){
 function renderSyncUI(){
   var hasToken = !!sync.token;
   var st = sync.status;
-  var busy = st === 'syncing' || st === 'pending';
+  var busy = st === 'syncing';
   var msg;
   if(!hasToken || st === 'local'){
-    msg = '이 기기에만 저장 중 — <b>연결</b>하면 폰·PC가 자동으로 맞춰집니다';
+    msg = '이 기기에만 저장 중 — <b>연결</b>하면 폰·PC에서 함께 쓸 수 있습니다';
   }else if(st === 'syncing'){
     msg = '☁️ 동기화 중…';
   }else if(st === 'pending'){
-    msg = '☁️ 저장 중…';
+    msg = '✏️ 변경됨 · <b>🔄 동기화</b>를 누르면 반영됩니다';
+  }else if(st === 'ready'){
+    msg = '☁️ 연결됨 · <b>🔄 동기화</b>를 누르면 폰·PC가 맞춰집니다';
   }else if(st === 'error'){
     msg = '⚠️ ' + esc(sync.error || '동기화 실패') + ' · <b>다시 시도</b>';
   }else{
@@ -2331,10 +2336,11 @@ function renderSyncUI(){
   if(bar){
     bar.classList.toggle('is-on', hasToken && st === 'synced');
     bar.classList.toggle('is-warn', st === 'error');
+    bar.classList.toggle('is-pending', hasToken && st === 'pending');
     bar.classList.toggle('is-busy', busy);
   }
   var nowBtn = $('#bmSyncNow');
-  if(nowBtn) nowBtn.textContent = hasToken ? '↻ 동기화' : '☁️ 연결';
+  if(nowBtn) nowBtn.textContent = hasToken ? '🔄 동기화' : '☁️ 연결';
 
   var popRow = $('#popSyncBtn');
   if(popRow){
@@ -2347,6 +2353,7 @@ function renderSyncUI(){
     popState.textContent = !hasToken ? '이 기기에만 저장 · 눌러서 GitHub 연결'
       : st === 'synced' ? '폰·PC 동기화됨 · ' + timeAgo(sync.lastSyncAt || sync.updatedAt)
       : st === 'error' ? '동기화 실패 · 눌러서 확인'
+      : st === 'pending' ? '변경됨 · 동기화를 누르면 반영'
       : busy ? '동기화 중…' : '토큰 연결됨';
   }
 
@@ -2360,14 +2367,15 @@ function renderSyncUI(){
     syText.textContent = !hasToken ? '토큰 미연결 — 이 기기에만 저장'
       : st === 'error' ? '동기화 실패'
       : st === 'syncing' ? '동기화 중…'
-      : st === 'pending' ? '저장 중…'
+      : st === 'pending' ? '변경됨 — 동기화를 누르면 반영'
       : st === 'synced' ? '동기화됨 · ' + timeAgo(sync.lastSyncAt || sync.updatedAt)
       : '토큰 연결됨';
   }
   var syNote = $('#syStateNote');
   if(syNote){
     syNote.textContent = st === 'error' ? (sync.error || '동기화에 실패했습니다.')
-      : !hasToken ? '피클 PC에 이미 연결한 토큰이 있으면 자동으로 이어서 동기화됩니다.'
+      : !hasToken ? '피클 PC에 이미 연결한 토큰이 있으면 이어서 쓸 수 있습니다.'
+      : st === 'pending' ? ('아직 GitHub에 올리지 않은 변경이 있습니다. 「🔄 동기화」를 누르면 북마크 ' + bookmarks.length + '개 · 피클 사이트 ' + visibleApps().length + '개를 이 저장소에 반영합니다.')
       : ('북마크 ' + bookmarks.length + '개 · 피클 사이트 ' + visibleApps().length + '개를 이 저장소에 보관합니다.');
   }
   var inp = $('#syTokenInput');
@@ -2451,11 +2459,13 @@ function applyRemote(data, union){
       data.apps.forEach(function(a){ rAk[a.id] = 1; rAk[normUrl(a.url)] = 1; });
       apps = data.apps.concat(apps.filter(function(a){ return !rAk[a.id] && !rAk[normUrl(a.url)]; }));
       sync.updatedAt = Date.now();
+      sync.dirty = true;   /* 합친 결과를 다시 올려야 한다 */
     }else{
       if(data.hasBookmarks) bookmarks = data.bookmarks.slice();
       if(data.hasApps) apps = data.apps.slice();
       sync.updatedAt = data.updatedAt || sync.updatedAt;
       sync.lastPushAt = sync.updatedAt;   /* 원격을 그대로 받아들였으므로 올릴 변경 없음 */
+      sync.dirty = false;
     }
     ensureDefaultApps();
     store(BM_KEY, bookmarks);
@@ -2501,6 +2511,8 @@ function handleSyncError(err){
 }
 
 async function putState(){
+  var ts = sync.updatedAt || Date.now();
+  sync.updatedAt = ts;
   var body = {
     message: 'hub: 북마크·사이트 동기화 (북마크 ' + bookmarks.length + '개)',
     content: utf8ToB64(JSON.stringify(hubStatePayload())),
@@ -2526,9 +2538,10 @@ async function putState(){
   if(!r.ok) throw new SyncError(r.status, 'push');
   sync.sha = (r.json && r.json.content && r.json.content.sha) || sync.sha;
   sync.lastSyncAt = Date.now();
-  sync.lastPushAt = sync.updatedAt;
+  sync.lastPushAt = ts;
+  sync.dirty = sync.updatedAt > ts;   /* 올리는 동안 또 바뀌었으면 변경됨 유지 */
   saveSyncMeta();
-  setSyncStatus('synced');
+  setSyncStatus(sync.dirty ? 'pending' : 'synced');
 }
 
 async function pushRemote(force){
@@ -2547,7 +2560,7 @@ async function pushRemote(force){
     pushing = false;
     if(pushAgain){
       pushAgain = false;
-      if(sync.status !== 'error') pushTimer = setTimeout(function(){ pushRemote(false); }, 400);
+      if(sync.status !== 'error'){ sync.dirty = true; setSyncStatus('pending'); }
     }
   }
 }
@@ -2579,7 +2592,7 @@ async function pullRemote(opts){
     var rTs = remote.data.updatedAt || 0;
     var lTs = sync.updatedAt || 0;
     var hasRemote = remote.data.bookmarks.length || remote.data.apps.length;
-    var unpushed = lTs > (sync.lastPushAt || 0);   /* 아직 올리지 못한 내 변경 */
+    var unpushed = sync.dirty || lTs > (sync.lastPushAt || 0);   /* 아직 올리지 않은 내 변경 */
     if(opts.merge || !lTs){
       if(hasRemote){
         applyRemote(remote.data, true);   /* 첫 연결: 양쪽 항목을 합친다 */
@@ -2610,7 +2623,57 @@ async function pullRemote(opts){
       sync.lastSyncAt = Date.now();
       saveSyncMeta();
     }
+    if(sync.dirty){ pulling = false; await pushRemote(true); return; }
     setSyncStatus('synced');
+  }catch(err){
+    handleSyncError(err);
+  }finally{
+    pulling = false;
+    renderSyncUI();
+  }
+}
+
+/* 「🔄 동기화」 — 이 버튼을 눌렀을 때만 GitHub와 맞춘다(Pull + Push).
+   내 변경이 있으면 그것을 올리고(다른 기기 변경은 잃지 않게 합침),
+   없으면 원격 상태를 그대로 받아든다. */
+async function manualSync(){
+  if(!sync.token){ openSyncSheet(); return; }
+  if(pulling || pushing) return;
+  pulling = true;
+  setSyncStatus('syncing');
+  try{
+    var r = await ghSyncFetch('GET');
+    if(r.status === 404){
+      sync.sha = '';
+      saveSyncMeta();
+      pulling = false;
+      await pushRemote(true);
+      return;
+    }
+    if(r.status === 401) throw new SyncError(401, 'token');
+    if(r.status === 403) throw new SyncError(403, (r.json && /rate limit/i.test(r.json.message || '')) ? 'rate' : 'token');
+    if(!r.ok) throw new SyncError(r.status, 'http');
+    var remote = remoteFromApi(r.json);
+    if(!remote) throw new SyncError(0, 'format');
+    sync.sha = remote.sha;
+    saveSyncMeta();
+
+    var rTs = remote.data.updatedAt || 0;
+    var remoteChanged = rTs > (sync.lastPushAt || 0) + 400;
+    var hasRemote = remote.data.bookmarks.length || remote.data.apps.length;
+    if(sync.dirty){
+      if(remoteChanged && hasRemote){ mergeRemoteIntoLocal(remote.data); sync.updatedAt = Date.now(); saveSyncMeta(); }
+      pulling = false;
+      await pushRemote(true);
+    }else{
+      if(hasRemote) applyRemote(remote.data, false);
+      sync.lastSyncAt = Date.now();
+      sync.lastPushAt = Math.max(sync.lastPushAt || 0, rTs);
+      sync.dirty = false;
+      saveSyncMeta();
+      setSyncStatus('synced');
+    }
+    if(sync.status === 'synced') toast('☁️ 동기화했습니다 — 북마크 ' + bookmarks.length + '개');
   }catch(err){
     handleSyncError(err);
   }finally{
@@ -2656,7 +2719,7 @@ async function connectToken(tok){
     sync.sha = (r.ok && r.json && r.json.sha) || '';
     saveSyncMeta();
     var inp = $('#syTokenInput'); if(inp) inp.value = '';
-    toast('GitHub에 연결했습니다 — 이제 폰과 PC가 자동으로 맞춰집니다');
+    toast('GitHub에 연결했습니다 — 이제 「🔄 동기화」를 누르면 폰과 PC가 맞춰집니다');
     if(!$('#syncSheet').hidden) closeSheet('syncSheet');
     await pullRemote({ merge:true });
   }catch(e){
@@ -2703,10 +2766,7 @@ function bindSync(){
   var conn = $('#bmSyncSet');
   if(conn) conn.addEventListener('click', openSyncSheet);
   var now = $('#bmSyncNow');
-  if(now) now.addEventListener('click', function(){
-    if(!sync.token) openSyncSheet();
-    else pullRemote({});
-  });
+  if(now) now.addEventListener('click', function(){ manualSync(); });
 
   var sySave = $('#syTokenSave');
   if(sySave) sySave.addEventListener('click', function(){ connectToken($('#syTokenInput').value); });
@@ -2721,7 +2781,7 @@ function bindSync(){
       var i = $('#syTokenInput'); if(i) i.focus();
       return;
     }
-    pullRemote({});
+    manualSync();
   });
   var dis = $('#syDisconnectBtn');
   if(dis) dis.addEventListener('click', function(){
@@ -2729,24 +2789,16 @@ function bindSync(){
     if(window.confirm('이 기기에서 동기화 연결을 해제할까요? 북마크는 이 기기에 그대로 남습니다.')) disconnectSync();
   });
 
-  /* 앱으로 돌아오거나 창에 포커스가 돌아오면 최신 상태를 조용히 불러온다(20초 간격). */
-  var lastAuto = 0;
-  function autoPull(){
-    if(!sync.token || document.visibilityState !== 'visible') return;
-    if(Date.now() - lastAuto < 20000) return;
-    lastAuto = Date.now();
-    pullRemote({});
-  }
-  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') autoPull(); });
-  window.addEventListener('focus', autoPull);
-  window.addEventListener('online', autoPull);
+  /* 자동 동기화 없음 — 페이지를 열거나 포커스가 돌아와도 GitHub에 요청하지 않는다.
+     폰·PC를 맞추는 일은 「🔄 동기화」 버튼을 눌렀을 때만 일어난다. */
   setInterval(function(){ if(sync.status === 'synced') renderSyncUI(); }, 30000);
 }
 
 function initSync(){
   renderSyncUI();
   if(!sync.token){ setSyncStatus('local'); return; }
-  pullRemote({ merge: !sync.updatedAt });
+  sync.status = sync.dirty ? 'pending' : (sync.lastSyncAt ? 'synced' : 'ready');
+  renderSyncUI();
 }
 
 /* ============================================================
