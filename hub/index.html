@@ -309,7 +309,8 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .btn-bookmark{background:linear-gradient(140deg,rgba(247,201,87,.16),rgba(255,122,61,.12));border-color:rgba(247,201,87,.4);color:#ffdca8}
 .btn-bookmark:hover{background:linear-gradient(140deg,rgba(247,201,87,.26),rgba(255,122,61,.18));border-color:rgba(247,201,87,.65);color:#fff2d4}
 .btn-bookmark .bm-emoji{font-size:14px;line-height:1;transform:translateY(-.5px)}
-.bm-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.bm-bar{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;margin-bottom:12px;padding-bottom:2px}
+.bm-bar::-webkit-scrollbar{display:none}
 .bm-list{display:flex;flex-direction:column;gap:8px}
 .bm-row{position:relative;display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line);transition:background .15s,border-color .15s}
 .bm-row:hover{background:rgba(255,255,255,.06);border-color:var(--line-2)}
@@ -350,6 +351,58 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
   .btn-bookmark .bm-label{display:none}
   .btn-bookmark .bm-emoji{font-size:16px}
 }
+
+/* ---------- 폰·PC 동기화 / 북마크 파일 ---------- */
+.bm-sync{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:rgba(59,167,255,.07);border:1px solid rgba(59,167,255,.22);margin-bottom:10px;flex-wrap:wrap}
+.bm-sync .sy-dot{width:8px;height:8px;border-radius:50%;background:#7aa5c9;flex:none;box-shadow:0 0 0 3px rgba(59,167,255,.14)}
+.bm-sync.is-on{background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.26)}
+.bm-sync.is-on .sy-dot{background:#12c184;box-shadow:0 0 0 3px rgba(16,185,129,.16)}
+.bm-sync.is-warn{background:rgba(255,122,61,.09);border-color:rgba(255,122,61,.3)}
+.bm-sync.is-warn .sy-dot{background:#ff8a3d;box-shadow:0 0 0 3px rgba(255,122,61,.18)}
+.bm-sync.is-busy .sy-dot{animation:syPulse 1s infinite}
+.bm-sync .sy-text{font-size:11.6px;font-weight:700;color:var(--ink-2);line-height:1.4;min-width:0;flex:1}
+.bm-sync .sy-text b{color:var(--ink);font-weight:800}
+.bm-sync .btn{height:28px;padding:0 9px;font-size:11.5px;border-radius:8px;flex:none}
+.bm-toolsbar{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.bm-toolsbar .btn{height:34px;font-size:12.5px}
+.bm-toolsbar .btn:last-child{margin-left:auto}
+.sy-gear{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink-3);font-size:12.5px;line-height:1;flex:none;transition:.15s}
+.sy-gear:hover{color:var(--ink);border-color:var(--line-2);background:rgba(255,255,255,.09)}
+@media(max-width:430px){.bm-toolsbar .btn{flex:1;min-width:calc(50% - 4px)}.bm-toolsbar .btn:last-child{margin-left:0}}
+.bm-result{display:none;margin-bottom:10px;padding:9px 11px;border-radius:11px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);font-size:11.8px;font-weight:700;color:#bff3dd;line-height:1.5}
+.bm-result.show{display:block}
+.bm-result.warn{background:rgba(255,122,61,.1);border-color:rgba(255,122,61,.32);color:#ffd3bd}
+.pop-sync{display:block;width:100%;text-align:left;margin:0 0 11px;padding:10px 11px;border-radius:13px;background:linear-gradient(140deg,rgba(59,167,255,.16),rgba(16,185,129,.1));border:1px solid rgba(59,167,255,.32);transition:.16s}
+.pop-sync:hover{border-color:rgba(59,167,255,.55);background:linear-gradient(140deg,rgba(59,167,255,.22),rgba(16,185,129,.14))}
+.pop-sync strong{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#dcecff}
+.pop-sync em{display:block;font-style:normal;font-size:10.8px;font-weight:700;color:#9fc2e6;margin-top:3px;line-height:1.4}
+.pop-sync .sy-dot{width:7px;height:7px;border-radius:50%;background:#7aa5c9;display:inline-block;flex:none}
+.pop-sync.on strong{color:#cffbe8}
+.pop-sync.on em{color:#8fe0c2}
+.pop-sync.on .sy-dot{background:#12c184}
+.pop-sync.warn em{color:#ffc4a6}
+.pop-sync.warn .sy-dot{background:#ff8a3d}
+.pop-sync.busy .sy-dot{animation:syPulse 1s infinite}
+.sy-card{padding:12px 13px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin-bottom:13px}
+.sy-card strong{display:block;font-size:12.8px;font-weight:800}
+.sy-card p{font-size:11.6px;color:var(--ink-3);font-weight:600;line-height:1.6;margin-top:3px}
+.sy-card p b{color:var(--ink-2)}
+.sy-path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.8px;color:#9fc2e6;background:rgba(59,167,255,.08);border:1px solid rgba(59,167,255,.2);border-radius:7px;padding:3px 7px;display:inline-block;margin-top:8px;word-break:break-all;line-height:1.4}
+.sy-state{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:11.8px;font-weight:800;color:var(--ink-3)}
+.sy-state .sy-dot{width:8px;height:8px;border-radius:50%;background:#7aa5c9;flex:none}
+.sy-state.on{color:#8fe0c2}.sy-state.on .sy-dot{background:#12c184}
+.sy-state.warn{color:#ffc4a6}.sy-state.warn .sy-dot{background:#ff8a3d}
+.sy-state.busy .sy-dot{animation:syPulse 1s infinite}
+.sy-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:2px}
+.sy-actions .btn{flex:1;min-width:132px;height:40px}
+.sy-actions .btn[hidden]{display:none}
+.sy-token{display:flex;gap:7px;margin-top:9px}
+.sy-token input{flex:1;min-width:0;height:40px;padding:0 11px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);font-size:12.5px;outline:none;font-family:ui-monospace,Menlo,monospace}
+.sy-token input::placeholder{color:var(--ink-3);font-family:inherit}
+.sy-token input:focus{border-color:rgba(16,185,129,.55);background:rgba(16,185,129,.07)}
+.sy-token .btn{flex:none;height:40px}
+@media(max-width:420px){.sy-token{flex-direction:column}.sy-token .btn{width:100%}}
+@keyframes syPulse{0%,100%{opacity:1}50%{opacity:.3}}
 
 /* manual form */
 .manual{padding:14px 18px 16px;border-top:1px solid var(--line);background:rgba(6,11,20,.55)}
@@ -518,7 +571,7 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
     <div class="grid" id="grid" aria-label="피클 사이트 목록"></div>
 
     <footer class="foot">
-      <span>피클 런처 · sogic8-web · 목록은 <strong>이 브라우저에만</strong> 저장됩니다</span>
+      <span>피클 런처 · sogic8-web · 목록은 이 기기에 저장되고, 연결하면 <strong>폰·PC가 함께</strong> 맞춰집니다</span>
       <div class="foot-links">
         <span><kbd>/</kbd> 검색</span>
         <a href="https://sogic8-web.github.io/pickle-pc/">피클 PC</a>
@@ -538,6 +591,10 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
       </span>
     </button>
   </div>
+  <button type="button" class="pop-sync" id="popSyncBtn" aria-label="폰·PC 동기화 설정">
+    <strong><span class="sy-dot" aria-hidden="true"></span>폰·PC 동기화</strong>
+    <em id="popSyncState">이 기기에만 저장 · 눌러서 GitHub 연결</em>
+  </button>
   <h4>열기 방식</h4>
   <div class="pop-row">
     <div><span class="lbl">새 탭에서 열기</span><span class="sub">끄면 지금 창에서 이동합니다</span></div>
@@ -649,6 +706,18 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
       </button>
     </header>
     <div class="sheet-body">
+      <div class="bm-sync" id="bmSyncBar" role="status" aria-live="polite">
+        <span class="sy-dot" aria-hidden="true"></span>
+        <span class="sy-text" id="bmSyncText">이 기기에만 저장 중</span>
+        <button type="button" class="sy-gear" id="bmSyncSet" aria-label="동기화 설정" title="동기화 설정">⚙</button>
+        <button type="button" class="btn" id="bmSyncNow">↻ 동기화</button>
+      </div>
+      <div class="bm-toolsbar">
+        <button type="button" class="btn" id="bmImportBtn">📂 파일 가져오기</button>
+        <button type="button" class="btn" id="bmExportBtn">📤 내보내기</button>
+        <input type="file" id="bmFileInput" accept=".html,.htm,text/html" hidden>
+      </div>
+      <p class="bm-result" id="bmResult" role="status" aria-live="polite"></p>
       <div class="bm-bar" id="bmChips" role="group" aria-label="북마크 분류"></div>
       <div class="bm-list" id="bmList"></div>
       <div class="bm-add">
@@ -664,7 +733,7 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
       </div>
     </div>
     <footer class="sheet-foot">
-      <span class="pop-note" style="margin:0">클릭하면 바로 열립니다 · 이 브라우저에만 저장</span>
+      <span class="pop-note" style="margin:0">클릭하면 바로 열립니다</span>
       <span class="spacer"></span>
       <button type="button" class="btn" data-close>닫기</button>
     </footer>
@@ -697,6 +766,47 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
       <span class="spacer"></span>
       <button type="button" class="btn" data-close>취소</button>
       <button type="button" class="btn btn-primary" id="bmSaveBtn">저장</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 폰·PC 동기화 설정 시트 -->
+<div class="sheet" id="syncSheet" hidden>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
+    <header class="sheet-head">
+      <div>
+        <h2 id="syncTitle">☁️ 폰·PC 동기화</h2>
+        <p>북마크와 피클 사이트 순서를 GitHub 비공개 저장소에 보관해 폰과 PC에서 똑같이 씁니다.</p>
+      </div>
+      <button type="button" class="icon-btn" data-close aria-label="닫기">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg>
+      </button>
+    </header>
+    <div class="sheet-body">
+      <div class="sy-card">
+        <strong>동기화 상태</strong>
+        <div class="sy-state" id="syState"><span class="sy-dot" aria-hidden="true"></span><span id="syStateText">확인 중…</span></div>
+        <p id="syStateNote">피클 PC에 이미 연결한 토큰이 있으면 자동으로 이어서 동기화됩니다.</p>
+        <span class="sy-path" id="syPath">sogic8-web/pickle-workspace · launcher/hub-state.json</span>
+      </div>
+      <div class="sy-card">
+        <strong>GitHub 토큰</strong>
+        <p>피클 PC에 연결한 토큰(<b>repo</b> 권한)을 그대로 붙여넣으면 됩니다. 토큰은 <b>이 브라우저에만</b> 저장되고 GitHub 외에는 전송되지 않습니다.</p>
+        <div class="sy-token">
+          <input id="syTokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_… 또는 github_pat_…" aria-label="GitHub 토큰">
+          <button type="button" class="btn btn-primary" id="syTokenSave">연결</button>
+        </div>
+        <p class="manual-err" id="syErr" hidden></p>
+      </div>
+      <div class="sy-actions">
+        <button type="button" class="btn" id="syPullBtn">↻ 지금 동기화</button>
+        <button type="button" class="btn btn-danger-ghost" id="syDisconnectBtn">연결 해제</button>
+      </div>
+      <p class="inst-note" style="margin-top:12px">북마크를 추가·수정·삭제하거나 사이트 순서를 바꾸면 몇 초 뒤 자동으로 저장됩니다. 다른 기기에서 바꾼 내용은 이 화면을 다시 열거나 <b>↻ 지금 동기화</b>를 누를 때, 또는 앱으로 돌아올 때 반영됩니다.</p>
+    </div>
+    <footer class="sheet-foot">
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>닫기</button>
     </footer>
   </div>
 </div>
@@ -832,7 +942,7 @@ function loadState(){
   var r = read(K.recent);
   if(Array.isArray(r)) recent = r.filter(function(x){ return typeof x === 'string'; }).slice(0,8);
 }
-function saveApps(){ store(K.apps, apps); }
+function saveApps(){ store(K.apps, apps); localChange(); }
 function savePrefs(){ store(K.prefs, prefs); }
 function saveRecent(){ store(K.recent, recent); }
 
@@ -861,7 +971,7 @@ function filteredApps(){
 function render(){
   var n = visibleApps().length;
   $('#countLabel').textContent = n + '개';
-  $('#storageNote').textContent = '저장된 사이트 ' + n + '개 · 이 브라우저에만 보관';
+  $('#storageNote').textContent = '저장된 사이트 ' + n + '개';
   renderRecent();
   renderChips();
   renderGrid();
@@ -1174,7 +1284,9 @@ function RateLimitError(info){ this.name = 'RateLimitError'; this.rate = info; t
 RateLimitError.prototype = Object.create(Error.prototype);
 
 async function ghGet(url){
-  var res = await fetch(url, { headers:{ 'Accept':'application/vnd.github+json' }, cache:'no-store' });
+  var headers = { 'Accept':'application/vnd.github+json' };
+  if(sync && sync.token) headers.Authorization = 'Bearer ' + sync.token;
+  var res = await fetch(url, { headers:headers, cache:'no-store' });
   if(res.status === 403 || res.status === 429){
     var info = { remaining: res.headers.get('x-ratelimit-remaining'), reset: res.headers.get('x-ratelimit-reset') };
     throw new RateLimitError(info);
@@ -1736,7 +1848,7 @@ function loadBookmarks(){
     bookmarks = BM_DEFAULT.map(function(b, i){ return sanitizeBm({ id:'bm-d' + (i+1), name:b.name, url:b.url, cat:b.cat }); });
   }
 }
-function saveBookmarks(){ store(BM_KEY, bookmarks); }
+function saveBookmarks(){ store(BM_KEY, bookmarks); localChange(); }
 
 function bmHost(url){
   try{ return new URL(url).hostname.replace(/^www\./,''); }
@@ -1815,7 +1927,7 @@ function renderBookmarks(){
       '<p>아래 칸에 주소와 이름을 넣으면 바로 추가됩니다.</p></div>';
   renderBmChips();
   var sub = $('#bmSub');
-  if(sub) sub.textContent = '북마크 ' + bookmarks.length + '개 · 피클 사이트와 별도로 이 브라우저에만 저장';
+  if(sub) sub.textContent = '북마크 ' + bookmarks.length + '개 · 피클 사이트와 별도 목록';
 }
 function fillBmSelects(){
   var opts = BM_CATS.map(function(c){ return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
@@ -1969,6 +2081,672 @@ function bindBookmarks(){
 }
 
 /* ============================================================
+   12.5 북마크 파일 가져오기 / 내보내기 (삼성 인터넷 · 크롬 공통 Netscape 형식)
+   ============================================================ */
+var BM_CAT_RULES = [
+  { cat:'금융', re:/금융|은행|뱅킹|증권|주식|투자|카드|보험|자산|연금|재테크|finance|bank|stock|invest|securities|card|insurance|kbcard|shinhancard|samsungcard|hyundaicard|lottecard|kbstar|shinhan|wooribank|hanabank|ibk|nonghyup|kebhana|toss|krx|fss/i },
+  { cat:'통신', re:/통신|텔레콤|인터넷\s?가입|요금제|skt|tworld|olleh|lg\s?u|유플러스|uplus|lguplus|알뜰|telecom|mobile|carrier/i },
+  { cat:'업무', re:/업무|회사|사무|공공|정부|행정|민원|기관|문서|보고서|업무용|work|office|gov|public|docs|hometax|g4c|minwon|law\.go|nps|nhis|work24|jobkorea|saramin|korea\.kr/i },
+  { cat:'생활', re:/생활|뉴스|날씨|교통|여행|지도|맛집|음식|건강|병원|의료|커뮤니티|블로그|life|news|weather|travel|map|health|blog|community|naver|daum|kakao|youtube|instagram|facebook|twitter|kma/i },
+  { cat:'쇼핑', re:/쇼핑|구매|마켓|스토어|쇼핑몰|주문|장바구니|shop|store|market|mall|buy|coupang|gmarket|11st|ssg|auction|tmon|wemakeprice|oliveyoung|musinsa|emart|homeplus/i }
+];
+
+function bmPlainText(s){
+  return decodeEntities(String(s == null ? '' : s).replace(/<[^>]*>/g,'')).replace(/\s+/g,' ').trim();
+}
+
+/* Netscape Bookmark HTML → [{url, name, path}]
+   <DL> 깊이를 따라가며 직전 <H3>를 폴더명으로 쓴다(삼성 인터넷·크롬·엣지·사파리 공통). */
+function parseBookmarkHTML(html){
+  var items = [], stack = [], pending = null, m;
+  var src = String(html || '').replace(/<!--[\s\S]*?-->/g,'');
+  var re = /<dl\b[^>]*>|<\/dl\s*>|<h3\b[^>]*>([\s\S]*?)<\/h3\s*>|<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
+  while((m = re.exec(src))){
+    var tag = m[0];
+    if(/^<dl/i.test(tag)){ stack.push(pending); pending = null; }
+    else if(/^<\/dl/i.test(tag)){ if(stack.length) stack.pop(); }
+    else if(m[1] !== undefined){ pending = bmPlainText(m[1]); }
+    else if(m[2] !== undefined){
+      var hm = m[2].match(/href\s*=\s*"([^"]*)"/i) || m[2].match(/href\s*=\s*'([^']*)'/i) || m[2].match(/href\s*=\s*([^\s>]+)/i);
+      if(!hm) continue;
+      var url = decodeEntities(hm[1]).trim();
+      if(!url) continue;
+      var name = bmPlainText(m[3]) || url;
+      items.push({ url:url, name:name.slice(0,40), path:stack.filter(function(x){ return !!x; }) });
+    }
+  }
+  return items;
+}
+
+function bmRuleCat(text){
+  var t = String(text || '');
+  if(!t) return '';
+  for(var i=0;i<BM_CAT_RULES.length;i++) if(BM_CAT_RULES[i].re.test(t)) return BM_CAT_RULES[i].cat;
+  return '';
+}
+function bmHostOf(url){
+  try{ return new URL(url).hostname.replace(/^www\./,''); }catch(e){ return ''; }
+}
+/* 폴더(가장 안쪽 우선) → 북마크 이름 → 도메인 순서로 분류를 정한다. */
+function bmCatFor(item){
+  for(var i=item.path.length-1;i>=0;i--){
+    var c = bmRuleCat(item.path[i]);
+    if(c) return c;
+  }
+  return bmRuleCat(item.name) || bmRuleCat(bmHostOf(item.url)) || '기타';
+}
+
+function showBmResult(html, warn){
+  var el = $('#bmResult');
+  if(!el) return;
+  el.innerHTML = html;
+  el.classList.toggle('warn', !!warn);
+  el.classList.add('show');
+}
+
+var importBusy = false;
+async function importBookmarkFile(file){
+  if(!file || importBusy) return;
+  importBusy = true;
+  var btn = $('#bmImportBtn');
+  if(btn){ btn.disabled = true; btn.textContent = '📂 읽는 중…'; }
+  try{
+    var buf = await file.arrayBuffer();
+    var bytes = new Uint8Array(buf);
+    var txt = new TextDecoder('utf-8').decode(bytes);
+    if(txt.indexOf('\uFFFD') > -1 || /charset\s*=\s*["']?euc-kr/i.test(txt.slice(0,800))){
+      try{ txt = new TextDecoder('euc-kr').decode(bytes); }catch(e){}
+    }
+    var items = parseBookmarkHTML(txt);
+    if(!items.length){
+      showBmResult('북마크를 찾지 못했습니다. <b>삼성 인터넷 → 설정 → 북마크 → 내보내기</b>로 만든 .html 파일인지 확인해 주세요.', true);
+      return;
+    }
+    var added = 0, dup = 0, bad = 0, seen = {}, catCount = {};
+    items.forEach(function(it){
+      if(!/^https?:\/\//i.test(it.url)){ bad++; return; }
+      var u;
+      try{ u = new URL(it.url); }catch(e){ bad++; return; }
+      if(u.protocol !== 'https:' && u.protocol !== 'http:'){ bad++; return; }
+      var key = normUrl(u.href);
+      if(seen[key] || bookmarks.some(function(b){ return normUrl(b.url) === key; })){ dup++; return; }
+      seen[key] = 1;
+      var cat = bmCatFor(it);
+      var name = (it.name || u.hostname.replace(/^www\./,'')).slice(0,40);
+      bookmarks.push({ id:bmNewId(), name:name, url:u.href, cat:cat });
+      catCount[cat] = (catCount[cat] || 0) + 1;
+      added++;
+    });
+    if(added){ bmCat = 'all'; saveBookmarks(); renderBookmarks(); }
+    var head = '<b>' + added + '개 가져옴</b>' +
+      (dup ? ' · 중복 ' + dup + '개 건너뜀' : '') +
+      (bad ? ' · 주소 오류 ' + bad + '개 제외' : '');
+    var detail = Object.keys(catCount).map(function(c){ return esc(c) + ' ' + catCount[c]; }).join(' · ');
+    showBmResult(head + (detail ? '<br>분류별: ' + detail : ''), !added);
+    if($('#bmSheet').hidden){
+      toast(added
+        ? ('북마크 ' + added + '개를 가져왔습니다' + (dup ? ' (중복 ' + dup + '개 건너뜀)' : ''))
+        : '새로 추가할 북마크가 없습니다 (중복 ' + dup + '개)');
+    }
+  }catch(e){
+    showBmResult('파일을 읽지 못했습니다. (' + esc(e && e.message ? e.message : '알 수 없는 오류') + ')', true);
+    if($('#bmSheet').hidden) toast('파일을 읽지 못했습니다');
+  }finally{
+    importBusy = false;
+    if(btn){ btn.disabled = false; btn.textContent = '📂 파일 가져오기'; }
+    var inp = $('#bmFileInput'); if(inp) inp.value = '';
+  }
+}
+
+function bmXml(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function buildBookmarkHTML(){
+  var now = Math.floor(Date.now() / 1000);
+  var out = [];
+  out.push('<!DOCTYPE NETSCAPE-Bookmark-file-1>');
+  out.push('<!-- 피클 런처에서 내보낸 북마크 — 삼성 인터넷·크롬의 「북마크 가져오기」에서 그대로 읽을 수 있습니다. -->');
+  out.push('<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">');
+  out.push('<TITLE>북마크</TITLE>');
+  out.push('<H1>북마크</H1>');
+  out.push('<DL><p>');
+  var cats = BM_CATS.slice();
+  bookmarks.forEach(function(b){ if(cats.indexOf(b.cat) < 0) cats.push(b.cat); });
+  cats.forEach(function(cat){
+    var items = bookmarks.filter(function(b){ return b.cat === cat; });
+    if(!items.length) return;
+    out.push('    <DT><H3 ADD_DATE="' + now + '">' + bmXml(cat) + '</H3>');
+    out.push('    <DL><p>');
+    items.forEach(function(b){
+      out.push('        <DT><A HREF="' + bmXml(b.url) + '" ADD_DATE="' + now + '">' + bmXml(b.name) + '</A>');
+    });
+    out.push('    </DL><p>');
+  });
+  out.push('</DL><p>');
+  return out.join('\n') + '\n';
+}
+function exportBookmarks(){
+  if(!bookmarks.length){ toast('내보낼 북마크가 없습니다'); return; }
+  var d = new Date();
+  var stamp = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+  var blob = new Blob([buildBookmarkHTML()], { type:'text/html;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'pickle-bookmarks-' + stamp + '.html';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); if(a.parentNode) a.remove(); }, 1500);
+  toast('북마크 ' + bookmarks.length + '개를 .html 파일로 내보냈습니다');
+}
+
+/* ============================================================
+   12.6 폰 ↔ PC 동기화 (sogic8-web/pickle-workspace · launcher/hub-state.json)
+   - pickle-pc와 같은 오리진이라 localStorage 'picklePc.token.v1' 토큰을 그대로 재사용한다.
+   ============================================================ */
+var SYNC_TOKEN_KEY = 'picklePc.token.v1';
+var SYNC_CFG_KEY = 'picklePc.cfg.v1';
+var SYNC_PATH = 'launcher/hub-state.json';
+var SYNC_META_KEY = 'pickleHub.sync.v1';
+var SYNC_DEFAULT_REPO = 'sogic8-web/pickle-workspace';
+
+var sync = { token:'', repo:SYNC_DEFAULT_REPO, sha:'', updatedAt:0, lastSyncAt:0, lastPushAt:0, status:'local', error:'', busy:false };
+var applyingRemote = false;
+var pushing = false;
+var pulling = false;
+var pushTimer = null;
+var pushAgain = false;
+
+function SyncError(status, kind, message){
+  this.name = 'SyncError'; this.status = status; this.kind = kind; this.message = message || kind;
+}
+SyncError.prototype = Object.create(Error.prototype);
+
+function syncRepoPath(){
+  var cfg = null;
+  try{ cfg = JSON.parse(localStorage.getItem(SYNC_CFG_KEY) || 'null'); }catch(e){}
+  var owner = (cfg && cfg.owner) || 'sogic8-web';
+  var repo = (cfg && cfg.repo) || 'pickle-workspace';
+  return owner + '/' + repo;
+}
+function loadSync(){
+  try{ sync.token = localStorage.getItem(SYNC_TOKEN_KEY) || ''; }catch(e){ sync.token = ''; }
+  sync.repo = syncRepoPath();
+  var m = read(SYNC_META_KEY) || {};
+  sync.sha = typeof m.sha === 'string' ? m.sha : '';
+  sync.updatedAt = Number(m.updatedAt) || 0;
+  sync.lastSyncAt = Number(m.lastSyncAt) || 0;
+  sync.lastPushAt = Number(m.lastPushAt) || 0;
+}
+function saveSyncMeta(){
+  store(SYNC_META_KEY, { sha:sync.sha, updatedAt:sync.updatedAt, lastSyncAt:sync.lastSyncAt, lastPushAt:sync.lastPushAt });
+}
+
+/* 로컬 변경(북마크·사이트 순서)을 알리고 600ms 뒤 자동 저장한다. */
+function localChange(){
+  if(applyingRemote) return;
+  if(!sync.token){
+    if(sync.status !== 'local'){ sync.status = 'local'; renderSyncUI(); }
+    return;
+  }
+  sync.updatedAt = Date.now();
+  saveSyncMeta();
+  setSyncStatus('pending');
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(function(){ pushRemote(false); }, 600);
+}
+
+function timeAgo(ts){
+  if(!ts) return '아직';
+  var d = Date.now() - ts;
+  if(d < 45000) return '방금 전';
+  if(d < 3600000) return Math.max(1, Math.round(d / 60000)) + '분 전';
+  if(d < 86400000) return Math.round(d / 3600000) + '시간 전';
+  var t = new Date(ts);
+  return (t.getMonth() + 1) + '월 ' + t.getDate() + '일';
+}
+
+function renderSyncUI(){
+  var hasToken = !!sync.token;
+  var st = sync.status;
+  var busy = st === 'syncing' || st === 'pending';
+  var msg;
+  if(!hasToken || st === 'local'){
+    msg = '이 기기에만 저장 중 — <b>연결</b>하면 폰·PC가 자동으로 맞춰집니다';
+  }else if(st === 'syncing'){
+    msg = '☁️ 동기화 중…';
+  }else if(st === 'pending'){
+    msg = '☁️ 저장 중…';
+  }else if(st === 'error'){
+    msg = '⚠️ ' + esc(sync.error || '동기화 실패') + ' · <b>다시 시도</b>';
+  }else{
+    msg = '☁️ 동기화됨 · ' + timeAgo(sync.lastSyncAt || sync.updatedAt);
+  }
+  var text = $('#bmSyncText');
+  if(text) text.innerHTML = msg;
+  var bar = $('#bmSyncBar');
+  if(bar){
+    bar.classList.toggle('is-on', hasToken && st === 'synced');
+    bar.classList.toggle('is-warn', st === 'error');
+    bar.classList.toggle('is-busy', busy);
+  }
+  var nowBtn = $('#bmSyncNow');
+  if(nowBtn) nowBtn.textContent = hasToken ? '↻ 동기화' : '☁️ 연결';
+
+  var popRow = $('#popSyncBtn');
+  if(popRow){
+    popRow.classList.toggle('on', hasToken && st === 'synced');
+    popRow.classList.toggle('warn', st === 'error');
+    popRow.classList.toggle('busy', busy);
+  }
+  var popState = $('#popSyncState');
+  if(popState){
+    popState.textContent = !hasToken ? '이 기기에만 저장 · 눌러서 GitHub 연결'
+      : st === 'synced' ? '폰·PC 동기화됨 · ' + timeAgo(sync.lastSyncAt || sync.updatedAt)
+      : st === 'error' ? '동기화 실패 · 눌러서 확인'
+      : busy ? '동기화 중…' : '토큰 연결됨';
+  }
+
+  var syPath = $('#syPath');
+  if(syPath) syPath.textContent = sync.repo + ' · ' + SYNC_PATH;
+  var syState = $('#syState'), syText = $('#syStateText');
+  if(syState && syText){
+    syState.classList.toggle('on', hasToken && st === 'synced');
+    syState.classList.toggle('warn', st === 'error');
+    syState.classList.toggle('busy', busy);
+    syText.textContent = !hasToken ? '토큰 미연결 — 이 기기에만 저장'
+      : st === 'error' ? '동기화 실패'
+      : st === 'syncing' ? '동기화 중…'
+      : st === 'pending' ? '저장 중…'
+      : st === 'synced' ? '동기화됨 · ' + timeAgo(sync.lastSyncAt || sync.updatedAt)
+      : '토큰 연결됨';
+  }
+  var syNote = $('#syStateNote');
+  if(syNote){
+    syNote.textContent = st === 'error' ? (sync.error || '동기화에 실패했습니다.')
+      : !hasToken ? '피클 PC에 이미 연결한 토큰이 있으면 자동으로 이어서 동기화됩니다.'
+      : ('북마크 ' + bookmarks.length + '개 · 피클 사이트 ' + visibleApps().length + '개를 이 저장소에 보관합니다.');
+  }
+  var inp = $('#syTokenInput');
+  if(inp) inp.placeholder = hasToken ? '토큰 연결됨 — 바꾸려면 새 토큰 입력' : 'ghp_… 또는 github_pat_…';
+  var dis = $('#syDisconnectBtn');
+  if(dis){ dis.disabled = !hasToken; dis.hidden = !hasToken; }
+}
+function setSyncStatus(state, detail){
+  sync.status = state;
+  sync.error = state === 'error' ? (detail || '동기화 실패') : '';
+  renderSyncUI();
+}
+
+async function ghSyncFetch(method, body){
+  var url = 'https://api.github.com/repos/' + sync.repo + '/contents/' + SYNC_PATH;
+  if(method === 'GET') url += '?ref=main';
+  var headers = { 'Accept':'application/vnd.github+json' };
+  if(sync.token) headers.Authorization = 'Bearer ' + sync.token;
+  var opt = { method:method, headers:headers, cache:'no-store' };
+  if(body !== undefined){ headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  var res;
+  try{ res = await fetch(url, opt); }
+  catch(e){ throw new SyncError(0, 'network'); }
+  var json = null;
+  try{ json = await res.json(); }catch(e){}
+  return { status:res.status, ok:res.ok, json:json };
+}
+
+function utf8ToB64(str){
+  var bytes = new TextEncoder().encode(str), bin = '';
+  for(var i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function b64ToUtf8(b64){
+  var bin = atob(String(b64 || '').replace(/\s/g,''));
+  var bytes = new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function hubStatePayload(){
+  return {
+    version: 1,
+    updatedAt: sync.updatedAt || Date.now(),
+    savedAt: new Date().toISOString(),
+    bookmarks: bookmarks.map(function(b){ return { id:b.id, name:b.name, url:b.url, cat:b.cat }; }),
+    apps: apps.map(function(a){ return { id:a.id, name:a.name, sub:a.sub, url:a.url, cat:a.cat, glyph:a.glyph, c1:a.c1, c2:a.c2, hidden:!!a.hidden }; })
+  };
+}
+function normalizeHubState(d){
+  d = d && typeof d === 'object' ? d : {};
+  return {
+    updatedAt: Number(d.updatedAt) || (d.savedAt ? Date.parse(d.savedAt) : 0) || 0,
+    hasBookmarks: Array.isArray(d.bookmarks),
+    hasApps: Array.isArray(d.apps),
+    bookmarks: Array.isArray(d.bookmarks) ? d.bookmarks.map(sanitizeBm).filter(Boolean) : [],
+    apps: Array.isArray(d.apps) ? d.apps.map(sanitizeApp).filter(Boolean) : []
+  };
+}
+function remoteFromApi(json){
+  if(!json || !json.content) return null;
+  var data;
+  try{ data = JSON.parse(b64ToUtf8(json.content)); }
+  catch(e){ throw new SyncError(0, 'format'); }
+  return { sha: json.sha || '', data: normalizeHubState(data) };
+}
+function ensureDefaultApps(){
+  DEFAULT_APPS.forEach(function(d){
+    if(!apps.some(function(a){ return normUrl(a.url) === normUrl(d.url); })) apps.push(Object.assign({}, d));
+  });
+}
+
+/* 원격 상태를 반영한다. union=true면 한쪽에만 있는 항목을 합쳐 하나도 잃지 않는다. */
+function applyRemote(data, union){
+  applyingRemote = true;
+  try{
+    if(union){
+      var rBk = {};
+      data.bookmarks.forEach(function(b){ rBk[normUrl(b.url)] = 1; });
+      bookmarks = data.bookmarks.concat(bookmarks.filter(function(b){ return !rBk[normUrl(b.url)]; }));
+      var rAk = {};
+      data.apps.forEach(function(a){ rAk[a.id] = 1; });
+      apps = data.apps.concat(apps.filter(function(a){ return !rAk[a.id]; }));
+      sync.updatedAt = Date.now();
+    }else{
+      if(data.hasBookmarks) bookmarks = data.bookmarks.slice();
+      if(data.hasApps) apps = data.apps.slice();
+      sync.updatedAt = data.updatedAt || sync.updatedAt;
+      sync.lastPushAt = sync.updatedAt;   /* 원격을 그대로 받아들였으므로 올릴 변경 없음 */
+    }
+    ensureDefaultApps();
+    store(BM_KEY, bookmarks);
+    store(K.apps, apps);
+    saveSyncMeta();
+  }finally{
+    applyingRemote = false;
+  }
+  render();
+  renderBookmarks();
+}
+
+/* SHA 충돌(409) 때 원격에만 있는 항목을 로컬에 합친다(로컬 편집 우선). */
+function mergeRemoteIntoLocal(data){
+  applyingRemote = true;
+  try{
+    data.bookmarks.forEach(function(b){
+      if(!bookmarks.some(function(x){ return normUrl(x.url) === normUrl(b.url); })) bookmarks.push(b);
+    });
+    var ids = {};
+    apps.forEach(function(a){ ids[a.id] = 1; });
+    data.apps.forEach(function(a){ if(!ids[a.id]) apps.push(a); });
+    store(BM_KEY, bookmarks);
+    store(K.apps, apps);
+    saveSyncMeta();
+  }finally{
+    applyingRemote = false;
+  }
+  render();
+  renderBookmarks();
+}
+
+function handleSyncError(err){
+  var kind = err && err.kind;
+  var msg;
+  if(kind === 'network' || (err instanceof TypeError)) msg = '인터넷 연결을 확인해 주세요';
+  else if(kind === 'rate') msg = 'GitHub 조회 한도에 걸렸습니다 · 잠시 뒤 다시 시도';
+  else if(kind === 'token') msg = err.status === 403 ? '토큰 권한이 부족합니다 (repo 권한 필요)' : '토큰이 만료되었거나 올바르지 않습니다';
+  else if(kind === 'repo') msg = '저장소를 찾을 수 없습니다 (' + sync.repo + ')';
+  else if(kind === 'format') msg = '동기화 파일을 읽지 못했습니다 · 다시 시도해 주세요';
+  else msg = 'GitHub 응답 오류 (HTTP ' + ((err && err.status) || '?') + ')';
+  setSyncStatus('error', msg);
+}
+
+async function putState(){
+  var body = {
+    message: 'hub: 북마크·사이트 동기화 (북마크 ' + bookmarks.length + '개)',
+    content: utf8ToB64(JSON.stringify(hubStatePayload())),
+    branch: 'main'
+  };
+  if(sync.sha) body.sha = sync.sha;
+  var r = await ghSyncFetch('PUT', body);
+  if(r.status === 409){
+    /* 다른 기기가 먼저 저장했다 → 최신 SHA로 다시 읽어 합친 뒤 한 번 더 저장 */
+    var g = await ghSyncFetch('GET');
+    if(g.ok){
+      var rem = remoteFromApi(g.json);
+      if(rem){ sync.sha = rem.sha; mergeRemoteIntoLocal(rem.data); }
+    }else{
+      sync.sha = '';
+    }
+    body.content = utf8ToB64(JSON.stringify(hubStatePayload()));
+    if(sync.sha) body.sha = sync.sha; else delete body.sha;
+    r = await ghSyncFetch('PUT', body);
+  }
+  if(r.status === 401) throw new SyncError(401, 'token');
+  if(r.status === 403) throw new SyncError(403, (r.json && /rate limit/i.test(r.json.message || '')) ? 'rate' : 'token');
+  if(!r.ok) throw new SyncError(r.status, 'push');
+  sync.sha = (r.json && r.json.content && r.json.content.sha) || sync.sha;
+  sync.lastSyncAt = Date.now();
+  sync.lastPushAt = sync.updatedAt;
+  saveSyncMeta();
+  setSyncStatus('synced');
+}
+
+async function pushRemote(force){
+  if(!sync.token) return;
+  if(pushing){ pushAgain = true; return; }
+  pushing = true;
+  clearTimeout(pushTimer);
+  setSyncStatus('syncing');
+  try{
+    sync.updatedAt = Date.now();
+    saveSyncMeta();
+    await putState();
+  }catch(err){
+    handleSyncError(err);
+  }finally{
+    pushing = false;
+    if(pushAgain){
+      pushAgain = false;
+      if(sync.status !== 'error') pushTimer = setTimeout(function(){ pushRemote(false); }, 400);
+    }
+  }
+}
+
+async function pullRemote(opts){
+  opts = opts || {};
+  if(!sync.token){ setSyncStatus('local'); return; }
+  if(pulling) return;
+  pulling = true;
+  clearTimeout(pushTimer);
+  setSyncStatus('syncing');
+  try{
+    var r = await ghSyncFetch('GET');
+    if(r.status === 404){
+      sync.sha = '';
+      saveSyncMeta();
+      pulling = false;
+      await pushRemote(true);
+      return;
+    }
+    if(r.status === 401) throw new SyncError(401, 'token');
+    if(r.status === 403) throw new SyncError(403, (r.json && /rate limit/i.test(r.json.message || '')) ? 'rate' : 'token');
+    if(!r.ok) throw new SyncError(r.status, 'http');
+    var remote = remoteFromApi(r.json);
+    if(!remote) throw new SyncError(0, 'format');
+    sync.sha = remote.sha;
+    saveSyncMeta();
+
+    var rTs = remote.data.updatedAt || 0;
+    var lTs = sync.updatedAt || 0;
+    var hasRemote = remote.data.bookmarks.length || remote.data.apps.length;
+    var unpushed = lTs > (sync.lastPushAt || 0);   /* 아직 올리지 못한 내 변경 */
+    if(opts.merge || !lTs){
+      if(hasRemote){
+        applyRemote(remote.data, true);   /* 첫 연결: 양쪽 항목을 합친다 */
+        pulling = false;
+        await pushRemote(true);
+        return;
+      }
+      sync.lastSyncAt = Date.now();
+      saveSyncMeta();
+    }else if(rTs > lTs + 400){
+      if(unpushed){
+        /* 내 변경이 아직 안 올라갔다면 덮어쓰지 않고 합친 뒤 올린다 */
+        mergeRemoteIntoLocal(remote.data);
+        sync.updatedAt = Date.now();
+        saveSyncMeta();
+        pulling = false;
+        await pushRemote(true);
+        return;
+      }
+      applyRemote(remote.data, false);
+      sync.lastSyncAt = Date.now();
+      saveSyncMeta();
+    }else if(lTs > rTs + 400){
+      pulling = false;
+      await pushRemote(true);
+      return;
+    }else{
+      sync.lastSyncAt = Date.now();
+      saveSyncMeta();
+    }
+    setSyncStatus('synced');
+  }catch(err){
+    handleSyncError(err);
+  }finally{
+    pulling = false;
+    renderSyncUI();
+  }
+}
+
+async function connectToken(tok){
+  tok = String(tok || '').trim();
+  var err = $('#syErr');
+  if(err) err.hidden = true;
+  if(!tok){
+    if(err){ err.textContent = '토큰을 입력해 주세요.'; err.hidden = false; }
+    return;
+  }
+  if(/\s/.test(tok)){
+    if(err){ err.textContent = '토큰에 공백이 있습니다. 복사한 값을 다시 확인해 주세요.'; err.hidden = false; }
+    return;
+  }
+  var btn = $('#syTokenSave');
+  if(btn){ btn.disabled = true; btn.textContent = '확인 중…'; }
+  var prev = sync.token;
+  sync.token = tok;
+  setSyncStatus('syncing');
+  try{
+    var r = await ghSyncFetch('GET');
+    if(r.status === 401 || r.status === 403) throw new SyncError(r.status, 'token');
+    if(r.status === 404){
+      var rr;
+      try{
+        rr = await fetch('https://api.github.com/repos/' + sync.repo, {
+          headers:{ 'Accept':'application/vnd.github+json', Authorization:'Bearer ' + tok }, cache:'no-store'
+        });
+      }catch(e){ throw new SyncError(0, 'network'); }
+      if(rr.status === 401 || rr.status === 403) throw new SyncError(rr.status, 'token');
+      if(rr.status === 404) throw new SyncError(404, 'repo');
+      if(!rr.ok) throw new SyncError(rr.status, 'http');
+    }else if(!r.ok){
+      throw new SyncError(r.status, 'http');
+    }
+    try{ localStorage.setItem(SYNC_TOKEN_KEY, tok); }catch(e){}
+    sync.sha = (r.ok && r.json && r.json.sha) || '';
+    saveSyncMeta();
+    var inp = $('#syTokenInput'); if(inp) inp.value = '';
+    toast('GitHub에 연결했습니다 — 이제 폰과 PC가 자동으로 맞춰집니다');
+    if(!$('#syncSheet').hidden) closeSheet('syncSheet');
+    await pullRemote({ merge:true });
+  }catch(e){
+    sync.token = prev;
+    handleSyncError(e);
+    if(err){ err.textContent = sync.error; err.hidden = false; }
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = '연결'; }
+    renderSyncUI();
+  }
+}
+
+function disconnectSync(){
+  try{ localStorage.removeItem(SYNC_TOKEN_KEY); }catch(e){}
+  sync.token = '';
+  sync.sha = '';
+  sync.updatedAt = 0;
+  saveSyncMeta();
+  var inp = $('#syTokenInput'); if(inp) inp.value = '';
+  setSyncStatus('local');
+  toast('동기화를 해제했습니다 — 이 기기에만 저장합니다');
+}
+
+function openSyncSheet(){
+  closeSettings();
+  var err = $('#syErr'); if(err) err.hidden = true;
+  renderSyncUI();
+  showSheet('syncSheet');
+}
+
+function bindSync(){
+  var pop = $('#popSyncBtn');
+  if(pop) pop.addEventListener('click', openSyncSheet);
+
+  var imp = $('#bmImportBtn'), file = $('#bmFileInput');
+  if(imp && file) imp.addEventListener('click', function(){ file.click(); });
+  if(file) file.addEventListener('change', function(){
+    var f = file.files && file.files[0];
+    if(f) importBookmarkFile(f);
+  });
+  var exp = $('#bmExportBtn');
+  if(exp) exp.addEventListener('click', exportBookmarks);
+
+  var conn = $('#bmSyncSet');
+  if(conn) conn.addEventListener('click', openSyncSheet);
+  var now = $('#bmSyncNow');
+  if(now) now.addEventListener('click', function(){
+    if(!sync.token) openSyncSheet();
+    else pullRemote({});
+  });
+
+  var sySave = $('#syTokenSave');
+  if(sySave) sySave.addEventListener('click', function(){ connectToken($('#syTokenInput').value); });
+  var syInp = $('#syTokenInput');
+  if(syInp) syInp.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); connectToken(syInp.value); }
+  });
+  var pullBtn = $('#syPullBtn');
+  if(pullBtn) pullBtn.addEventListener('click', function(){
+    if(!sync.token){
+      toast('먼저 GitHub 토큰을 연결해 주세요');
+      var i = $('#syTokenInput'); if(i) i.focus();
+      return;
+    }
+    pullRemote({});
+  });
+  var dis = $('#syDisconnectBtn');
+  if(dis) dis.addEventListener('click', function(){
+    if(!sync.token) return;
+    if(window.confirm('이 기기에서 동기화 연결을 해제할까요? 북마크는 이 기기에 그대로 남습니다.')) disconnectSync();
+  });
+
+  /* 앱으로 돌아오거나 창에 포커스가 돌아오면 최신 상태를 조용히 불러온다(20초 간격). */
+  var lastAuto = 0;
+  function autoPull(){
+    if(!sync.token || document.visibilityState !== 'visible') return;
+    if(Date.now() - lastAuto < 20000) return;
+    lastAuto = Date.now();
+    pullRemote({});
+  }
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') autoPull(); });
+  window.addEventListener('focus', autoPull);
+  window.addEventListener('online', autoPull);
+  setInterval(function(){ if(sync.status === 'synced') renderSyncUI(); }, 30000);
+}
+
+function initSync(){
+  renderSyncUI();
+  if(!sync.token){ setSyncStatus('local'); return; }
+  pullRemote({ merge: !sync.updatedAt });
+}
+
+/* ============================================================
    13. 토스트
    ============================================================ */
 var toastTimer = null;
@@ -2112,6 +2890,7 @@ function bind(){
     if(e.key === 'Escape'){
       if(!$('#editSheet').hidden){ closeSheet('editSheet'); return; }
       if(!$('#bmEditSheet').hidden){ closeSheet('bmEditSheet'); return; }
+      if(!$('#syncSheet').hidden){ closeSheet('syncSheet'); return; }
       if(!$('#bmSheet').hidden){ closeSheet('bmSheet'); return; }
       if(!$('#addSheet').hidden){ closeSheet('addSheet'); return; }
       if(!$('#installSheet').hidden){ closeSheet('installSheet'); return; }
@@ -2120,7 +2899,7 @@ function bind(){
       if(query){ $('#searchInput').value = ''; query = ''; $('#searchWrap').classList.remove('has-value'); renderGrid(); }
       return;
     }
-    if(e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && $('#addSheet').hidden && $('#editSheet').hidden && $('#installSheet').hidden && $('#bmSheet').hidden && $('#bmEditSheet').hidden){
+    if(e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && $('#addSheet').hidden && $('#editSheet').hidden && $('#installSheet').hidden && $('#bmSheet').hidden && $('#bmEditSheet').hidden && $('#syncSheet').hidden){
       e.preventDefault(); $('#searchInput').focus();
     }
   });
@@ -2151,12 +2930,15 @@ function openAddSheet(){
    ============================================================ */
 loadState();
 loadBookmarks();
+loadSync();
 syncPrefsUI();
 bind();
 bindInstall();
 bindBookmarks();
+bindSync();
 render();
 registerServiceWorker();
+initSync();
 
 // 로컬 파일로 열었을 때 안내(스캔은 https에서만 동작)
 if(location.protocol === 'file:'){
