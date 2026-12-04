@@ -1842,7 +1842,8 @@ python trader.py --serve</div>
 
   /* ---------------- CSV ---------------- */
   function download(name, text, type) {
-    const blob = new Blob(['\ufeff' + text], { type: type || 'text/csv;charset=utf-8' });
+    const isCsv = !type || type.indexOf('csv') >= 0;
+    const blob = new Blob([isCsv ? '\ufeff' + text : text], { type: type || 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
