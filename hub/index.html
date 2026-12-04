@@ -2448,8 +2448,8 @@ function applyRemote(data, union){
       data.bookmarks.forEach(function(b){ rBk[normUrl(b.url)] = 1; });
       bookmarks = data.bookmarks.concat(bookmarks.filter(function(b){ return !rBk[normUrl(b.url)]; }));
       var rAk = {};
-      data.apps.forEach(function(a){ rAk[a.id] = 1; });
-      apps = data.apps.concat(apps.filter(function(a){ return !rAk[a.id]; }));
+      data.apps.forEach(function(a){ rAk[a.id] = 1; rAk[normUrl(a.url)] = 1; });
+      apps = data.apps.concat(apps.filter(function(a){ return !rAk[a.id] && !rAk[normUrl(a.url)]; }));
       sync.updatedAt = Date.now();
     }else{
       if(data.hasBookmarks) bookmarks = data.bookmarks.slice();
@@ -2476,8 +2476,8 @@ function mergeRemoteIntoLocal(data){
       if(!bookmarks.some(function(x){ return normUrl(x.url) === normUrl(b.url); })) bookmarks.push(b);
     });
     var ids = {};
-    apps.forEach(function(a){ ids[a.id] = 1; });
-    data.apps.forEach(function(a){ if(!ids[a.id]) apps.push(a); });
+    apps.forEach(function(a){ ids[a.id] = 1; ids[normUrl(a.url)] = 1; });
+    data.apps.forEach(function(a){ if(!ids[a.id] && !ids[normUrl(a.url)]) apps.push(a); });
     store(BM_KEY, bookmarks);
     store(K.apps, apps);
     saveSyncMeta();
