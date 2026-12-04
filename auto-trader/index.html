@@ -492,6 +492,32 @@ svg.chart{display:block;width:100%;height:210px;overflow:visible}
   .cap-input input{font-size:20px}
   .cap-meta{font-size:11px}
 }
+/* ---------- 보유종목 합계 ---------- */
+.hold-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.hold-sum .hs{display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#0c1727,#0a1322)}
+.hold-sum .hs .k{font-size:10.5px;font-weight:800;color:var(--muted2);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hold-sum .hs .v{font-size:15px;font-weight:900;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.hold-sum .hs .v small{font-size:10.5px;font-weight:800;color:var(--muted);margin-left:2px;letter-spacing:0}
+.hold-sum .hs .s{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.hold-sum .hs.sum-pnl{border-color:var(--line2);background:linear-gradient(180deg,#101c2e,#0b1524)}
+.hold-sum .hs .v.up,.hold-sum .hs .s.up{color:var(--up)}
+.hold-sum .hs .v.down,.hold-sum .hs .s.down{color:var(--down)}
+.hold-sum .hs-empty{grid-column:1/-1;padding:11px 12px;border:1px dashed rgba(255,255,255,.1);border-radius:10px;color:var(--muted2);font-size:11.5px;text-align:center;font-weight:700}
+table.tbl tfoot td{padding:9px 11px;border-top:1px solid var(--line2);background:#0e1a2b;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text)}
+table.tbl tfoot td.lbl{color:var(--text2)}
+table.tbl tfoot td .cd{color:var(--muted2)}
+/* 보유종목 테이블은 8열이 카드 폭에 들어오도록 약간 조밀하게 */
+.hold-card table.tbl{font-size:12.2px}
+.hold-card table.tbl th,.hold-card table.tbl td{padding-left:7px;padding-right:7px}
+@media(min-width:901px){.hold-card table.tbl{min-width:0}}
+@media(max-width:900px){
+  .hold-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  table.tbl tfoot td:first-child{position:sticky;left:0;background:#0e1a2b;z-index:3}
+}
+@media(max-width:420px){
+  .hold-sum .hs .v{font-size:14px}
+  .hold-sum .hs{padding:7px 9px}
+}
 
 </style>
 <body>
@@ -860,6 +886,7 @@ python trader.py --serve</div>
   };
   var pct = function (v, d) { var x = isFinite(v) ? v : 0; return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d == null ? 1 : d) + '%'; };
   var signCls = function (n) { return n > 0 ? 'up' : n < 0 ? 'down' : 'flat'; };
+  var signedWon = function (n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
   var pad2 = function (n) { return String(n).padStart(2, '0'); };
   var nowTime = function () { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); };
@@ -1802,7 +1829,7 @@ python trader.py --serve</div>
     h += '      <div class="chart-box" id="' + m + '-chartBox"><div class="chart-empty" id="' + m + '-chartEmpty">▶ 자동매매를 시작하면<br>평가자산 추이가 여기에 실시간으로 그려집니다</div><div class="chart-tip" id="' + m + '-chartTip"></div></div>';
     h += '      <div class="chart-axis" id="' + m + '-chartAxis"></div></div></div>';
     h += '    <div class="card hold-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> 보유 종목 <span class="chip accent" id="' + m + '-holdCount">0종목</span></h2><span class="hint">AI가 지키는 다음 방어선</span></div>';
-    h += '      <div class="card-b"><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody></table></div></div></div>';
+    h += '      <div class="card-b"><div class="hold-sum" id="' + m + '-holdSum"></div><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>';
     h += '    <div class="card"><div class="card-h"><h2>매수 · 매도 내역 <span class="chip neutral" id="' + m + '-tradeCount">0건</span></h2><div class="btn-row"><div class="seg" id="' + m + '-tradeSeg"><button data-f="all" class="on">전체</button><button data-f="buy">매수</button><button data-f="sell">매도</button></div><button class="btn sm ghost" id="' + m + '-csv">CSV</button></div></div>';
     h += '      <div class="card-b"><div class="scroll-hint">표를 옆으로 밀면 사유·수익률까지 보입니다 →</div><div class="tbl-wrap scroll"><table class="tbl" id="' + m + '-tradeTable"><thead><tr><th>일시</th><th>종목</th><th class="c">구분</th><th class="r">단가</th><th class="r">수량</th><th class="r">실현손익</th><th class="r">수익률</th><th>AI 판단 사유</th></tr></thead><tbody></tbody></table></div></div></div>';
     h += '    <div class="card"><div class="card-h"><h2>일자별 요약</h2><div class="btn-row"><span class="hint" id="' + m + '-dayCount">0일</span><button class="btn sm ghost" id="' + m + '-dailyCsv">CSV</button></div></div>';
@@ -1998,18 +2025,26 @@ python trader.py --serve</div>
     var acc = S[mode]; if (!acc) return;
     var m = mode;
     var body = $('#' + m + '-holdTable tbody'); if (!body) return;
+    var foot = $('#' + m + '-holdTable tfoot');
+    var sumBox = $('#' + m + '-holdSum');
     if (!acc.positions.length) {
       body.innerHTML = '<tr class="empty"><td colspan="8">' + (mode === 'live' ? '브리지가 실계좌 잔고를 보고하면 여기에 표시됩니다' : 'AI가 매수 신호를 잡으면 여기에 담깁니다') + '</td></tr>';
+      if (foot) foot.innerHTML = '';
+      if (sumBox) sumBox.innerHTML = '<div class="hs-empty">보유 종목이 없습니다 — 매수하면 매수금액·평가금액·평가손익 합계가 여기에 표시됩니다</div>';
       return;
     }
-    body.innerHTML = acc.positions.map(function (pos) {
+    var totQty = 0, totCost = 0, totVal = 0;
+    var rows = acc.positions.map(function (pos) {
       var p = acc.prices[pos.code] || {};
       var price = p.price || pos.avg;
       var pnl = (price - pos.avg) * pos.qty;
-      var r = (price / pos.avg - 1) * 100;
+      var r = pos.avg ? (price / pos.avg - 1) * 100 : 0;
+      var cost = pos.avg * pos.qty;
+      var val = price * pos.qty;
+      totQty += pos.qty; totCost += cost; totVal += val;
       var stop = pos.avg * (1 - S.settings.hard / 100);
       var tp = pos.avg * (1 + S.settings.tp / 100);
-      return '<tr>' +
+      return '<tr title="매수금액 ' + fmt(cost) + '원 · 평가금액 ' + fmt(val) + '원">' +
         '<td><span class="nm">' + esc(pos.name) + '</span><span class="cd">' + pos.code + '</span></td>' +
         '<td class="r">' + fmt(pos.qty) + '</td>' +
         '<td class="r">' + fmt(pos.avg) + '</td>' +
@@ -2020,6 +2055,30 @@ python trader.py --serve</div>
         '<td class="r">' + fmt(tp) + '</td>' +
         '</tr>';
     }).join('');
+    var totPnl = totVal - totCost;
+    var totR = totCost ? totPnl / totCost * 100 : 0;
+    var avgCost = totQty ? totCost / totQty : 0;
+
+    if (sumBox) {
+      sumBox.innerHTML =
+        '<div class="hs"><div class="k">보유 종목 · 총 수량</div><div class="v">' + acc.positions.length + ' <small>종목</small></div><div class="s">' + fmt(totQty) + '주</div></div>' +
+        '<div class="hs"><div class="k">매수금액 합계</div><div class="v">' + fmt(totCost) + ' <small>원</small></div><div class="s">가중평균 평단 ' + fmt(avgCost) + '원</div></div>' +
+        '<div class="hs"><div class="k">평가금액 합계</div><div class="v">' + fmt(totVal) + ' <small>원</small></div><div class="s">현재가 × 수량</div></div>' +
+        '<div class="hs sum-pnl"><div class="k">평가손익 합계 · 수익률</div><div class="v ' + signCls(totPnl) + '">' + signedWon(totPnl) + ' <small>원</small></div><div class="s ' + signCls(totR) + '">수익률 ' + pct(totR, 2) + '</div></div>';
+    }
+    if (foot) {
+      foot.innerHTML = '<tr>' +
+        '<td class="lbl">합계 <span class="cd">' + acc.positions.length + '종목</span></td>' +
+        '<td class="r">' + fmt(totQty) + '</td>' +
+        '<td class="r">' + fmt(avgCost) + '</td>' +
+        '<td class="r flat">—</td>' +
+        '<td class="r ' + signCls(totPnl) + '">' + signedWon(totPnl) + '</td>' +
+        '<td class="r ' + signCls(totR) + '">' + pct(totR, 2) + '</td>' +
+        '<td class="r flat">—</td>' +
+        '<td class="r flat">—</td>' +
+        '</tr>';
+    }
+    body.innerHTML = rows;
   }
 
   function tradeTagClass(tag) {
