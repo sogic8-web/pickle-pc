@@ -2490,9 +2490,9 @@ python trader.py --serve</div>
     if (acc.simSpeed === 'simday') return { cls: 'src-badge sim', txt: '🧪 가상 체험 · 최근 종가(' + BASE_DATE + ') 기준' };
     var mkt = marketState();
     if (!mkt.open) {
-      return acc.src === 'close'
-        ? { cls: 'src-badge night', txt: '최근 종가 평가 · 장 마감 (매매 없음)' }
-        : { cls: 'src-badge night', txt: '최근 종가(' + BASE_DATE + ') 평가 · 장 마감 (매매 없음)' };
+      if (acc.src === 'close') return { cls: 'src-badge night', txt: '최근 종가 평가 · 장 마감 (매매 없음)' };
+      if (acc.positions && acc.positions.length) return { cls: 'src-badge night', txt: '장 마감 · 직전 시세로 평가 (매매 없음)' };
+      return { cls: 'src-badge night', txt: '장 마감 · 매매 없음 (정규장 09:00 대기)' };
     }
     if (acc.src === 'kis') return { cls: 'src-badge real', txt: '실제 시세 · KIS 현재가' };
     if (acc.src === 'yahoo') return { cls: 'src-badge real', txt: '공개 시세 · Yahoo Finance' };
