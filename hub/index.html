@@ -372,6 +372,8 @@ body.dragging-active{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .bm-result{display:none;margin-bottom:10px;padding:9px 11px;border-radius:11px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);font-size:11.8px;font-weight:700;color:#bff3dd;line-height:1.5}
 .bm-result.show{display:block}
 .bm-result.warn{background:rgba(255,122,61,.1);border-color:rgba(255,122,61,.32);color:#ffd3bd}
+.bm-tip{font-size:10.8px;color:var(--ink-3);font-weight:600;line-height:1.55;margin:-3px 0 10px}
+.bm-tip b{color:var(--ink-2);font-weight:800}
 .pop-sync{display:block;width:100%;text-align:left;margin:0 0 11px;padding:10px 11px;border-radius:13px;background:linear-gradient(140deg,rgba(59,167,255,.16),rgba(16,185,129,.1));border:1px solid rgba(59,167,255,.32);transition:.16s}
 .pop-sync:hover{border-color:rgba(59,167,255,.55);background:linear-gradient(140deg,rgba(59,167,255,.22),rgba(16,185,129,.14))}
 .pop-sync strong{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#dcecff}
@@ -717,6 +719,7 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
         <button type="button" class="btn" id="bmExportBtn">📤 내보내기</button>
         <input type="file" id="bmFileInput" accept=".html,.htm,text/html" hidden>
       </div>
+      <p class="bm-tip">삼성 인터넷은 <b>설정 → 북마크 → 내보내기</b>로 만든 <b>.html</b> 파일을 고르면 됩니다. 크롬·엣지는 <b>북마크 관리자 → 내보내기</b>.</p>
       <p class="bm-result" id="bmResult" role="status" aria-live="polite"></p>
       <div class="bm-bar" id="bmChips" role="group" aria-label="북마크 분류"></div>
       <div class="bm-list" id="bmList"></div>
