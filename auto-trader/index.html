@@ -432,6 +432,7 @@ svg.chart{display:block;width:100%;height:210px;overflow:visible}
 .legend-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .feed{max-height:520px}
 .fi .ic{font-size:10.5px}
+.fi-amt{color:var(--text2)}
 .fi.hold .ic{background:rgba(255,255,255,.06);color:var(--text2)}
 .fi.tp .ic{background:var(--ok-weak);color:var(--ok)}
 .fi.sl .ic{background:var(--bad-weak);color:var(--bad)}
@@ -1552,9 +1553,11 @@ python trader.py --serve</div>
       var dayChg = p.prevClose ? (p.price / p.prevClose - 1) * 100 : 0;
       var score = 0, notes = [];
       if (m10 && m30 && m10 > m30) { score += 2; notes.push('10틱 추세 > 30틱'); }
+      else { score -= 1; notes.push('추세선 아래'); }
       if (chg5 > 0.12) { score += 1; notes.push('5틱 +' + fmt2(chg5) + '%'); }
       if (r !== null) {
-        if (r < 68) { score += 1; notes.push('RSI ' + Math.round(r)); }
+        if (r >= 25 && r < 68) { score += 1; notes.push('RSI ' + Math.round(r)); }
+        else if (r < 25) { score -= 1; notes.push('RSI 급락 ' + Math.round(r)); }
         else if (r > 78) { score -= 2; notes.push('RSI 과열 ' + Math.round(r)); }
       }
       if (p.price < p.ref * 1.09) { score += 1; } else { score -= 1; notes.push('기준가 대비 +9% 초과 추격 회피'); }
@@ -2092,7 +2095,7 @@ python trader.py --serve</div>
         '<div class="fi-body"><div class="fi-top">' +
         '<span class="fi-time">' + esc(f.t || '') + '</span>' +
         (f.name ? '<span class="fi-name">' + esc(f.name) + '</span>' : '') +
-        (f.amt ? '<span class="fi-amt ' + (f.kind === 'buy' ? 'up' : f.kind === 'tp' ? 'up' : f.kind === 'sl' || f.kind === 'sell' ? 'down' : '') + '">' + esc(f.amt) + '</span>' : '') +
+        (f.amt ? '<span class="fi-amt ' + (f.kind === 'tp' ? 'up' : (f.kind === 'sl' ? 'down' : '')) + '">' + esc(f.amt) + '</span>' : '') +
         '</div><div class="fi-why">' + esc(f.why || '') + '</div></div></li>';
     }).join('');
   }
