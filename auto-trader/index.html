@@ -2002,9 +2002,9 @@ python trader.py --serve</div>
     if (!bridge.available) {
       const blocked = bridge.blocked;
       body.innerHTML =
-        '<div class="notice warn"><div><b>' + (blocked ? '브라우저가 내 PC(127.0.0.1) 접근을 막았습니다.' : '로컬 브리지가 꺼져 있습니다.') + '</b><br>' +
+        '<div class="notice warn"><div><b>' + (blocked ? '로컬 브리지에 연결하지 못했습니다.' : '로컬 브리지가 꺼져 있습니다.') + '</b><br>' +
         (blocked
-          ? '휴대폰·PC 브라우저는 https 화면에서 127.0.0.1 로의 접근을 기본 차단합니다.<br><b>① 실행기 PC에서 <code class="inline">http://127.0.0.1:8765</code> 를 열면</b> 같은 화면이 뜨고 제한 없이 연결됩니다.<br>② 또는 이 사이트의 주소창 왼쪽 <b>사이트 설정 → 로컬 네트워크 접근 허용</b> 후 다시 시도하세요.<br>'
+          ? '실행기(<code class="inline">python trader.py --serve</code>)가 꺼져 있거나, 브라우저가 https 화면에서 127.0.0.1 접근을 막았을 수 있습니다.<br><b>① 실행기 PC에서 <code class="inline">http://127.0.0.1:8765</code> 를 열면</b> 같은 화면이 뜨고 제한 없이 연결됩니다.<br>② 이 사이트에서 쓰려면 주소창 왼쪽 <b>사이트 설정 → 로컬 네트워크 접근 허용</b> 후 다시 시도하세요.<br>'
           : 'PC에서 <code class="inline">python trader.py --serve</code> 를 실행하면 이 창에서 바로 계좌 연결·예수금 조회·자동매매 시작이 됩니다.<br>') +
         '<span style="opacity:.75">(' + esc(bridge.lastError === '연결 안 됨' ? '127.0.0.1:8765 응답 없음' : bridge.lastError) + ')</span></div></div>' +
         '<div class="btn-row" style="margin-top:10px">' +
