@@ -812,7 +812,7 @@ python trader.py --serve</div>
                 <button class="btn sm danger" id="btnWipePaper">가상 계좌 초기화</button>
                 <button class="btn sm ghost" id="btnWipeReport">실전 기록 지우기</button>
               </div>
-              <div class="notice warn" style="margin-top:11px"><div><b>참고</b> — 재무 수치는 2026년 12월 공개 자료를 요약한 예시 스냅샷입니다. 미래 수익을 보장하지 않으며 투자 권유가 아닙니다.</div></div>
+              <div class="notice warn" style="margin-top:11px"><div><b>참고</b> — 기준가는 2026-12-04 장 마감 무렵 공개 시세이고, 재무 수치는 2026년 12월 공개 자료를 요약한 스냅샷입니다. 미래 수익을 보장하지 않으며 투자 권유가 아닙니다.</div></div>
             </div>
           </div>
         </div>
@@ -892,21 +892,21 @@ python trader.py --serve</div>
 
   /* ---------------- 종목 · 재무 스냅샷 ---------------- */
   var STOCKS = [
-    { code: '005930', name: '삼성전자', sector: '반도체', price: 74200, vol: 0.24, op: 10.9, debt: 24.6, cur: 258.0, icr: 96.0 },
-    { code: '000660', name: 'SK하이닉스', sector: '반도체', price: 198500, vol: 0.38, op: 34.2, debt: 51.3, cur: 178.0, icr: 42.0 },
-    { code: '128940', name: '한미약품', sector: '제약', price: 332000, vol: 0.36, op: 9.1, debt: 88.4, cur: 112.0, icr: 5.8 },
-    { code: '005380', name: '현대차', sector: '자동차', price: 246000, vol: 0.25, op: 9.8, debt: 178.2, cur: 132.0, icr: 14.2 },
-    { code: '000270', name: '기아', sector: '자동차', price: 108500, vol: 0.27, op: 11.6, debt: 92.1, cur: 143.0, icr: 26.0 },
-    { code: '035420', name: 'NAVER', sector: '인터넷', price: 205000, vol: 0.30, op: 18.4, debt: 62.7, cur: 118.0, icr: 18.5 },
-    { code: '035720', name: '카카오', sector: '인터넷', price: 39800, vol: 0.41, op: 4.2, debt: 131.5, cur: 94.0, icr: 3.1 },
-    { code: '068270', name: '셀트리온', sector: '바이오', price: 179000, vol: 0.33, op: 21.5, debt: 26.8, cur: 246.0, icr: 55.0 },
-    { code: '373220', name: 'LG에너지솔루션', sector: '2차전지', price: 402000, vol: 0.34, op: 2.4, debt: 99.6, cur: 108.0, icr: 4.4 },
-    { code: '005490', name: 'POSCO홀딩스', sector: '철강', price: 352000, vol: 0.29, op: 6.8, debt: 74.5, cur: 168.0, icr: 8.9 },
-    { code: '105560', name: 'KB금융', sector: '금융', price: 88000, vol: 0.24, op: null, debt: null, cur: null, icr: null, financial: true },
-    { code: '247540', name: '에코프로비엠', sector: '2차전지', price: 168000, vol: 0.52, op: 3.1, debt: 118.7, cur: 87.0, icr: 3.4 },
-    { code: '207940', name: '삼성바이오로직스', sector: '바이오', price: 985000, vol: 0.31, op: 30.1, debt: 38.9, cur: 204.0, icr: 28.0 },
-    { code: '051910', name: 'LG화학', sector: '화학', price: 318000, vol: 0.33, op: 4.9, debt: 182.4, cur: 96.0, icr: 3.2 },
-    { code: '034020', name: '두산에너빌리티', sector: '기계', price: 21500, vol: 0.44, op: 4.1, debt: 154.8, cur: 91.0, icr: 2.6 }
+    { code: '005930', name: '삼성전자', sector: '반도체', price: 188800, vol: 0.24, op: 10.9, debt: 24.6, cur: 258.0, icr: 96.0 },
+    { code: '000660', name: 'SK하이닉스', sector: '반도체', price: 1253000, vol: 0.38, op: 34.2, debt: 51.3, cur: 178.0, icr: 42.0 },
+    { code: '128940', name: '한미약품', sector: '제약', price: 477000, vol: 0.36, op: 9.1, debt: 88.4, cur: 112.0, icr: 5.8 },
+    { code: '005380', name: '현대차', sector: '자동차', price: 269500, vol: 0.25, op: 9.8, debt: 178.2, cur: 132.0, icr: 14.2 },
+    { code: '000270', name: '기아', sector: '자동차', price: 97900, vol: 0.27, op: 11.6, debt: 92.1, cur: 143.0, icr: 26.0 },
+    { code: '035420', name: 'NAVER', sector: '인터넷', price: 162200, vol: 0.30, op: 18.4, debt: 62.7, cur: 118.0, icr: 18.5 },
+    { code: '035720', name: '카카오', sector: '인터넷', price: 30450, vol: 0.41, op: 4.2, debt: 131.5, cur: 94.0, icr: 3.1 },
+    { code: '068270', name: '셀트리온', sector: '바이오', price: 218000, vol: 0.33, op: 21.5, debt: 26.8, cur: 246.0, icr: 55.0 },
+    { code: '373220', name: 'LG에너지솔루션', sector: '2차전지', price: 310500, vol: 0.34, op: 2.4, debt: 99.6, cur: 108.0, icr: 4.4 },
+    { code: '005490', name: 'POSCO홀딩스', sector: '철강', price: 260500, vol: 0.29, op: 6.8, debt: 74.5, cur: 168.0, icr: 8.9 },
+    { code: '105560', name: 'KB금융', sector: '금융', price: 149300, vol: 0.24, op: null, debt: null, cur: null, icr: null, financial: true },
+    { code: '247540', name: '에코프로비엠', sector: '2차전지', price: 194000, vol: 0.52, op: 3.1, debt: 118.7, cur: 87.0, icr: 3.4 },
+    { code: '207940', name: '삼성바이오로직스', sector: '바이오', price: 1314000, vol: 0.31, op: 30.1, debt: 38.9, cur: 204.0, icr: 28.0 },
+    { code: '051910', name: 'LG화학', sector: '화학', price: 221000, vol: 0.33, op: 4.9, debt: 182.4, cur: 96.0, icr: 3.2 },
+    { code: '034020', name: '두산에너빌리티', sector: '기계', price: 49500, vol: 0.44, op: 4.1, debt: 154.8, cur: 91.0, icr: 2.6 }
   ];
   var STK = {};
   STOCKS.forEach(function (s) { STK[s.code] = s; });
