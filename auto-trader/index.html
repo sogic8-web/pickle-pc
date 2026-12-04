@@ -943,23 +943,6 @@ python trader.py --serve</div>
                 </div>
               </div>
 
-              <div class="vdiv"></div>
-              <div class="sec-head"><span class="n">S</span> 전체 시장 스캔 풀 (40종목) · 심사·AI 선정 현황 <span class="hint" id="scrCount">—</span></div>
-              <div class="scr-pair" id="scrPair"></div>
-              <div class="scroll-hint" style="margin-top:8px">표를 옆으로 밀면 판정·사유까지 보입니다 →</div>
-              <div class="tbl-wrap scroll stock-tbl" style="margin-top:6px">
-                <table class="tbl" id="scrTable">
-                  <thead><tr><th>종목</th><th class="r">변동성</th><th class="r">영업익률</th><th class="r">부채</th><th class="r">유동</th><th class="r">이자보상</th><th class="r">AI 점수</th><th class="c">판정</th></tr></thead>
-                  <tbody></tbody>
-                </table>
-              </div>
-              <div class="btn-row" style="margin-top:11px;justify-content:space-between">
-                <span class="mini-note" id="scrFoot">전체 시장 40종목을 매일 다시 스캔해 6~8종목을 새로 선정합니다.</span>
-              </div>
-              <div class="btn-row" style="margin-top:9px">
-                <button class="btn sm ghost" id="btnResetSafe">🛡️ 안전형 기본값 복원</button>
-                <button class="btn sm ghost" id="btnResetAggr">🔥 위험형 기본값 복원</button>
-              </div>
 
               <div class="vdiv"></div>
               <div class="sec-head"><span class="n">D</span> 데이터·실행 옵션</div>
@@ -980,6 +963,28 @@ python trader.py --serve</div>
               <div class="notice warn" style="margin-top:11px"><div><b>참고</b> — 종목 가격은 2026-12-04 한국거래소 종가, 재무 수치는 최근 공개 실적(TTM)을 요약한 스냅샷입니다. 고정 종목 풀 없이 AI가 매일 장세에 따라 전체 40종목 중 6~8종목을 새로 선정하며, 선정은 보장된 수익이 아닙니다. 미래 수익을 보장하지 않으며 투자 권유가 아닙니다.</div></div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="card-b">
+      <div class="vdiv"></div>
+      <div class="sec-head"><span class="n">S</span> 전체 시장 스캔 풀 (40종목) · 심사·AI 선정 현황 <span class="hint" id="scrCount">—</span></div>
+      <div class="scr-pair" id="scrPair"></div>
+      <div class="scroll-hint" style="margin-top:8px">표를 옆으로 밀면 판정·사유까지 보입니다 →</div>
+      <div class="tbl-wrap scroll stock-tbl" style="margin-top:6px">
+        <table class="tbl" id="scrTable">
+          <thead><tr><th>종목</th><th class="r">변동성</th><th class="r">영업익률</th><th class="r">부채</th><th class="r">유동</th><th class="r">이자보상</th><th class="r">AI 점수</th><th class="c">판정</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="btn-row" style="margin-top:11px;justify-content:space-between">
+        <span class="mini-note" id="scrFoot">전체 시장 40종목을 매일 다시 스캔해 6~8종목을 새로 선정합니다.</span>
+      </div>
+      <div class="btn-row" style="margin-top:9px">
+        <button class="btn sm ghost" id="btnResetSafe">🛡️ 안전형 기본값 복원</button>
+        <button class="btn sm ghost" id="btnResetAggr">🔥 위험형 기본값 복원</button>
+      </div>
         </div>
       </div>
 
@@ -1565,15 +1570,22 @@ python trader.py --serve</div>
       var hi20 = hist.length >= 21 ? Math.max.apply(null, hist.slice(-21, -1)) : price;
       return {
         stock: s, price: price, prevClose: prev, dayChg: dayChg, chg5: chg5,
+        fresh: !!(p && p.price),
         m10: m10, m30: m30, trendUp: !!(m10 && m30 && m10 > m30),
         breakout: price >= hi20 * 0.999, volDay: s.vol / Math.sqrt(252) * 100
       };
     });
+    /* 시장 평균 등락(장세)은 지금 시세를 받은 종목으로 계산한다 —
+       아직 시세가 없는 종목의 지난 종가 흐름까지 섞으면 장세 판단이 흐려진다. */
+    var live = rows.filter(function (r) { return r.fresh; });
+    var basis = live.length >= 5 ? live : rows;
     var sum = 0, adv = 0, dec = 0;
     var sec = {};
-    rows.forEach(function (r) {
+    basis.forEach(function (r) {
       sum += r.dayChg;
       if (r.dayChg > 0.05) adv += 1; else if (r.dayChg < -0.05) dec += 1;
+    });
+    rows.forEach(function (r) {
       var k = r.stock.sector;
       if (!sec[k]) sec[k] = { n: 0, sum: 0, chg: 0, rank: 99 };
       sec[k].n += 1; sec[k].sum += r.dayChg;
@@ -1581,13 +1593,21 @@ python trader.py --serve</div>
     Object.keys(sec).forEach(function (k) { sec[k].chg = sec[k].sum / sec[k].n; });
     var order = Object.keys(sec).sort(function (a, b) { return sec[b].chg - sec[a].chg; });
     order.forEach(function (k, i) { sec[k].rank = i + 1; });
-    var breadth = rows.length ? sum / rows.length : 0;
+    var breadth = basis.length ? sum / basis.length : 0;
+    /* 장 시작 직후처럼 아직 당일 변동이 거의 없으면 최근 5일 흐름으로 장세를 읽는다. */
+    var moved = basis.filter(function (r) { return Math.abs(r.dayChg) > 0.05; }).length;
+    if (moved < Math.max(3, basis.length * 0.2)) {
+      var s5 = 0, a5 = 0, d5 = 0;
+      rows.forEach(function (r) { s5 += r.chg5 / 5; if (r.chg5 > 0.2) a5 += 1; else if (r.chg5 < -0.2) d5 += 1; });
+      breadth = rows.length ? s5 / rows.length : 0;
+      adv = a5; dec = d5;
+    }
     var regime = breadth >= 0.45 ? 'risk_on' : (breadth <= -0.45 ? 'risk_off' : 'mixed');
     var byCode = {};
     rows.forEach(function (r) { byCode[r.stock.code] = r; });
     return {
       rows: rows, byCode: byCode, breadth: breadth, adv: adv, dec: dec, sector: sec,
-      regime: regime, at: Date.now(),
+      regime: regime, at: Date.now(), fresh: live.length,
       regimeText: regime === 'risk_on' ? '위험선호 상승장' : (regime === 'risk_off' ? '위험회피 약세장' : '혼조세')
     };
   }
@@ -1701,7 +1721,7 @@ python trader.py --serve</div>
     acc.selection = sel;
     if (changed && acc.phase === 'running') {
       var names = sel.picks.slice(0, 5).map(function (p) { return p.name; }).join('·');
-      pushFeed(acc, 'scan', '', '', '', 'AI 종목 교체 — ' + marketState().title + ' ' + sel.regimeText +
+      pushFeed(acc, 'scan', '', '', '', 'AI 종목 교체 — ' + (acc.simSpeed === 'simday' ? '🧪 가상 장중' : marketState().title) + ' ' + sel.regimeText +
         ' 기준 ' + sel.picks.length + '종목 재선정 (' + names + (sel.picks.length > 5 ? ' 외 ' + (sel.picks.length - 5) : '') + ')');
     }
     return sel;
