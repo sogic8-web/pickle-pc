@@ -50,3 +50,11 @@ sogic8-web/pickle-workspace (비공개) ← 프롬프트, 첨부파일, 결과�
 - 빌드 과정 없는 정적 파일 3개: `index.html`, `assets/style.css`, `assets/app.js`
 - GitHub REST API v3 (`/repos/{owner}/{repo}/contents/...`)만 사용, 외부 라이브러리·CDN 없음
 - `Ctrl` + `Enter` 전송, 모바일 반응형 지원
+
+## 피클 런처 (허브)
+
+- 주소: <https://sogic8-web.github.io/pickle-pc/hub/>
+- 흩어져 있는 피클 사이트를 앱 아이콘 타일로 모아 보는 런처입니다. 단일 파일(`hub/index.html`)에 CSS·JS를 모두 담았고 서버·토큰이 필요 없습니다.
+- **순서 편집**: 카드를 끌어 놓거나(마우스·터치) `◀ ▶` 버튼으로 옮깁니다. `✎`로 이름·설명·아이콘·색·분류를 바꾸거나 목록에서 숨길 수 있습니다. 바뀐 내용은 그 브라우저의 `localStorage`(`pickleHub.apps.v1`)에 저장됩니다.
+- **+ 추가**: GitHub 공개 API로 `sogic8-web`의 Pages 저장소와 `pickle-pc` 하위 폴더를 훑고, 각 사이트의 `<title>`·`description`을 읽어 이름·아이콘·색을 추천합니다. 이미 있는 주소는 중복되지 않고, 조회 한도(403)에 걸리면 직접 입력 폼으로 넘어갑니다.
+- 새 사이트는 같은 `pickle-pc` 저장소의 하위 폴더(`/pickle-pc/새앱/`)나 별도 Pages 저장소로 배포하면 **+ 추가**에서 자동으로 찾아집니다. `hub/`, `assets/` 폴더는 제외됩니다.
