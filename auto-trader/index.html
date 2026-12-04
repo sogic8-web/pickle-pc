@@ -1949,6 +1949,8 @@ python trader.py --serve</div>
 
   async function probeBridge(silent) {
     if (bridge.checking) return;
+    // 브라우저가 로컬 접근을 막은 상태에서는 자동 재시도로 콘솔 오류를 반복시키지 않는다
+    if (silent && bridge.blocked && !bridge.available) return;
     bridge.checking = true;
     if (!silent) setBridgePill('checking');
     const r = await bridgeFetch('/api/status');
