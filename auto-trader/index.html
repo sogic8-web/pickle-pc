@@ -1649,6 +1649,7 @@ python trader.py --serve</div>
 
       score += clamp((4.6 - row.volDay) * 5.0, 0, 14);           /* 저변동성 선호 */
       if (!s.big && !s.defensive && row.volDay > 2.6) score -= 5; /* 비방어 고변동주는 안전형에서 후순위 */
+      if (row.volDay > 2.2) score -= (row.volDay - 2.2) * 5.5;      /* 안전형은 고변동 종목을 크게 감점 */
 
       if (snap.regime !== 'risk_on' && s.defensive) { score += 11; why.push('방어주'); }
       if (snap.regime === 'risk_on' && s.big) { score += 6; why.push('대형 우량주'); }
