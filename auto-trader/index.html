@@ -412,6 +412,14 @@ svg.chart{display:block;width:100%;height:210px;overflow:visible}
 .mode-badge.pause{color:#ffdda0;background:var(--warn-weak);border-color:rgba(245,179,50,.32)}
 .mode-badge.off{color:var(--muted);background:rgba(255,255,255,.04)}
 .mode-badge.sim{color:#bcd6ff;background:rgba(61,139,255,.12);border-color:rgba(61,139,255,.32)}
+.mode-badge.night{color:#cdd6ff;background:rgba(120,140,255,.12);border-color:rgba(120,140,255,.34)}
+.speed-note{margin-top:7px;font-size:11px;line-height:1.5;color:var(--muted)}
+.pool-badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:999px;white-space:nowrap}
+.pool-badge.safe{color:#9df0c4;background:var(--ok-weak);border:1px solid rgba(33,200,119,.28)}
+.pool-badge.risk{color:#ffc2a8;background:rgba(255,106,43,.12);border:1px solid rgba(255,106,43,.3)}
+tr.other-pool{opacity:.5}
+.src-badge.warn{color:#ffdda0;border-color:rgba(245,179,50,.32);background:var(--warn-weak)}
+.src-badge.night{color:#cdd6ff;border-color:rgba(120,140,255,.34);background:rgba(120,140,255,.1)}
 .src-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;padding:4.5px 9px;border-radius:8px;background:#0a1322;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .src-badge.real{color:#9df0c4;border-color:rgba(33,200,119,.3);background:var(--ok-weak)}
 .src-badge.sim{color:#bcd6ff;border-color:rgba(61,139,255,.3);background:rgba(61,139,255,.09)}
@@ -422,6 +430,10 @@ svg.chart{display:block;width:100%;height:210px;overflow:visible}
 .banner b{color:#fff}
 .banner .btn{margin-left:auto}
 .banner.ok{background:linear-gradient(120deg,rgba(33,200,119,.13),rgba(33,200,119,.03));border-color:rgba(33,200,119,.3);color:#b9f4d5}
+.banner.night{background:linear-gradient(120deg,rgba(120,140,255,.16),rgba(120,140,255,.03));border-color:rgba(120,140,255,.32);color:#d6ddff}
+.banner.night .ic{background:rgba(120,140,255,.16)}
+.banner.sim{background:linear-gradient(120deg,rgba(61,139,255,.16),rgba(61,139,255,.03));border-color:rgba(61,139,255,.32);color:#cfe0ff}
+.banner.sim .ic{background:rgba(61,139,255,.16)}
 .kpi .bar{height:5px;border-radius:99px;background:#1b2b43;overflow:hidden;margin-top:8px}
 .kpi .bar>i{display:block;height:100%;background:linear-gradient(90deg,#ff8a3d,#ff5a1f)}
 .kpi .d b{color:var(--text2)}
@@ -460,7 +472,8 @@ svg.chart{display:block;width:100%;height:210px;overflow:visible}
 .mini-note{font-size:11px;color:var(--muted2);line-height:1.55}
 .settings-cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;align-items:start}
 .stock-tbl table.tbl{min-width:0;width:100%}
-.stock-tbl th,.stock-tbl td{padding-left:7px;padding-right:7px;font-size:11.5px}
+.stock-tbl th,.stock-tbl td{padding-left:4px;padding-right:4px;font-size:11px}
+.stock-tbl .pool-badge{font-size:9.5px;padding:2px 5px;gap:3px}
 .stock-tbl td .cd{display:none}
 .stock-tbl .chip{padding:1.5px 5px;font-size:10px}
 .stock-tbl tr.fail td{opacity:.6}
@@ -623,7 +636,7 @@ table.tbl tfoot td .cd{color:var(--muted2)}
         <p class="page-sub" id="pageSub">실제 돈 없이, 실전과 똑같은 화면에서 AI가 실시간으로 매매합니다.</p>
       </div>
       <div class="topbar-right">
-        <div class="pill hide-m" id="marketPill"><span class="dot on"></span> KIS · 실시간 페이퍼</div>
+        <div class="pill hide-m" id="marketPill"><span class="dot on"></span> 정규장 09:00~15:30</div>
         <button class="pill" id="bridgePill" title="로컬 브리지 상태 확인"><span class="dot" id="bridgeDot"></span> <span id="bridgePillText">브리지 확인</span></button>
       </div>
     </div>
@@ -901,9 +914,10 @@ python trader.py --serve</div>
               </div>
 
               <div class="vdiv"></div>
-              <div class="sec-head"><span class="n">S</span> 현재 심사 현황 <span class="hint" id="scrCount">—</span></div>
+              <div class="sec-head"><span class="n">S</span> 성향별 종목 풀 · 심사 현황 <span class="hint" id="scrCount">—</span></div>
               <div class="scr-pair" id="scrPair"></div>
-              <div class="tbl-wrap scroll stock-tbl" style="margin-top:10px">
+              <div class="scroll-hint" style="margin-top:8px">표를 옆으로 밀면 판정·사유까지 보입니다 →</div>
+              <div class="tbl-wrap scroll stock-tbl" style="margin-top:6px">
                 <table class="tbl" id="scrTable">
                   <thead><tr><th>종목</th><th class="r">변동성</th><th class="r">영업익률</th><th class="r">부채</th><th class="r">유동</th><th class="r">이자보상</th><th class="c">판정</th></tr></thead>
                   <tbody></tbody>
@@ -921,7 +935,7 @@ python trader.py --serve</div>
               <div class="sec-head"><span class="n">D</span> 데이터·실행 옵션</div>
               <div class="stack" style="gap:8px;margin-top:10px">
                 <div class="switch-row">
-                  <div><div class="t">공개 시세 직접 조회</div><div class="s">브리지가 없을 때 브라우저에서 Yahoo 등 공개 시세를 먼저 시도합니다(휴대폰 브라우저는 대부분 차단 → 자동으로 시뮬 폴백)</div></div>
+                  <div><div class="t">공개 시세 직접 조회</div><div class="s">브리지가 없을 때 브라우저에서 공개 시세를 먼저 시도합니다. 수신되지 않으면 가짜 시세로 매매하지 않고 PC 브리지 연결을 안내합니다(휴대폰·GitHub Pages는 공개 시세 API가 CORS로 차단됨)</div></div>
                   <button class="switch on" id="swPub" role="switch" aria-checked="true" aria-label="공개 시세 직접 조회"></button>
                 </div>
                 <div class="switch-row">
@@ -933,7 +947,7 @@ python trader.py --serve</div>
                 <button class="btn sm danger" id="btnWipePaper">가상 계좌 초기화</button>
                 <button class="btn sm ghost" id="btnWipeReport">실전 기록 지우기</button>
               </div>
-              <div class="notice warn" style="margin-top:11px"><div><b>참고</b> — 기준가는 2026-12-04 장 마감 무렵 공개 시세이고, 재무 수치는 2026년 12월 공개 자료를 요약한 스냅샷입니다. 미래 수익을 보장하지 않으며 투자 권유가 아닙니다.</div></div>
+              <div class="notice warn" style="margin-top:11px"><div><b>참고</b> — 종목 가격은 2026-12-04 한국거래소 종가, 재무 수치는 최근 공개 실적(TTM)을 요약한 스냅샷입니다. 🛡️ 안전형 8종목과 🔥 위험형 8종목은 서로 겹치지 않습니다. 미래 수익을 보장하지 않으며 투자 권유가 아닙니다.</div></div>
             </div>
           </div>
         </div>
@@ -994,6 +1008,65 @@ python trader.py --serve</div>
     return d;
   }
 
+  /* ---------------- 한국 정규장 시간 판별 (Asia/Seoul) --------------
+     브라우저 시간대와 무관하게 UTC+9로 계산한다.
+     정규장: 평일(월~금) 09:00 ~ 15:30, 주말·공휴일 제외. */
+  var KRX_HOLIDAYS = {
+    '2026-12-25': '성탄절',
+    '2026-12-31': '연말 휴장',
+    '2027-01-01': '신정',
+    '2027-02-06': '설날 연휴', '2027-02-07': '설날 연휴', '2027-02-08': '설날',
+    '2027-03-01': '삼일절',
+    '2027-05-05': '어린이날',
+    '2027-05-13': '부처님오신날',
+    '2027-06-06': '현충일',
+    '2027-08-15': '광복절',
+    '2027-09-14': '추석 연휴', '2027-09-15': '추석', '2027-09-16': '추석 연휴',
+    '2027-10-03': '개천절', '2027-10-09': '한글날',
+    '2027-12-25': '성탄절'
+  };
+  var MKT_OPEN_MIN = 9 * 60;
+  var MKT_CLOSE_MIN = 15 * 60 + 30;
+  function kstParts(ts) {
+    var d = new Date((ts == null ? Date.now() : ts) + 9 * 3600000);
+    var y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1, dy = d.getUTCDate();
+    var hh = d.getUTCHours(), mm = d.getUTCMinutes();
+    return {
+      y: y, m: mo, d: dy, dow: d.getUTCDay(), hh: hh, mm: mm,
+      key: y + '-' + pad2(mo) + '-' + pad2(dy),
+      hm: pad2(hh) + ':' + pad2(mm),
+      mins: hh * 60 + mm
+    };
+  }
+  function nextRegularOpen(fromKey) {
+    var base = new Date(fromKey + 'T00:00:00Z');
+    for (var i = 1; i <= 12; i++) {
+      var d = new Date(base.getTime() + i * 86400000);
+      var key = d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+      var dow = d.getUTCDay();
+      if (dow === 0 || dow === 6 || KRX_HOLIDAYS[key]) continue;
+      return key;
+    }
+    return '';
+  }
+  function marketState(ts) {
+    var k = kstParts(ts);
+    var holiday = KRX_HOLIDAYS[k.key];
+    var open = false, phase, reason;
+    if (k.dow === 0 || k.dow === 6) { phase = 'weekend'; reason = '주말 휴장'; }
+    else if (holiday) { phase = 'holiday'; reason = '휴장일 · ' + holiday; }
+    else if (k.mins < MKT_OPEN_MIN) { phase = 'pre'; reason = '장 시작 전'; }
+    else if (k.mins >= MKT_CLOSE_MIN) { phase = 'after'; reason = '장 마감'; }
+    else { phase = 'open'; reason = '정규장 진행 중'; open = true; }
+    var nextOpen = nextRegularOpen(k.key);
+    var nextText = nextOpen === k.key ? '오늘 09:00' : (nextOpen ? shortDate(nextOpen) + ' 09:00' : '다음 정규장');
+    return {
+      open: open, phase: phase, reason: reason, kst: k, nextOpen: nextOpen, nextText: nextText,
+      badge: '🌙 장 마감 · 정규장(09:00~15:30) 대기 중',
+      waitMsg: '장 마감 시간이라 신규 매매는 하지 않고 다음 정규장(평일 09:00)을 기다립니다'
+    };
+  }
+
   var toastTimer = null;
   function toast(msg, kind) {
     var t = $('#toast'); if (!t) return;
@@ -1013,26 +1086,43 @@ python trader.py --serve</div>
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
   }
 
-  /* ---------------- 종목 · 재무 스냅샷 ---------------- */
-  var STOCKS = [
-    { code: '005930', name: '삼성전자', sector: '반도체', price: 188800, vol: 0.24, op: 10.9, debt: 24.6, cur: 258.0, icr: 96.0 },
-    { code: '000660', name: 'SK하이닉스', sector: '반도체', price: 1253000, vol: 0.38, op: 34.2, debt: 51.3, cur: 178.0, icr: 42.0 },
-    { code: '128940', name: '한미약품', sector: '제약', price: 477000, vol: 0.36, op: 9.1, debt: 88.4, cur: 112.0, icr: 5.8 },
-    { code: '005380', name: '현대차', sector: '자동차', price: 269500, vol: 0.25, op: 9.8, debt: 178.2, cur: 132.0, icr: 14.2 },
-    { code: '000270', name: '기아', sector: '자동차', price: 97900, vol: 0.27, op: 11.6, debt: 92.1, cur: 143.0, icr: 26.0 },
-    { code: '035420', name: 'NAVER', sector: '인터넷', price: 162200, vol: 0.30, op: 18.4, debt: 62.7, cur: 118.0, icr: 18.5 },
-    { code: '035720', name: '카카오', sector: '인터넷', price: 30450, vol: 0.41, op: 4.2, debt: 131.5, cur: 94.0, icr: 3.1 },
-    { code: '068270', name: '셀트리온', sector: '바이오', price: 218000, vol: 0.33, op: 21.5, debt: 26.8, cur: 246.0, icr: 55.0 },
-    { code: '373220', name: 'LG에너지솔루션', sector: '2차전지', price: 310500, vol: 0.34, op: 2.4, debt: 99.6, cur: 108.0, icr: 4.4 },
-    { code: '005490', name: 'POSCO홀딩스', sector: '철강', price: 260500, vol: 0.29, op: 6.8, debt: 74.5, cur: 168.0, icr: 8.9 },
+  /* ---------------- 종목 · 재무 스냅샷 ----------------
+     성향별 종목 풀을 완전히 분리한다.
+       🛡️ 안전형  : 대형 우량주 8종목 (일 변동성 1.2~2.1%)
+       🔥 위험형  : 고변동성·모멘텀 8종목 (일 변동성 3.0~5.5%)
+     두 풀은 서로 겹치지 않으므로 같은 종목이 두 성향에서 동시에 매수될 수 없다.
+     가격은 2026-12-04 한국거래소 종가, 재무 지표는 최근 공개 실적(TTM) 기준. */
+  var BASE_DATE = '2026-12-04';
+  var SAFE_POOL = [
+    { code: '005930', name: '삼성전자', sector: '반도체', price: 188800, vol: 0.30, op: 46.1, debt: 2.8, cur: 309.8, icr: 96.0 },
+    { code: '005380', name: '현대차', sector: '자동차', price: 269500, vol: 0.27, op: 5.2, debt: 135.4, cur: 136.3, icr: 14.2 },
+    { code: '000270', name: '기아', sector: '자동차', price: 97900, vol: 0.28, op: 7.0, debt: 3.2, cur: 156.3, icr: 26.0 },
     { code: '105560', name: 'KB금융', sector: '금융', price: 149300, vol: 0.24, op: null, debt: null, cur: null, icr: null, financial: true },
-    { code: '247540', name: '에코프로비엠', sector: '2차전지', price: 194000, vol: 0.52, op: 3.1, debt: 118.7, cur: 87.0, icr: 3.4 },
-    { code: '207940', name: '삼성바이오로직스', sector: '바이오', price: 1314000, vol: 0.31, op: 30.1, debt: 38.9, cur: 204.0, icr: 28.0 },
-    { code: '051910', name: 'LG화학', sector: '화학', price: 221000, vol: 0.33, op: 4.9, debt: 182.4, cur: 96.0, icr: 3.2 },
-    { code: '034020', name: '두산에너빌리티', sector: '기계', price: 49500, vol: 0.44, op: 4.1, debt: 154.8, cur: 91.0, icr: 2.6 }
+    { code: '055550', name: '신한지주', sector: '금융', price: 87200, vol: 0.24, op: null, debt: null, cur: null, icr: null, financial: true },
+    { code: '035420', name: 'NAVER', sector: '인터넷', price: 162200, vol: 0.30, op: 16.0, debt: 17.3, cur: 147.2, icr: 18.5 },
+    { code: '033780', name: 'KT&G', sector: '필수소비재', price: 170500, vol: 0.20, op: 22.1, debt: 21.4, cur: 222.2, icr: 30.0 },
+    { code: '017670', name: 'SK텔레콤', sector: '통신', price: 70200, vol: 0.22, op: 10.1, debt: 64.4, cur: 111.7, icr: 6.5 }
   ];
+  var RISK_POOL = [
+    { code: '000660', name: 'SK하이닉스', sector: '반도체', price: 1253000, vol: 0.68, op: 74.5, debt: 5.9, cur: 311.5, icr: 42.0 },
+    { code: '128940', name: '한미약품', sector: '제약', price: 477000, vol: 0.62, op: 15.7, debt: 25.0, cur: 175.9, icr: 5.8 },
+    { code: '247540', name: '에코프로비엠', sector: '2차전지', price: 89100, vol: 0.78, op: 4.1, debt: 139.4, cur: 74.3, icr: 2.1 },
+    { code: '034020', name: '두산에너빌리티', sector: '기계', price: 49500, vol: 0.60, op: 5.3, debt: 64.9, cur: 99.7, icr: 1.6 },
+    { code: '277810', name: '레인보우로보틱스', sector: '로봇', price: 512000, vol: 0.86, op: -7.6, debt: 0.3, cur: 1087.2, icr: null },
+    { code: '196170', name: '알테오젠', sector: '바이오', price: 183000, vol: 0.72, op: 53.0, debt: 1.0, cur: 580.4, icr: 90.0 },
+    { code: '012450', name: '한화에어로스페이스', sector: '방산', price: 721000, vol: 0.56, op: 11.2, debt: 88.2, cur: 99.8, icr: 7.0 },
+    { code: '267260', name: 'HD현대일렉트릭', sector: '전기장비', price: 528000, vol: 0.74, op: 25.5, debt: 7.5, cur: 128.7, icr: 45.0 }
+  ];
+  SAFE_POOL.forEach(function (s) { s.pool = 'safe'; });
+  RISK_POOL.forEach(function (s) { s.pool = 'aggressive'; });
+  var STOCKS = SAFE_POOL.concat(RISK_POOL);
+  var POOLS = { safe: SAFE_POOL, aggressive: RISK_POOL };
+  function poolOf(profile) { return POOLS[profile === 'aggressive' ? 'aggressive' : 'safe']; }
   var STK = {};
   STOCKS.forEach(function (s) { STK[s.code] = s; });
+
+  /* 최근 40거래일 실제 종가 흐름 (2026-12-04까지) — 실시간 모드에서 AI가 실제 추세·RSI를 바로 읽도록 씨앗으로 쓴다. */
+  var HIST0 = {"005930":[250500,232000,232000,210000,215500,218000,211500,223500,214500,215500,213000,222000,242000,232000,225000,229000,219500,218000,201500,188700,189900,198900,206000,208000,206000,196800,190300,194700,196900,183100,177500,189400,170700,171300,179100,191700,193200,195500,201000,188800],"005380":[320000,315000,313500,295500,312000,326000,310000,309500,301500,295500,288000,290500,296000,292500,282000,287000,277500,283500,293500,279500,271500,275000,272500,266500,269500,265500,259000,267000,267500,255000,247500,275000,269500,259000,269000,282000,280000,273500,280000,269500],"000270":[108100,108300,108600,105900,110200,116000,112400,110500,108800,106900,105100,106500,107900,108300,95600,95700,96600,95800,100800,100300,97000,96100,94600,93600,94600,95000,92100,92200,91500,88200,86400,95600,96000,93700,94700,99000,98700,98200,99000,97900],"105560":[162800,162400,159200,156700,160000,162700,160900,160600,158200,153000,147200,147600,154000,156800,155500,153400,151400,151500,157000,151000,150900,152700,153300,151800,159000,161600,156800,156400,152900,152400,143700,151400,148100,145300,145000,145400,150100,148300,150500,149300],"055550":[100500,99700,95000,94200,93400,93300,91800,91700,90300,88100,85500,85800,87800,88500,89600,86800,85600,86300,88700,86700,85800,85500,85700,85000,89800,90700,87500,87000,85600,86200,82300,86600,85100,84700,83900,85400,87500,87500,87900,87200],"035420":[180500,178000,179400,173600,180000,182900,178000,179500,176400,173600,174200,174300,178000,174900,172300,175400,169000,170800,184900,190200,187100,193000,194300,181800,172500,172900,170000,170300,168300,161600,150000,156100,159000,160200,163400,164200,164600,166200,169600,162200],"033780":[180200,181400,181800,189000,190500,193100,194000,194000,193800,189400,188900,186700,188100,193100,196200,192600,192700,192000,194200,189900,182400,175700,173100,171400,176000,180900,181700,182000,182500,181000,178800,183700,183200,179500,176200,173900,171500,170400,168800,170500],"017670":[79700,80000,81900,78800,78400,78500,77300,77300,76200,74500,72100,73500,78000,76600,75400,75900,74300,77400,77500,77700,77400,81500,82700,81500,83900,83900,82900,82600,80200,69700,64600,67200,66500,64500,65200,67400,67100,69300,71100,70200],"000660":[1605000,1443000,1419000,1262000,1272000,1277000,1223000,1294000,1223000,1277000,1275000,1341000,1487000,1526000,1418000,1472000,1398000,1396000,1264000,1132000,1136000,1212000,1277000,1254000,1216000,1120000,1098000,1144000,1183000,1113000,1085000,1158000,1030000,1053000,1110000,1237000,1260000,1291000,1337000,1253000],"128940":[474500,453000,404500,386000,397500,389500,378500,379500,370500,361500,352500,350500,369500,388500,415000,422500,413000,423500,465000,467000,475000,483500,509000,473000,465500,446500,448500,438500,422000,449500,436000,457000,466500,466500,491000,494000,491000,494000,491500,477000],"247540":[115600,113200,116500,105900,106900,115800,105200,108700,98200,92800,89600,94600,97500,92000,90900,92100,87600,97200,89700,83100,75900,82500,91900,89900,90800,86000,84700,85500,86700,82700,79400,88400,84300,81100,92000,95000,93200,91400,95400,89100],"034020":[71500,70200,69400,63300,64600,66600,62800,63500,61600,59400,57600,58900,61400,56700,54800,55700,52200,52700,49300,44700,43350,46950,47350,47200,46850,44900,42600,43050,43800,40750,39700,42850,40000,40500,43900,46800,48500,48700,54700,49500],"277810":[391000,383500,381500,345500,352500,378000,371500,374000,365000,352500,347500,351500,404500,378000,363000,362500,348000,347000,334500,321000,302500,325000,348000,345500,363500,358500,339000,407000,425500,408000,402000,472000,463500,467000,531000,573000,584000,567000,596000,512000],"196170":[231500,224500,224500,213500,234000,239000,231000,240000,231000,224500,218500,218500,223000,220000,211500,213000,213500,204000,211500,200500,168400,176300,183500,177400,176200,171700,173000,170900,172700,174400,168500,159700,169600,170300,186300,193800,190800,189800,193600,183000],"012450":[862000,839000,842000,824000,888000,905000,799000,814000,811000,792000,760000,768000,787000,760000,696000,740000,740000,735000,680000,660000,639000,659000,659000,654000,641000,649000,623000,632000,631000,605000,575000,628000,633000,627000,663000,679000,689000,695000,751000,721000],"267260":[582000,560000,543000,487000,516000,525000,487500,499000,490000,470000,447000,450000,462500,440500,424500,446500,439000,438500,401500,366500,356000,394000,405000,421000,416000,401000,378500,382500,415500,386500,377500,400000,383000,387500,418500,453000,480000,493000,592000,528000]};
 
   /* ---------------- 매매 성향 프로필 (🛡️ 안전형 / 🔥 위험형) ----------------
      settings : 자본·비중·익절·손절 등 리스크 규칙
@@ -1045,7 +1135,7 @@ python trader.py --serve</div>
       entryName: '우량주 추세 매수',
       desc: '재무가 튼튼한 우량주만, 추세를 확인하고 눌림목에서 분할 매수합니다.',
       settings: { capital: 10000000, posPct: 20, maxPos: 5, tp: 10, tpPart: 50, trail: 7, hard: 6, daily: 2.5, fee: 0.015, tickSec: 5 },
-      criteria: { maxDebt: 120, minCur: 120, minIcr: 3, requireOp: true, excludeFin: false },
+      criteria: { maxDebt: 150, minCur: 110, minIcr: 3, requireOp: true, excludeFin: false },
       entry: { rsiLow: 35, rsiHigh: 62, chase: 6, requireTrend: true, marketHalt: -1.0, dayDrop: -3.0, volBonus: 0, volMin: 33, baseNeed: 3 }
     },
     aggressive: {
@@ -1252,31 +1342,34 @@ python trader.py --serve</div>
 
   /* ---------------- 스크리너 (성향별 재무 기준) ---------------- */
   function volDay(s) { return (s && isFinite(s.vol)) ? s.vol / Math.sqrt(252) * 100 : null; }
-  function screenStocks(profile) {
-    var c = profCriteria(profile || S.paperProfile);
-    return STOCKS.map(function (s) {
-      var fails = [], passes = [];
-      if (s.financial) {
-        if (c.excludeFin) {
-          fails.push('금융업 — 제조업 기준 적용 불가');
-        } else {
-          passes.push('금융업 — 별도 기준(지표 면제)');
-        }
+  function screenOne(s, profile) {
+    var c = profCriteria(profile);
+    var fails = [], passes = [];
+    if (s.financial) {
+      if (c.excludeFin) {
+        fails.push('금융업 — 제조업 기준 적용 불가');
       } else {
-        if (c.requireOp) {
-          if (s.op === null) fails.push('영업이익 확인 불가');
-          else if (s.op <= 0) fails.push('영업이익 적자');
-          else passes.push('영업이익률 ' + s.op.toFixed(1) + '%');
-        } else if (s.op !== null && s.op < -15) {
-          fails.push('영업이익률 ' + fmt2(s.op) + '% 극단 적자');
-        }
-        if (s.debt !== null && s.debt > c.maxDebt) fails.push('부채비율 ' + fmt2(s.debt) + '%');
-        if (s.cur !== null && s.cur < c.minCur) fails.push('유동비율 ' + fmt2(s.cur) + '%');
-        if (s.icr !== null && s.icr < c.minIcr) fails.push('이자보상 ' + fmt2(s.icr) + '배');
-        if (!fails.length) passes.push('재무 3지표 통과');
+        passes.push('금융업 — 별도 기준(지표 면제)');
       }
-      return { stock: s, pass: fails.length === 0, reason: fails.length ? fails.join(' · ') : passes.join(' · ') };
-    });
+    } else {
+      if (c.requireOp) {
+        if (s.op === null) fails.push('영업이익 확인 불가');
+        else if (s.op <= 0) fails.push('영업이익 적자');
+        else passes.push('영업이익률 ' + s.op.toFixed(1) + '%');
+      } else if (s.op !== null && s.op < -15) {
+        fails.push('영업이익률 ' + fmt2(s.op) + '% 극단 적자');
+      }
+      if (s.debt !== null && s.debt > c.maxDebt) fails.push('부채비율 ' + fmt2(s.debt) + '%');
+      if (s.cur !== null && s.cur < c.minCur) fails.push('유동비율 ' + fmt2(s.cur) + '%');
+      if (s.icr !== null && s.icr < c.minIcr) fails.push('이자보상 ' + fmt2(s.icr) + '배');
+      if (!fails.length) passes.push('재무 3지표 통과');
+    }
+    return { stock: s, pass: fails.length === 0, reason: fails.length ? fails.join(' · ') : passes.join(' · ') };
+  }
+  /* 성향별 심사는 그 성향의 전용 풀 안에서만 한다 — 다른 성향 종목은 후보에 오르지 않는다. */
+  function screenStocks(profile) {
+    var key = profile === 'aggressive' ? 'aggressive' : 'safe';
+    return poolOf(key).map(function (s) { return screenOne(s, key); });
   }
   function passedCodes(profile) {
     return screenStocks(profile || S.paperProfile).filter(function (r) { return r.pass; }).map(function (r) { return r.stock.code; });
@@ -1286,32 +1379,40 @@ python trader.py --serve</div>
     var edit = S.editProfile;
     var rows = screenStocks(edit);
     var pass = rows.filter(function (r) { return r.pass; }).length;
-    $('#scrCount').textContent = profOf(edit).emoji + ' ' + pass + ' / ' + rows.length + '종목 통과';
+    var P = profOf(edit);
+    $('#scrCount').textContent = P.emoji + ' ' + pass + ' / ' + rows.length + '종목 통과';
     $('#scrCount').className = 'chip ' + (pass ? 'ok' : 'bad');
     var pair = $('#scrPair');
     if (pair) {
       pair.innerHTML = PROFILE_ORDER.map(function (k) {
         var n = screenStocks(k).filter(function (r) { return r.pass; }).length;
-        return '<span class="sp ' + (k === edit ? 'on' : '') + '">' + profOf(k).emoji + ' ' + profOf(k).label + ' <b>' + n + '</b>종목</span>';
-      }).join('');
+        return '<span class="sp ' + (k === edit ? 'on' : '') + '">' + profOf(k).emoji + ' ' + profOf(k).label + ' 풀 <b>' + n + '</b>/' + poolOf(k).length + '종목</span>';
+      }).join('') + '<span class="sp note">두 풀은 서로 겹치지 않습니다</span>';
     }
-    body.innerHTML = rows.map(function (r) {
-      var s = r.stock;
+    /* 전체 16종목을 보여 주되, 지금 편집 중인 성향의 풀만 심사하고 나머지는 '다른 풀'로 표시한다. */
+    body.innerHTML = STOCKS.map(function (s) {
+      var mine = s.pool === edit;
+      var r = screenOne(s, s.pool);
       var v = volDay(s);
-      var vcls = v === null ? '' : (v >= 2.6 ? 'hot' : (v >= 2.0 ? 'warm' : 'cool'));
-      return '<tr class="' + (r.pass ? '' : 'fail') + '">' +
-        '<td><span class="nm">' + esc(s.name) + '</span><span class="cd">' + s.code + '</span></td>' +
+      var vcls = v === null ? '' : (v >= 4.6 ? 'hot' : (v >= 3.0 ? 'warm' : 'cool'));
+      var poolBadge = s.pool === 'safe'
+        ? '<span class="pool-badge safe">🛡️ 안전형 풀</span>'
+        : '<span class="pool-badge risk">🔥 위험형 풀</span>';
+      return '<tr class="' + (mine ? (r.pass ? '' : 'fail') : 'other-pool') + '">' +
+        '<td><span class="nm">' + esc(s.name) + '</span><span class="cd">' + s.code + '</span><br>' + poolBadge + '</td>' +
         '<td class="r"><span class="vol ' + vcls + '">' + (v === null ? '—' : '±' + fmt2(v) + '%') + '</span></td>' +
         '<td class="r">' + (s.op === null ? '—' : fmt2(s.op) + '%') + '</td>' +
         '<td class="r">' + (s.debt === null ? '—' : fmt2(s.debt) + '%') + '</td>' +
         '<td class="r">' + (s.cur === null ? '—' : fmt2(s.cur) + '%') + '</td>' +
-        '<td class="r">' + (s.icr === null ? '—' : fmt2(s.icr) + '배') + '</td>' +
-        '<td class="c">' + (r.pass ? '<span class="chip ok">통과</span>' : '<span class="chip bad" title="' + esc(r.reason) + '">제외</span>') + '</td>' +
+        '<td class="r">' + (s.icr === null ? (s.op !== null && s.op < 0 ? '적자' : '—') : fmt2(s.icr) + '배') + '</td>' +
+        '<td class="c">' + (mine
+          ? (r.pass ? '<span class="chip ok">통과</span>' : '<span class="chip bad" title="' + esc(r.reason) + '">제외</span>')
+          : '<span class="chip neutral" title="' + esc(P.label) + ' 후보가 아닙니다 (' + (s.pool === 'safe' ? '안전형' : '위험형') + ' 전용 풀 · ' + esc(r.reason) + ')">다른 풀</span>') +
+        '</td>' +
         '</tr>';
     }).join('');
-    $('#scrFoot').textContent = pass
-      ? profOf(edit).label + ' 기준 ' + pass + '종목이 통과했습니다. AI는 이 중 매수 신호가 나온 종목만 담습니다.'
-      : '통과 종목이 없습니다. 재무 기준을 완화하면 매매 대상이 생깁니다.';
+    $('#scrFoot').textContent = P.label + ' 후보는 ' + poolOf(edit).length + '종목 중 ' + pass + '종목이 통과했습니다. ' +
+      'AI는 이 풀 안에서만 매수 신호를 찾고, ' + (edit === 'safe' ? '🔥 위험형' : '🛡️ 안전형') + ' 풀 종목은 사지 않습니다.';
   }
 
   /* ---------------- 설정 바인딩 (성향별 독립 편집) ---------------- */
@@ -1568,12 +1669,11 @@ python trader.py --serve</div>
     var p = acc.prices[code];
     if (!p || !isFinite(p.price)) {
       var st = STK[code] || { price: 50000, vol: 0.3 };
-      var gap = (Math.random() - 0.5) * 0.008;
       p = acc.prices[code] = {
         ref: st.price,
-        price: Math.max(100, Math.round(st.price * (1 + gap))),
+        price: st.price,
         prevClose: st.price,
-        hist: [],
+        hist: (HIST0[code] || []).slice(-40),
         ts: Date.now()
       };
     }
@@ -1608,7 +1708,8 @@ python trader.py --serve</div>
       if (!S.publicQuotes) return resolve(null);
       try {
         if (!quoteWorker) {
-          var src = "self.onmessage=async function(e){var codes=e.data,out={};for(var i=0;i<codes.length;i++){var c=codes[i];try{var r=await fetch('https://query1.finance.yahoo.com/v8/finance/chart/'+c+'.KS?range=1d&interval=5m',{cache:'no-store'});if(!r.ok)continue;var j=await r.json();var m=j.chart&&j.chart.result&&j.chart.result[0]&&j.chart.result[0].meta;if(!m)continue;var pr=m.regularMarketPrice;var pc=m.chartPreviousClose||m.previousClose||pr;if(pr>0)out[c]={price:pr,prev_close:pc};}catch(err){}}postMessage(out);};";
+          /* 코스피(.KS) → 코스닥(.KQ) 순서로 시도하고, 시세 시각(regularMarketTime)도 함께 돌려준다. */
+          var src = "self.onmessage=async function(e){var codes=e.data,out={};for(var i=0;i<codes.length;i++){var c=codes[i];var sf=['KS','KQ'];for(var k=0;k<sf.length;k++){try{var r=await fetch('https://query1.finance.yahoo.com/v8/finance/chart/'+c+'.'+sf[k]+'?range=1d&interval=5m',{cache:'no-store'});if(!r.ok)continue;var j=await r.json();var m=j.chart&&j.chart.result&&j.chart.result[0]&&j.chart.result[0].meta;if(!m)continue;var pr=m.regularMarketPrice;var pc=m.chartPreviousClose||m.previousClose||pr;if(pr>0){out[c]={price:pr,prev_close:pc,time:(m.regularMarketTime||0)*1000};break;}}catch(err){}}}postMessage(out);};";
           quoteWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
         }
         var done = false;
@@ -1620,26 +1721,40 @@ python trader.py --serve</div>
     });
   }
   var lastPublicTry = 0;
-  function fetchQuotes(codes, acc) {
-    if (!codes.length) return Promise.resolve({ src: 'sim', quotes: {} });
+  /* 실제 시세만 돌려준다. 가짜(sim·mock) 시세는 'real:false'로 알리고 절대 매매에 쓰지 않는다. */
+  function fetchQuotes(codes, acc, opts) {
+    opts = opts || {};
+    if (!codes.length) return Promise.resolve({ src: 'none', real: false, quotes: {} });
     if (S.bridge.available) {
       return api('/api/quotes?symbols=' + codes.join(',')).then(function (j) {
-        if (j && j.ok && j.quotes && Object.keys(j.quotes).length) {
-          var src = j.source === 'kis' ? 'kis' : (j.source === 'mock' ? 'mock' : (j.source === 'yahoo' ? 'yahoo' : 'sim'));
-          return { src: src, quotes: j.quotes };
-        }
-        return { src: 'sim', quotes: {} };
-      }).catch(function () { return { src: 'sim', quotes: {} }; });
+        var quotes = {}, src = '';
+        Object.keys((j && j.quotes) || {}).forEach(function (code) {
+          var q = j.quotes[code]; if (!q || !(q.price > 0)) return;
+          var s = String(q.source || j.source || '');
+          if (s !== 'kis' && s !== 'yahoo') return;      // mock·sim = 가짜 시세 → 제외
+          quotes[code] = { price: q.price, prev_close: q.prev_close };
+          if (s === 'kis') src = 'kis'; else if (!src) src = 'yahoo';
+        });
+        var got = Object.keys(quotes).length;
+        return { src: got ? src : 'none', real: got > 0, quotes: quotes };
+      }).catch(function () { return { src: 'none', real: false, quotes: {} }; });
     }
     var now = Date.now();
     if (S.publicQuotes && now - lastPublicTry > 30000) {
       lastPublicTry = now;
       return workerQuotes(codes).then(function (q) {
-        if (q) return { src: 'yahoo', quotes: q };
-        return { src: 'sim', quotes: {} };
+        if (!q) return { src: 'none', real: false, quotes: {} };
+        var quotes = {}, stale = 0;
+        Object.keys(q).forEach(function (code) {
+          var item = q[code]; if (!item || !(item.price > 0)) return;
+          if (opts.open && item.time && (Date.now() - item.time) > 30 * 60000) { stale += 1; return; }
+          quotes[code] = { price: item.price, prev_close: item.prev_close };
+        });
+        var got = Object.keys(quotes).length;
+        return { src: got ? 'yahoo' : (stale ? 'stale' : 'none'), real: got > 0, quotes: quotes };
       });
     }
-    return Promise.resolve({ src: 'sim', quotes: {} });
+    return Promise.resolve({ src: 'none', real: false, quotes: {} });
   }
   function applyQuotes(acc, quotes) {
     Object.keys(quotes || {}).forEach(function (code) {
@@ -1838,16 +1953,16 @@ python trader.py --serve</div>
       var score = 0, notes = [], good = [];
 
       if (en.requireTrend) {
-        if (upTrend) { score += 2; good.push('10/30틱 정배열'); }
+        if (upTrend) { score += 2; good.push('10/30선 정배열'); }
         else { score -= 2; notes.push('추세선 아래'); }
       } else if (upTrend) { score += 1; good.push('단기 추세 상승'); }
 
       if (!en.requireTrend) {
-        // 위험형: 직전 3~5틱 고점 돌파면 강한 매수 신호
+        // 위험형: 직전 고점을 넘어서면 강한 매수 신호
         var hi5 = hist.length >= 6 ? Math.max.apply(null, hist.slice(-6, -1)) : p.price;
-        if (p.price > hi5 * 1.002) { score += 2; good.push('3~5틱 변동성 돌파'); }
-        else if (chg5 > 0.2) { score += 1; good.push('5틱 +' + fmt2(chg5) + '%'); }
-      } else if (chg5 > 0.12) { score += 1; good.push('5틱 +' + fmt2(chg5) + '%'); }
+        if (p.price > hi5 * 1.002) { score += 2; good.push('직전 고점 돌파'); }
+        else if (chg5 > 0.2) { score += 1; good.push('단기 +' + fmt2(chg5) + '%'); }
+      } else if (chg5 > 0.12) { score += 1; good.push('단기 +' + fmt2(chg5) + '%'); }
 
       if (r !== null) {
         if (r >= en.rsiLow && r <= en.rsiHigh) { score += 1; good.push('RSI ' + Math.round(r)); }
@@ -1940,22 +2055,47 @@ python trader.py --serve</div>
     var pf = profile || S.paperProfile;
     var acc = S.paperAccs[pf];
     if (!acc || acc.phase !== 'running' || acc.busy) return;
-    var cfg = profSettings(pf);
-    acc.busy = true;
-    var big = acc.simSpeed === 'simday';
+    var mkt = marketState();
+    var replay = acc.simSpeed === 'simday';
     var codes = passedCodes(pf);
     acc.positions.forEach(function (p) { if (codes.indexOf(p.code) < 0) codes.push(p.code); });
-    if (!codes.length) codes = STOCKS.slice(0, 5).map(function (s) { return s.code; });
-    var useCodes = big ? STOCKS.map(function (s) { return s.code; }) : codes;
-    fetchQuotes(useCodes, acc).then(function (res) {
-      acc.src = res.src;
-      if (res.src !== 'sim') applyQuotes(acc, res.quotes);
-      var simAll = res.src !== 'kis' && res.src !== 'yahoo';
-      if (simAll || res.src === 'mock') {
-        useCodes.forEach(function (code) { simTick(acc, code, big); });
+    if (!codes.length) codes = poolOf(pf).slice(0, 5).map(function (s) { return s.code; });
+
+    /* 실시간 모드 + 장외 → 매매 없이 최근 종가 평가만 (가짜 가격으로 체결 금지) */
+    if (!replay && !mkt.open) { closedTick(acc, pf, mkt, codes); return; }
+
+    acc.busy = true;
+    var big = replay;
+    var useCodes = replay ? codes.concat(poolOf(pf).map(function (s) { return s.code; })) : codes;
+    useCodes = useCodes.filter(function (c, i) { return useCodes.indexOf(c) === i; });
+    fetchQuotes(useCodes, acc, { open: mkt.open }).then(function (res) {
+      if (replay) {
+        /* 🧪 가상 장중 체험: 최근 종가(실시세가 있으면 그것)를 기준으로 시뮬레이션 */
+        if (res.real) applyQuotes(acc, res.quotes);
+        useCodes.forEach(function (code) { simTick(acc, code, true); });
+        acc.src = 'replay';
       } else {
-        // 실시세에서 빠진 종목은 시뮬로 채운다
-        useCodes.forEach(function (code) { if (!res.quotes[code]) simTick(acc, code, false); });
+        if (!res.real) {
+          /* 정규장인데 실제 시세가 없으면 절대 가짜로 매매하지 않고 안내만 남긴다 */
+          acc.src = 'needs-bridge';
+          acc.tick += 1;
+          acc.updatedAt = Date.now();
+          var nbKey = 'nobridge:' + mkt.kst.key;
+          if (acc.noticeKey !== nbKey) {
+            acc.noticeKey = nbKey;
+            pushFeed(acc, 'warn', '', '', '', '실시간 실제 주가 수신을 위해 PC 브리지(python trader.py --serve) 연결이 필요합니다 — 가짜 시세로는 매매하지 않습니다');
+          }
+          saveAccObj('paper', acc);
+          if (S.tab === 'paper' && S.paperProfile === pf) renderDesk('paper');
+          updateSide(); updatePills();
+          return;
+        }
+        applyQuotes(acc, res.quotes);
+        acc.src = res.src;
+        if (acc.noticeKey !== 'open:' + mkt.kst.key) {
+          acc.noticeKey = 'open:' + mkt.kst.key;
+          pushFeed(acc, 'scan', '', '', '', '정규장(평일 09:00~15:30)이 시작되었습니다 — 실제 시세로 AI 매매를 시작합니다');
+        }
       }
       useCodes.forEach(function (code) {
         var p = priceState(acc, code);
@@ -1979,14 +2119,46 @@ python trader.py --serve</div>
     }).then(function () { acc.busy = false; });
   }
 
-  function warmupHistory(acc) {
-    // 시작 직후에도 AI가 추세를 읽을 수 있도록 최근 흐름 40틱을 조용히 채운다(주문 없음)
+  /* 장 마감·주말·휴장일: 매매 없이 보유 종목만 최근 종가로 평가하고 다음 정규장을 기다린다. */
+  function closedTick(acc, pf, mkt, codes) {
+    var now = Date.now();
+    var waitKey = 'wait:' + mkt.kst.key + ':' + mkt.phase;
+    var needNotice = acc.noticeKey !== waitKey;
+    /* 1분에 한 번만 시세를 확인하고, 그 사이에는 화면만 갱신한다. */
+    if (!needNotice && acc.lastCloseAt && now - acc.lastCloseAt < 45000) {
+      if (S.tab === 'paper' && S.paperProfile === pf) renderDesk('paper');
+      return;
+    }
+    acc.lastCloseAt = now;
+    acc.busy = true;
+    fetchQuotes(codes.slice(), acc, { open: false }).then(function (res) {
+      if (res.real) { applyQuotes(acc, res.quotes); acc.src = 'close'; }
+      else acc.src = 'close-snapshot';
+      acc.tick += 1;
+      if (needNotice) {
+        acc.noticeKey = waitKey;
+        pushFeed(acc, 'warn', '', '', '', mkt.waitMsg + ' (' + mkt.reason + ') — 보유 종목은 최근 종가로 평가만 합니다');
+      }
+      var eq = equityOf(acc);
+      touchDay(acc, eq);
+      acc.updatedAt = Date.now();
+      saveAccObj('paper', acc);
+      if (S.tab === 'paper' && S.paperProfile === pf) renderDesk('paper');
+      updateSide(); updatePills();
+    }).catch(function () { /* ignore */ }).then(function () { acc.busy = false; });
+  }
+
+  function warmupHistory(acc, replay) {
+    /* 🧪 가상 장중 체험에서만 최근 흐름 40틱을 조용히 채운다(주문 없음).
+       실시간 모드에서는 실제 시세가 쌓일 때까지 지표를 만들지 않는다. */
+    if (!replay) return;
     var codes = passedCodes(acc.profile);
-    if (!codes.length) codes = STOCKS.slice(0, 6).map(function (x) { return x.code; });
+    if (!codes.length) codes = poolOf(acc.profile).slice(0, 6).map(function (x) { return x.code; });
     codes.forEach(function (code) {
       var p = priceState(acc, code);
+      var prev = p.hist.length ? p.hist[p.hist.length - 1] : p.price;
       for (var i = 0; i < 40; i++) { simTick(acc, code, false); p.hist.push(p.price); }
-      p.prevClose = p.hist.length > 1 ? p.hist[0] : p.price;
+      p.prevClose = prev;
     });
   }
   function startPaper() {
@@ -2003,8 +2175,13 @@ python trader.py --serve</div>
       acc.curve = [{ t: Date.now(), eq: cap, d: acc.dayKey }];
       acc.trades = []; acc.feed = []; acc.positions = []; acc.stats = { wins: 0, sells: 0, realized: 0 };
       if (acc.simSpeed === 'simday') { acc.simDate = dateKey(); acc.simNo = 1; }
-      warmupHistory(acc);
-      pushFeed(acc, 'scan', '', '', '', 'AI 자동매매 시작 (' + P.emoji + ' ' + P.label + ') — 시드 ' + fmt(cap) + '원, 재무 기준 통과 ' + passedCodes(acc.profile).length + '종목 감시');
+      warmupHistory(acc, acc.simSpeed === 'simday');
+      var mkt0 = marketState();
+      var where = acc.simSpeed === 'simday'
+        ? '🧪 가상 장중 체험(최근 종가 기준 시뮬)'
+        : (mkt0.open ? '실시간 정규장' : '장외 — ' + mkt0.reason + ', 정규장(평일 09:00) 대기');
+      acc.noticeKey = null; acc.lastCloseAt = 0;
+      pushFeed(acc, 'scan', '', '', '', 'AI 자동매매 시작 (' + P.emoji + ' ' + P.label + ') — ' + where + ' · 시드 ' + fmt(cap) + '원, 재무 기준 통과 ' + passedCodes(acc.profile).length + '종목 감시');
       acc.startedAt = Date.now();
     }
     acc.phase = 'running';
@@ -2012,7 +2189,8 @@ python trader.py --serve</div>
     startPaperLoop();
     paperTick(acc.profile);
     renderDesk('paper');
-    toast(P.label + ' 가상매매 AI를 시작했습니다');
+    var mkt1 = marketState();
+    toast(P.label + ' 가상매매 AI를 시작했습니다' + (acc.simSpeed === 'simday' ? ' (가상 장중 체험)' : mkt1.open ? '' : ' — 장외라 정규장까지 대기합니다'), mkt1.open || acc.simSpeed === 'simday' ? null : 'warn');
   }
   function onPaperRunBtn() {
     var acc = S.paper; if (!acc) return;
@@ -2115,7 +2293,7 @@ python trader.py --serve</div>
     h += '        <h2 class="ctrl-title">' + (live ? '연결한 계좌로, 진짜 주문을 냅니다' : '실전처럼 굴러가는 AI, 돈은 나가지 않습니다') + '</h2>';
     h += '        <p class="ctrl-sub">' + (live
       ? '가상매매와 똑같은 화면·같은 AI 규칙으로 한국투자증권 계좌에서 실제 주문이 나갑니다. 계좌를 연결해야 시작할 수 있습니다.'
-      : '시작을 누르면 AI가 재무가 튼튼한 종목을 골라 실시간 시세로 매수·분할 익절·트레일링·손절을 스스로 처리합니다.') + '</p>';
+      : '정규장(평일 09:00~15:30)에는 실제 시세로, 장 마감·주말에는 매매 없이 다음 장을 기다립니다. AI가 재무가 튼튼한 종목을 골라 매수·분할 익절·트레일링·손절을 스스로 처리합니다.') + '</p>';
     h += '      </div>';
     h += '      <div class="mode-badge off" id="' + m + '-runBadge"><span class="dot"></span> <span>대기 중</span></div>';
     h += '    </div>';
@@ -2138,7 +2316,8 @@ python trader.py --serve</div>
     h += '          <button class="btn sm ghost" id="' + m + '-reset" disabled>초기화</button>';
     h += '        </div>';
     if (!live) {
-      h += '        <div class="speed-row"><span>모드</span><div class="seg accent" id="' + m + '-modeSeg"><button data-mode="realtime">실시간</button><button data-mode="simday">가상 장중 1일=10초</button></div></div>';
+      h += '        <div class="speed-row"><span>모드</span><div class="seg accent" id="' + m + '-modeSeg"><button data-mode="realtime">🕒 실시간</button><button data-mode="simday">🧪 가상 장중 체험 (1일=10초)</button></div></div>';
+      h += '        <div class="speed-note">실시간 = 정규장(평일 09:00~15:30) 실제 시세로만 매매 · 가상 장중 체험 = 장 마감 뒤에도 최근 종가 기준으로 AI 매매 흐름을 연습</div>';
     } else {
       h += '        <div class="speed-row"><span>체결</span><div class="seg accent"><button class="on" type="button" disabled>브리지 · 실주문</button></div></div>';
     }
@@ -2232,10 +2411,11 @@ python trader.py --serve</div>
       $$('#' + m + '-modeSeg button').forEach(function (b) {
         b.addEventListener('click', function () {
           S.paper.simSpeed = b.dataset.mode;
+          S.paper.noticeKey = null; S.paper.lastCloseAt = 0;
           saveAccObj('paper', S.paper);
           if (S.paper.phase === 'running') { startPaperLoop(); paperTick(S.paperProfile); }
           renderDesk('paper');
-          toast(b.dataset.mode === 'simday' ? '가상 장중 모드 — 10초에 하루씩 진행합니다' : '실시간 모드 — 5초마다 시세를 봅니다');
+          toast(b.dataset.mode === 'simday' ? '🧪 가상 장중 체험 — 최근 종가 기준으로 10초에 하루씩 진행합니다' : '🕒 실시간 모드 — 정규장(평일 09:00~15:30)에 실제 시세로만 매매합니다');
         });
       });
     }
@@ -2282,10 +2462,14 @@ python trader.py --serve</div>
   function setHTML(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
 
   function paperBadge(acc) {
+    var mkt = marketState();
     if (acc.phase === 'running') {
-      return acc.simSpeed === 'simday'
-        ? { cls: 'mode-badge run', txt: '가상 장중 · ' + (acc.simNo || 1) + '일차 진행 중' }
-        : { cls: 'mode-badge run', txt: '실시간 감시 중' };
+      if (acc.simSpeed === 'simday') {
+        return { cls: 'mode-badge sim', txt: '🧪 가상 장중 체험 (장외 시뮬)' + (acc.simNo ? ' · ' + acc.simNo + '일차' : '') };
+      }
+      if (!mkt.open) return { cls: 'mode-badge night', txt: mkt.badge };
+      if (acc.src === 'needs-bridge') return { cls: 'mode-badge pause', txt: '⚠️ 실시간 시세 미수신 — 매매 대기' };
+      return { cls: 'mode-badge run', txt: '실시간 감시 중 · 정규장' };
     }
     if (acc.phase === 'paused') return { cls: 'mode-badge pause', txt: '일시정지' };
     return { cls: 'mode-badge off', txt: '대기 중' };
@@ -2299,8 +2483,21 @@ python trader.py --serve</div>
     if (src === 'kis') return { cls: 'src-badge real', txt: '실제 시세 연동 · KIS 현재가' };
     if (src === 'yahoo') return { cls: 'src-badge real', txt: '공개 시세 · Yahoo Finance' };
     if (src === 'mock') return { cls: 'src-badge sim', txt: 'MOCK 시세 · 브리지' };
-    if (src === 'bridge-sim') return { cls: 'src-badge sim', txt: '장외 · 실시간 시뮬' };
-    return { cls: 'src-badge sim', txt: '장외 · 실시간 시뮬 (기준가 흐름)' };
+    return { cls: 'src-badge sim', txt: '시세 대기' };
+  }
+  function srcLabelPaper(acc) {
+    if (!acc) return { cls: 'src-badge', txt: '시세 —' };
+    if (acc.simSpeed === 'simday') return { cls: 'src-badge sim', txt: '🧪 가상 체험 · 최근 종가(' + BASE_DATE + ') 기준' };
+    var mkt = marketState();
+    if (!mkt.open) {
+      return acc.src === 'close'
+        ? { cls: 'src-badge night', txt: '최근 종가 평가 · 장 마감 (매매 없음)' }
+        : { cls: 'src-badge night', txt: '최근 종가(' + BASE_DATE + ') 평가 · 장 마감 (매매 없음)' };
+    }
+    if (acc.src === 'kis') return { cls: 'src-badge real', txt: '실제 시세 · KIS 현재가' };
+    if (acc.src === 'yahoo') return { cls: 'src-badge real', txt: '공개 시세 · Yahoo Finance' };
+    if (acc.src === 'needs-bridge' || acc.src === 'stale') return { cls: 'src-badge warn', txt: '실시간 시세 미수신 · PC 브리지 필요' };
+    return { cls: 'src-badge sim', txt: '시세 대기 · 브리지 확인 필요' };
   }
 
   function renderPaperDesk() {
@@ -2364,9 +2561,36 @@ python trader.py --serve</div>
     setText(m + '-kpiHoldSub', '현금 ' + Math.round(cashPct) + '% · 주식 ' + Math.round(100 - cashPct) + '%');
     var cb = $('#' + m + '-cashBar'); if (cb) cb.style.width = Math.round(cashPct) + '%';
 
-    var src = srcLabel(acc.src, false);
+    var src = srcLabelPaper(acc);
     var sb = $('#' + m + '-src'); if (sb) { sb.className = src.cls; sb.textContent = src.txt; }
-    setText(m + '-tickInfo', acc.phase === 'idle' ? '감시 대기' : ('점검 ' + acc.tick + '회 · ' + Math.max(3, cfg.tickSec) + '초 간격' + (acc.simSpeed === 'simday' ? ' (가상 장중)' : '')));
+    var mktNow = marketState();
+    var tickTxt;
+    if (acc.phase === 'idle') tickTxt = '감시 대기';
+    else if (acc.simSpeed === 'simday') tickTxt = '가상 ' + (acc.simNo || 1) + '일차 · 1일 = 10초 · 점검 ' + acc.tick + '회';
+    else if (!mktNow.open) tickTxt = mktNow.reason + ' · ' + mktNow.nextText + ' 개장 대기 · 매매 없음';
+    else if (acc.src === 'needs-bridge') tickTxt = '정규장 · 실제 시세 미수신 · 점검 ' + acc.tick + '회';
+    else tickTxt = '정규장 · 점검 ' + acc.tick + '회 · ' + Math.max(3, cfg.tickSec) + '초 간격';
+    setText(m + '-tickInfo', tickTxt);
+
+    /* 상태 배너 — 장외 대기 / 브리지 필요 / 가상 체험을 화면에 분명히 알린다 */
+    var bw = $('#' + m + '-bannerWrap');
+    if (bw) {
+      var bhtml = '';
+      if (acc.simSpeed === 'simday') {
+        bhtml = '<div class="banner sim"><span class="ic">🧪</span><div><b>가상 장중 체험 (장외 시뮬레이션)</b><br>실제 시세가 아니라 <b>최근 종가(' + BASE_DATE + ')</b>를 기준으로 10초에 하루씩 흉내 내는 연습 모드입니다. 실제 매매·실시간 시세와 혼동하지 마세요.</div></div>';
+      } else if (acc.phase === 'running' && !mktNow.open) {
+        bhtml = '<div class="banner night"><span class="ic">🌙</span><div><b>지금은 장 마감 시간입니다 (' + esc(mktNow.reason) + ').</b><br>신규 매매는 하지 않고 다음 정규장(' + esc(mktNow.nextText) + ')을 기다립니다. 보유 종목은 최근 종가로 평가만 표시합니다.<br>장 마감 뒤에도 AI 매수·익절·손절 흐름을 보시려면 <b>🧪 가상 장중 체험 (1일=10초)</b>을 눌러 주세요.</div></div>';
+      } else if (acc.phase === 'running' && mktNow.open && acc.src === 'needs-bridge') {
+        bhtml = '<div class="banner"><span class="ic">⚠️</span><div><b>실시간 실제 주가 수신을 위해 PC 브리지(python trader.py --serve) 연결이 필요합니다.</b><br>가짜 시세로 매매하지 않고 대기합니다. 브리지를 켜고 <b>설정 → 브리지 확인</b>을 누르면 실제 KIS/Yahoo 현재가로 매매합니다.</div><button class="btn primary" id="paper-bridgeBtn">브리지 확인</button></div>';
+      }
+      bw.innerHTML = bhtml;
+      var bb = $('#paper-bridgeBtn');
+      if (bb) bb.addEventListener('click', function () { probeBridge(true); setTab('settings'); });
+    }
+    var pill = $('#marketPill');
+    if (pill) {
+      pill.innerHTML = '<span class="dot ' + (mktNow.open ? 'on' : 'warn') + '"></span> ' + (mktNow.open ? '정규장 · ' + mktNow.kst.hm : '장 마감 · 정규장 09:00~15:30');
+    }
     setText(m + '-updated', acc.updatedAt ? ('업데이트 ' + new Date(acc.updatedAt).toLocaleTimeString('ko-KR', { hour12: false })) : '—');
 
     var meta = $('#' + m + '-capMeta');
@@ -2542,7 +2766,9 @@ python trader.py --serve</div>
       }).join('');
     }
     var foot = $('#' + m + '-scrFoot');
-    if (foot) foot.textContent = pass ? profOf(profile).emoji + ' ' + profOf(profile).label + ' 기준 ' + pass + '종목 통과 — AI는 이 중 신호가 나온 종목만 담습니다.' : '통과 종목이 없습니다. 설정에서 기준을 완화하세요.';
+    if (foot) foot.textContent = pass
+      ? profOf(profile).emoji + ' ' + profOf(profile).label + ' 전용 풀 ' + rows.length + '종목 중 ' + pass + '종목 통과 — AI는 이 중 신호가 나온 종목만 담고, 다른 성향 풀은 사지 않습니다.'
+      : '통과 종목이 없습니다. 설정에서 기준을 완화하세요.';
   }
 
   /* ---------------- 차트 ---------------- */
@@ -2877,6 +3103,11 @@ python trader.py --serve</div>
     if (d.running) { onLiveStopBtn(); return; }
     if (!d.connected) { setTab('settings'); toast('먼저 계좌를 연결하세요', 'warn'); return; }
     if (!S.bridge.available) { toast('브리지가 꺼져 있습니다', 'warn'); return; }
+    var mkt = marketState();
+    if (!mkt.open) {
+      toast('장 마감 시간입니다 (' + mkt.reason + ') — 정규장(' + mkt.nextText + ')에 시작하세요. 지금은 실주문이 나가지 않습니다', 'warn');
+      return;
+    }
     toast(profOf(S.liveProfile).label + ' 전략으로 실전 자동매매를 시작합니다…');
     api('/api/start', { method: 'POST', body: JSON.stringify({ capital: S.account.capital, profile: S.liveProfile }) })
       .then(function (j) {
@@ -3005,7 +3236,12 @@ python trader.py --serve</div>
         '      breakout_k: ' + (en.requireTrend ? 0.6 : 0.4),
         '      min_volume_ratio: ' + (en.requireTrend ? 1.1 : 0.8),
         '      market_weak_halt_pct: ' + (en.marketHalt == null ? 0 : en.marketHalt),
-        '      volatility_bonus: ' + (en.volBonus || 0)
+        '      volatility_bonus: ' + (en.volBonus || 0),
+        '    # ' + P.emoji + ' ' + P.label + ' 전용 풀 — 다른 성향과 겹치지 않는 ' + poolOf(k).length + '종목',
+        '    universe:',
+        poolOf(k).map(function (s) {
+          return '      - { code: "' + s.code + '", name: "' + s.name.replace(/"/g, '') + '", sector: "' + s.sector + '" }';
+        }).join('\n')
       ].join('\n');
     };
     var yaml = [
@@ -3130,7 +3366,8 @@ python trader.py --serve</div>
     var pnl = acc ? eq - acc.capital : 0;
     setHTML('sideEquity', fmt(eq) + '<span style="font-size:12px;color:#8698b7"> 원</span>');
     var mode = acc && acc.phase === 'running'
-      ? (profOf(acc.profile).emoji + ' ' + profOf(acc.profile).label + (acc.simSpeed === 'simday' ? ' 가상 장중' : ' 실시간 감시'))
+      ? (profOf(acc.profile).emoji + ' ' + profOf(acc.profile).label +
+        (acc.simSpeed === 'simday' ? ' 가상 장중 체험' : (marketState().open ? ' 실시간 감시' : ' 장외 대기')))
       : acc && acc.phase === 'paused' ? (profOf(acc.profile).label + ' 일시정지') : '가상매매 대기';
     setText('sideMode', mode);
     var dot = $('#sideDot'); if (dot) dot.className = 'dot' + (acc && acc.phase === 'running' ? ' run' : (acc && acc.phase === 'paused' ? ' warn' : ''));
