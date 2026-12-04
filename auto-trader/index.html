@@ -887,6 +887,7 @@ python trader.py --serve</div>
   var pct = function (v, d) { var x = isFinite(v) ? v : 0; return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d == null ? 1 : d) + '%'; };
   var signCls = function (n) { return n > 0 ? 'up' : n < 0 ? 'down' : 'flat'; };
   var signedWon = function (n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n)); };
+  var rateOf = function (v, cost) { return cost > 0 ? pct(v, 2) : '—'; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
   var pad2 = function (n) { return String(n).padStart(2, '0'); };
   var nowTime = function () { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); };
@@ -2062,9 +2063,9 @@ python trader.py --serve</div>
     if (sumBox) {
       sumBox.innerHTML =
         '<div class="hs"><div class="k">보유 종목 · 총 수량</div><div class="v">' + acc.positions.length + ' <small>종목</small></div><div class="s">' + fmt(totQty) + '주</div></div>' +
-        '<div class="hs"><div class="k">매수금액 합계</div><div class="v">' + fmt(totCost) + ' <small>원</small></div><div class="s">가중평균 평단 ' + fmt(avgCost) + '원</div></div>' +
+        '<div class="hs"><div class="k">매수금액 합계</div><div class="v">' + fmt(totCost) + ' <small>원</small></div><div class="s">가중평균 평단 ' + (totQty ? fmt(avgCost) + '원' : '—') + '</div></div>' +
         '<div class="hs"><div class="k">평가금액 합계</div><div class="v">' + fmt(totVal) + ' <small>원</small></div><div class="s">현재가 × 수량</div></div>' +
-        '<div class="hs sum-pnl"><div class="k">평가손익 합계 · 수익률</div><div class="v ' + signCls(totPnl) + '">' + signedWon(totPnl) + ' <small>원</small></div><div class="s ' + signCls(totR) + '">수익률 ' + pct(totR, 2) + '</div></div>';
+        '<div class="hs sum-pnl"><div class="k">평가손익 합계 · 수익률</div><div class="v ' + signCls(totPnl) + '">' + signedWon(totPnl) + ' <small>원</small></div><div class="s ' + signCls(totR) + '">수익률 ' + rateOf(totR, totCost) + '</div></div>';
     }
     if (foot) {
       foot.innerHTML = '<tr>' +
@@ -2073,7 +2074,7 @@ python trader.py --serve</div>
         '<td class="r">' + fmt(avgCost) + '</td>' +
         '<td class="r flat">—</td>' +
         '<td class="r ' + signCls(totPnl) + '">' + signedWon(totPnl) + '</td>' +
-        '<td class="r ' + signCls(totR) + '">' + pct(totR, 2) + '</td>' +
+        '<td class="r ' + signCls(totR) + '">' + rateOf(totR, totCost) + '</td>' +
         '<td class="r flat">—</td>' +
         '<td class="r flat">—</td>' +
         '</tr>';
