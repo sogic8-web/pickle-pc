@@ -959,7 +959,9 @@ python trader.py --serve</div>
   const LS_CRIT = 'kisTrader.criteria.v2';
   const LS_ACCT = 'kisTrader.account.v2';
   const LS_RUN = 'kisTrader.run.v2';
-  const BRIDGE_URL = 'http://127.0.0.1:8765';
+  // 브리지(python trader.py --serve)가 직접 서빙한 화면이면 같은 출처를 쓴다 → 브라우저 보안 제한 없음
+  const SERVED_BY_BRIDGE = !!document.querySelector('meta[name="kis-bridge"]');
+  const BRIDGE_URL = SERVED_BY_BRIDGE ? '' : 'http://127.0.0.1:8765';
   const RUN_DAYS = 90;
 
   const state = {
@@ -1959,6 +1961,8 @@ python trader.py --serve</div>
       bridge.available = false;
       bridge.status = null;
       bridge.lastError = r.error || (r.data && r.data.error) || '브리지 응답 없음';
+      // https 페이지에서 로컬 접근이 브라우저 정책으로 막힌 경우
+      bridge.blocked = !SERVED_BY_BRIDGE && location.protocol === 'https:';
     }
     renderBridge();
   }
@@ -1994,10 +1998,13 @@ python trader.py --serve</div>
     // 상태 카드
     const body = $('#bridgeBody');
     if (!bridge.available) {
+      const blocked = bridge.blocked;
       body.innerHTML =
-        '<div class="notice warn"><div><b>로컬 브리지가 꺼져 있습니다.</b><br>' +
-        'PC에서 <code class="inline">python trader.py --serve</code> 를 실행하면 이 창에서 바로 계좌 연결·예수금 조회·자동매매 시작이 됩니다.<br>' +
-        '<span style="opacity:.75">(' + (bridge.lastError === '연결 안 됨' ? '127.0.0.1:8765 응답 없음' : esc(bridge.lastError)) + ')</span></div></div>' +
+        '<div class="notice warn"><div><b>' + (blocked ? '브라우저가 내 PC(127.0.0.1) 접근을 막았습니다.' : '로컬 브리지가 꺼져 있습니다.') + '</b><br>' +
+        (blocked
+          ? '휴대폰·PC 브라우저는 https 화면에서 127.0.0.1 로의 접근을 기본 차단합니다.<br><b>① 실행기 PC에서 <code class="inline">http://127.0.0.1:8765</code> 를 열면</b> 같은 화면이 뜨고 제한 없이 연결됩니다.<br>② 또는 이 사이트의 주소창 왼쪽 <b>사이트 설정 → 로컬 네트워크 접근 허용</b> 후 다시 시도하세요.<br>'
+          : 'PC에서 <code class="inline">python trader.py --serve</code> 를 실행하면 이 창에서 바로 계좌 연결·예수금 조회·자동매매 시작이 됩니다.<br>') +
+        '<span style="opacity:.75">(' + esc(bridge.lastError === '연결 안 됨' ? '127.0.0.1:8765 응답 없음' : bridge.lastError) + ')</span></div></div>' +
         '<div class="btn-row" style="margin-top:10px">' +
         '<button class="btn sm" id="btnBridgeRetry">다시 확인</button>' +
         '<button class="btn sm ghost" id="btnBridgeCfg">config.yaml 내려받기</button></div>' +
@@ -2116,7 +2123,10 @@ python trader.py --serve</div>
     }
     if (!bridge.available) {
       btn.disabled = false; btn.innerHTML = orig;
-      showAcctError('<b>로컬 브리지가 켜져 있지 않습니다.</b><br>입력한 값은 이 브라우저에 저장했습니다. PC에서 실행기를 풀고 <code class="inline">python trader.py --serve</code> 를 켠 뒤 다시 눌러 주세요. ' +
+      showAcctError('<b>' + (bridge.blocked ? '브라우저가 로컬 접근을 막았습니다.' : '로컬 브리지가 켜져 있지 않습니다.') + '</b><br>입력한 값은 이 브라우저에 저장했습니다. ' +
+        (bridge.blocked
+          ? '실행기 PC에서 <code class="inline">http://127.0.0.1:8765</code> 를 열고(권장) 같은 값으로 연결하세요. '
+          : 'PC에서 실행기를 풀고 <code class="inline">python trader.py --serve</code> 를 켠 뒤 다시 눌러 주세요. ') +
         '<div class="btn-row" style="margin-top:8px"><button class="btn sm" id="btnErrCfg">config.yaml 내려받기</button><button class="btn sm ghost" id="btnErrRetry">브리지 다시 확인</button></div>');
       const c = $('#btnErrCfg'); if (c) c.addEventListener('click', downloadConfig);
       const r = $('#btnErrRetry'); if (r) r.addEventListener('click', () => probeBridge(false));
