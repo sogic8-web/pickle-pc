@@ -120,6 +120,45 @@ body.editing .hint{display:flex}
 .recent-icon{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:linear-gradient(140deg,var(--c1),var(--c2));flex:none}
 .recent-icon svg{width:13px;height:13px;color:#fff}
 
+/* ---------- 피클 AI 실행 (퀵 런치) ---------- */
+.pk-hero{margin:0 0 16px}
+.pk-card{position:relative;display:flex;align-items:center;gap:13px;width:100%;padding:14px 15px;border-radius:var(--r-lg);text-align:left;overflow:hidden;border:1px solid rgba(16,185,129,.34);
+  background:radial-gradient(130% 190% at 0% 0%,rgba(26,211,147,.26),rgba(16,185,129,.06) 46%,transparent 66%),linear-gradient(115deg,#0e2a21,#0d1a2c 58%,#101a30);
+  box-shadow:0 20px 44px -34px rgba(16,185,129,.9),inset 0 1px 0 rgba(255,255,255,.07);
+  transition:transform .18s cubic-bezier(.2,.7,.3,1),border-color .18s,box-shadow .18s}
+.pk-card:hover{transform:translateY(-2px);border-color:rgba(16,185,129,.62);box-shadow:0 26px 52px -32px rgba(16,185,129,.95),inset 0 1px 0 rgba(255,255,255,.1)}
+.pk-card:active{transform:translateY(0)}
+.pk-card:focus-visible{outline:2px solid #6fe8bd;outline-offset:3px}
+.pk-card::after{content:"";position:absolute;top:-64%;right:-8%;width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,rgba(59,167,255,.2),transparent 68%);pointer-events:none}
+.pk-logo{position:relative;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;flex:none;font-size:26px;line-height:1;background:linear-gradient(150deg,#28e0a0,#0b8a59);box-shadow:0 12px 26px -12px rgba(16,185,129,.95),inset 0 1px 0 rgba(255,255,255,.45)}
+.pk-txt{position:relative;display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.3}
+.pk-eyebrow{font-size:9.5px;font-weight:900;letter-spacing:.16em;color:#63e6b6}
+.pk-txt strong{font-size:16.5px;font-weight:800;letter-spacing:-.025em;color:#f2fffa}
+.pk-txt em{font-style:normal;font-size:11.5px;font-weight:600;color:#9db8c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-go{position:relative;margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 13px 0 15px;border-radius:999px;background:rgba(16,185,129,.2);border:1px solid rgba(111,232,189,.45);color:#a8f5d6;font-size:12.5px;font-weight:800;letter-spacing:-.01em;transition:background .16s,color .16s}
+.pk-go svg{width:14px;height:14px}
+.pk-card:hover .pk-go{background:rgba(16,185,129,.3);color:#e6fff5}
+@media(max-width:380px){
+  .pk-card{gap:11px;padding:13px}
+  .pk-logo{width:44px;height:44px;border-radius:14px;font-size:23px}
+  .pk-txt strong{font-size:15px}
+  .pk-txt em{font-size:10.5px}
+  .pk-go{height:32px;padding:0 11px 0 12px;font-size:11.5px}
+}
+
+/* 피클 AI 안내 시트 */
+.pk-stores{display:flex;flex-direction:column;gap:8px;margin-top:13px}
+.pk-store{display:flex;align-items:center;gap:11px;padding:12px 13px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid var(--line);transition:background .16s,border-color .16s}
+.pk-store:hover{background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.42)}
+.pk-store:focus-visible{outline:2px solid #6fe8bd;outline-offset:2px}
+.pk-store-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;font-size:17px;line-height:1;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.pk-store .txt{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.pk-store strong{font-size:13px;font-weight:800;color:var(--ink)}
+.pk-store em{font-style:normal;font-size:11px;font-weight:600;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-store .pk-arrow{margin-left:auto;flex:none;display:grid;place-items:center;color:var(--ink-3)}
+.pk-store .pk-arrow svg{width:15px;height:15px}
+.pk-store:hover .pk-arrow{color:#8ff0c7}
+
 /* ---------- grid ---------- */
 .grid{display:grid;gap:13px;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
 .grid.ready .tile{animation:none}
@@ -564,6 +603,20 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
   </div>
 
   <main>
+    <section class="pk-hero" aria-label="피클 AI 앱 실행">
+      <button type="button" class="pk-card" id="pkLaunchBtn" aria-haspopup="dialog" aria-controls="pkSheet" aria-label="피클 AI 앱 실행">
+        <span class="pk-logo" aria-hidden="true">🥒</span>
+        <span class="pk-txt">
+          <span class="pk-eyebrow">PICKLE AI</span>
+          <strong>피클 AI 실행</strong>
+          <em id="pkHeroSub">핸드폰 앱으로 바로 열기</em>
+        </span>
+        <span class="pk-go" aria-hidden="true">열기
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg>
+        </span>
+      </button>
+    </section>
+
     <div class="hint" id="editHint">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 14.2 9l5.8.5-4.4 3.8 1.3 5.7L12 16l-4.9 3 1.3-5.7L4 9.5 9.8 9Z"/></svg>
       <span>카드를 <strong>끌어서</strong> 옮기거나 <strong>◀ ▶</strong>로 순서를 바꾸세요. <strong>✎</strong> 로 이름·아이콘을 고칠 수 있고, 바뀐 순서는 이 기기에 자동 저장됩니다.</span>
@@ -695,6 +748,26 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
       </button>
     </header>
     <div class="sheet-body" id="installBody"></div>
+    <footer class="sheet-foot">
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>닫기</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 피클 AI 앱 안내 시트 -->
+<div class="sheet" id="pkSheet" hidden>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="pkSheetTitle">
+    <header class="sheet-head">
+      <div>
+        <h2 id="pkSheetTitle">피클 AI는 핸드폰 앱에서 열립니다</h2>
+        <p id="pkSheetSub">PC 브라우저에서는 앱을 바로 열 수 없어 설치 링크를 안내합니다.</p>
+      </div>
+      <button type="button" class="icon-btn" data-close aria-label="닫기">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg>
+      </button>
+    </header>
+    <div class="sheet-body" id="pkSheetBody"></div>
     <footer class="sheet-foot">
       <span class="spacer"></span>
       <button type="button" class="btn" data-close>닫기</button>
@@ -2807,6 +2880,113 @@ function initSync(){
 }
 
 /* ============================================================
+   12-2. 피클 AI 앱 실행
+   ============================================================ */
+var PK_PLAY = 'https://play.google.com/store/apps/details?id=com.pickle.client';
+var PK_APPSTORE = 'https://apps.apple.com/app/id6795790129';
+var PK_HOME = 'https://pickle.com/ko';
+var PK_INTENT = 'intent://#Intent;package=com.pickle.client;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;S.browser_fallback_url=' + encodeURIComponent(PK_PLAY) + ';end';
+var PK_SCHEME = 'pickle://';
+var pkTimer = null;
+
+function pkPlatform(){
+  var ua = navigator.userAgent || '';
+  if(/Android/i.test(ua)) return 'android';
+  if(/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  if(/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1) return 'ios'; // iPadOS 13+
+  return 'desktop';
+}
+
+function pkStoreRow(href, ico, name, sub){
+  return '<a class="pk-store" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
+    '<span class="pk-store-ico" aria-hidden="true">' + ico + '</span>' +
+    '<span class="txt"><strong>' + name + '</strong><em>' + esc(sub) + '</em></span>' +
+    '<span class="pk-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></span></a>';
+}
+
+function pkOpenSheet(mode){
+  var body = $('#pkSheetBody');
+  var title = $('#pkSheetTitle');
+  var sub = $('#pkSheetSub');
+  var html = '';
+
+  if(mode === 'android-fail'){
+    title.textContent = '피클 AI 앱을 열지 못했어요';
+    sub.textContent = '앱이 설치되어 있지 않거나 브라우저가 앱 실행을 막았을 수 있어요.';
+    html += '<div class="inst-lead"><span class="inst-lead-ico" aria-hidden="true">🥒</span><div>' +
+      '<strong>Google Play에서 설치한 뒤 다시 눌러 주세요</strong>' +
+      '<p>앱이 설치되어 있으면 홈 화면의 피클 아이콘으로 바로 열 수도 있습니다.</p></div></div>';
+    html += '<div class="pk-stores">' + pkStoreRow(PK_PLAY, '▶', 'Google Play', '피클 앱 설치·열기') +
+      pkStoreRow(PK_HOME, '🌐', '피클 공식 페이지', 'pickle.com/ko') + '</div>';
+    html += '<p class="inst-note">설치 후에도 앱이 열리지 않으면 주소창에 <b>play.google.com/store/apps/details?id=com.pickle.client</b> 를 붙여넣어 설치해 주세요.</p>';
+  } else if(mode === 'ios-fail'){
+    title.textContent = '피클 AI 앱을 열지 못했어요';
+    sub.textContent = '앱이 설치되어 있지 않다면 App Store에서 설치해 주세요.';
+    html += '<div class="inst-lead"><span class="inst-lead-ico" aria-hidden="true">🥒</span><div>' +
+      '<strong>App Store에서 설치한 뒤 다시 눌러 주세요</strong>' +
+      '<p>앱이 설치되어 있으면 홈 화면의 피클 아이콘으로 바로 열 수도 있습니다.</p></div></div>';
+    html += '<div class="pk-stores">' + pkStoreRow(PK_APPSTORE, '🍎', 'App Store', '피클 앱 설치·열기') +
+      pkStoreRow(PK_HOME, '🌐', '피클 공식 페이지', 'pickle.com/ko') + '</div>';
+    html += '<p class="inst-note">설치 후에도 앱이 열리지 않으면 App Store에서 <b>피클</b>을 검색해 설치해 주세요.</p>';
+  } else {
+    title.textContent = '피클 AI는 핸드폰 앱에서 열립니다';
+    sub.textContent = 'PC 브라우저에서는 앱을 바로 열 수 없어 설치 링크를 안내합니다.';
+    html += '<div class="inst-lead"><span class="inst-lead-ico" aria-hidden="true">📱</span><div>' +
+      '<strong>핸드폰에서 이 런처를 열고 눌러 주세요</strong>' +
+      '<p>초록색 <b>「피클 AI 실행」</b> 카드를 누르면 피클 앱이 바로 실행됩니다. 컴퓨터에서는 설치 링크로 안내합니다.</p></div></div>';
+    html += '<div class="pk-stores">' + pkStoreRow(PK_PLAY, '▶', 'Google Play', '안드로이드 피클 앱') +
+      pkStoreRow(PK_APPSTORE, '🍎', 'App Store', '아이폰·아이패드 피클 앱') +
+      pkStoreRow(PK_HOME, '🌐', '피클 공식 페이지', 'pickle.com/ko') + '</div>';
+    html += '<p class="inst-note">버튼을 눌러도 앱이 열리지 않으면, 핸드폰에 앱이 설치되어 있는지 확인해 주세요.</p>';
+  }
+
+  body.innerHTML = html;
+  showSheet('pkSheet');
+}
+
+function pkWaitForApp(failMode){
+  clearTimeout(pkTimer);
+  pkTimer = setTimeout(function(){
+    if(document.visibilityState === 'visible') pkOpenSheet(failMode);
+  }, 1500);
+}
+
+/* 앱 실행은 <a> 클릭으로 넘깁니다. 크롬 안드로이드는 사용자 클릭 안에서 일어난
+a.click() 만 intent:// 실행(외부 앱 열기)으로 인정합니다. */
+function pkGo(url){
+  var a = document.createElement('a');
+  a.href = url;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); }, 1000);
+}
+
+function pkLaunch(){
+  var os = pkPlatform();
+  document.body.dataset.pkLastOs = os;
+  if(os === 'android'){
+    document.body.dataset.pkLastLaunch = PK_INTENT;
+    pkGo(PK_INTENT);
+    pkWaitForApp('android-fail');
+    return;
+  }
+  if(os === 'ios'){
+    document.body.dataset.pkLastLaunch = PK_SCHEME;
+    pkGo(PK_SCHEME);
+    pkWaitForApp('ios-fail');
+    return;
+  }
+  document.body.dataset.pkLastLaunch = 'desktop-sheet';
+  pkOpenSheet('desktop');
+}
+
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'hidden') clearTimeout(pkTimer);
+});
+
+/* ============================================================
    13. 토스트
    ============================================================ */
 var toastTimer = null;
@@ -2870,6 +3050,7 @@ function bind(){
 
   $('#editBtn').addEventListener('click', function(){ setEditing(!editing); });
   $('#addBtn').addEventListener('click', openAddSheet);
+  $('#pkLaunchBtn').addEventListener('click', pkLaunch);
 
   $('#settingsBtn').addEventListener('click', function(e){ e.stopPropagation(); toggleSettings(); });
   $('#newTabSwitch').addEventListener('click', function(){
@@ -2954,12 +3135,13 @@ function bind(){
       if(!$('#bmSheet').hidden){ closeSheet('bmSheet'); return; }
       if(!$('#addSheet').hidden){ closeSheet('addSheet'); return; }
       if(!$('#installSheet').hidden){ closeSheet('installSheet'); return; }
+      if(!$('#pkSheet').hidden){ closeSheet('pkSheet'); return; }
       if($('#settingsPop').classList.contains('show')){ closeSettings(); return; }
       if(editing){ setEditing(false); return; }
       if(query){ $('#searchInput').value = ''; query = ''; $('#searchWrap').classList.remove('has-value'); renderGrid(); }
       return;
     }
-    if(e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && $('#addSheet').hidden && $('#editSheet').hidden && $('#installSheet').hidden && $('#bmSheet').hidden && $('#bmEditSheet').hidden && $('#syncSheet').hidden){
+    if(e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && $('#addSheet').hidden && $('#editSheet').hidden && $('#installSheet').hidden && $('#bmSheet').hidden && $('#bmEditSheet').hidden && $('#syncSheet').hidden && $('#pkSheet').hidden){
       e.preventDefault(); $('#searchInput').focus();
     }
   });
@@ -2992,6 +3174,7 @@ loadState();
 loadBookmarks();
 loadSync();
 syncPrefsUI();
+document.body.dataset.pkOs = pkPlatform();
 bind();
 bindInstall();
 bindBookmarks();
