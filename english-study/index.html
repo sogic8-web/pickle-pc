@@ -6876,6 +6876,11 @@ function startRec(auto){
   launchRec();
 }
 function launchRec(){
+  if(TTS_UNLOCK.silent){   /* 잠금 해제용 무음 발화가 끝난 뒤에 마이크를 켭니다 */
+    clearTimeout(REC.restartT);
+    REC.restartT = setTimeout(function(){ if(REC.on && !REC.stopping) launchRec(); }, 120);
+    return;
+  }
   if(isSpeaking()){        /* 아직 재생 중이면 들리지 않도록 잠시 미룹니다 */
     clearTimeout(REC.restartT);
     REC.restartT = setTimeout(function(){ if(REC.on && !REC.stopping) launchRec(); }, 300);
