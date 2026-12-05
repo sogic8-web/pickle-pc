@@ -206,6 +206,8 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ---------------- 학습: 스텝 · 레슨 ---------------- */
+.learn-main{min-width:0}
+.learn-side{display:none}
 .step-card{overflow:hidden}
 .step-head{display:flex;align-items:center;gap:12px;padding:15px 16px;width:100%;text-align:left}
 .step-badge{
@@ -561,7 +563,9 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
   .hero-in{gap:26px}
   .hero h2{font-size:27px}
   .hero-ring{flex-basis:104px}
-  .learn-cols{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start}
+  .learn-cols{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:18px;align-items:start}
+  .learn-side{display:flex;flex-direction:column;gap:12px;position:sticky;top:22px}
+  .learn-side .hc{text-align:left}
   .chat-shell{display:grid;grid-template-columns:1fr;gap:14px}
   .msgs{max-height:min(52vh,470px)}
   .settings-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
@@ -1777,8 +1781,9 @@ function viewLearn(){
       '<button class="sb star' + (saved ? ' on' : '') + '" data-act="star" data-en="' + esc(dp.en) + '" data-ko="' + esc(dp.ko) + '" aria-label="표현장 저장">' + ic('star') + '</button>' +
     '</div></div>';
 
+  out += '<div class="learn-cols"><div class="learn-main">';
   out += '<div class="seg" role="tablist" style="margin-top:2px">' +
-    '<button class="' + (S.learnSeg === 'basic' ? 'active' : '') + '" data-act="seg" data-seg="basic">📚 기초 이론</button>' +
+    '<button class="' + (S.learnSeg === 'basic' ? 'active' : '') + '" data-act="seg" data-seg="basic">📚 회화 기초 이론</button>' +
     '<button class="' + (S.learnSeg === 'situation' ? 'active' : '') + '" data-act="seg" data-seg="situation">🧭 상황별 회화</button>' +
     '</div>';
 
@@ -1821,9 +1826,35 @@ function viewLearn(){
     out += '<div class="card" style="padding:14px;display:flex;gap:11px;align-items:center;background:linear-gradient(135deg,#f6f4ff,#efeaff);border-color:#e3dcff">' +
       '<div style="font-size:22px">🗣️</div><div class="grow"><div style="font-size:13px;font-weight:800">배운 표현은 대화로 굳혀야 남습니다</div>' +
       '<div class="tiny muted" style="margin-top:2px">같은 상황을 AI 튜터와 직접 연습해 보세요.</div></div>' +
-      '<button class="btn btn-soft btn-sm" data-act="tab" data-tab="chat">연습</button></div>';
+      '<button class="btn btn-soft btn-sm" data-act="chat-scen" data-id="' + cur.id + '">연습</button></div>';
   }
+  out += '</div>' + learnSide(next) + '</div>';
   out += '</div>';
+  return out;
+}
+
+/* 데스크톱 우측 레일 */
+function learnSide(next){
+  var lv = currentLevel ? LEVELS[clamp(S.data.level,1,4)-1] : LEVELS[0];
+  var sc = (typeof S.data.scenario === 'string' && S.data.scenario === 'free') ? { id:'free', emo:'💬', name:'자유 대화' } : scenarioById(S.data.scenario);
+  var picks = [SCENARIOS[1], SCENARIOS[3], SCENARIOS[6]];
+  var out = '<aside class="learn-side">';
+  out += '<div class="card card-pad">' +
+    '<div class="tiny" style="font-weight:800;color:var(--muted);letter-spacing:.04em">이어서 학습</div>' +
+    '<div style="font-size:14.5px;font-weight:800;margin-top:6px;line-height:1.4">' + esc((next || LESSONS[0]).title) + '</div>' +
+    '<div class="tiny muted" style="margin-top:3px">' + esc((next || LESSONS[0]).en) + ' · ' + (next || LESSONS[0]).minutes + '분</div>' +
+    '<button class="btn btn-primary btn-sm btn-block" style="margin-top:11px" data-act="lesson" data-id="' + (next || LESSONS[0]).id + '">' + ic('play') + '바로 열기</button>' +
+    '</div>';
+  out += '<div class="card card-pad">' +
+    '<div class="tiny" style="font-weight:800;color:var(--muted);letter-spacing:.04em">AI 원어민 튜터</div>' +
+    '<div class="row" style="margin-top:7px;gap:6px"><span class="pill">' + esc(lv.short) + '</span><span class="tiny muted">' + esc(sc.name) + '</span></div>' +
+    '<div style="display:flex;flex-direction:column;gap:5px;margin-top:10px">' + picks.map(function(p){
+      return '<button class="hc" data-act="chat-scen" data-id="' + p.id + '" style="padding:8px 10px;font-size:12px">' + p.emo + ' ' + esc(p.name) + '</button>';
+    }).join('') + '</div>' +
+    '<button class="btn btn-sm btn-block" style="margin-top:9px" data-act="tab" data-tab="chat">' + ic('chat') + '대화 열기</button>' +
+    '</div>';
+  out += '<div class="note">' + '매일 10분이면 충분합니다. 레슨 1개 → 그 상황으로 AI 대화 1회, 이 순서가 가장 오래 남습니다.' + '</div>';
+  out += '</aside>';
   return out;
 }
 function lessonRow(l, n){
@@ -2125,6 +2156,13 @@ document.addEventListener('click', function(e){
     var id2 = el.getAttribute('data-id');
     S.data.phrases = S.data.phrases.filter(function(p){ return p.id !== id2; });
     saveData(); render(); toast('표현을 삭제했습니다.'); return;
+  }
+  if(act === 'chat-scen'){
+    S.data.scenario = el.getAttribute('data-id') || 'cafe';
+    saveData();
+    S.msgs = []; S.chatDone = false;
+    nav('#/chat');
+    return;
   }
   if(act === 'chat-cfg'){ nav('#/settings'); return; }
   if(act === 'chat-restart'){ startChat(true); return; }
