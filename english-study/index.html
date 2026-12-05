@@ -2,6 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>영어 회화 기초 — 왕초보부터 AI 원어민 튜터까지</title>
 <meta name="description" content="회화 이론을 기초 5단계 20레슨과 상황별 11가지 55레슨으로 배우고, AI 원어민 튜터와 4단계 난이도로 실제 대화를 연습하는 영어 회화 학습 앱">
@@ -87,6 +90,7 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .brand-txt{min-width:0}
 .brand-txt .b-title{font-size:17px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
 .brand-txt .b-sub{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-txt .b-ver{font-style:normal;font-size:9.5px;font-weight:800;color:#8a90a8;background:#eceef8;border:1px solid #e0e3f2;border-radius:999px;padding:1px 6px;margin-left:5px;vertical-align:2px;letter-spacing:0;white-space:nowrap}
 .topbar-r{margin-left:auto;display:flex;align-items:center;gap:8px}
 .streak{
   display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px;border-radius:999px;
@@ -492,13 +496,21 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
 .t-q{background:#fffdf6}
 .t-q .t-lab{color:#a38f5e}
 @media (max-width:599px){
-  .t-sec{padding:8px 11px}
-  .t-lab{margin-bottom:5px}
-  .bubble.t3 .b-row{margin-top:6px}
-  .bubble.t3 .words{margin-top:6px}
-  .bubble.t3 .hint-chips{gap:5px;margin-top:7px}
-  .bubble.t3 .hc{padding:7px 10px;font-size:12px}
-  .bubble.t3 .t-coach{font-size:11px;line-height:1.55;margin-top:5px}
+  .msgs{padding:10px 10px 4px;gap:9px}
+  .t-sec{padding:7px 10px}
+  .t-lab{margin-bottom:4px;font-size:10px}
+  .bubble .b-en{line-height:1.45}
+  .bubble .b-ko{font-size:11px;margin-top:4px;line-height:1.45}
+  .bubble.t3 .b-row{margin-top:5px;gap:5px}
+  .bubble.t3 .mini{height:25px;font-size:10.5px;padding:0 8px}
+  .bubble.t3 .words{margin-top:5px}
+  .bubble.t3 .t-coach{font-size:10.5px;line-height:1.5;margin-top:4px}
+  /* 추천 답변은 한 줄 가로 스크롤로 — 세로 길이를 크게 줄입니다 */
+  .hint-chips{flex-direction:row;align-items:center;gap:6px;margin-top:6px;padding-bottom:2px;
+    overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .hint-chips::-webkit-scrollbar{display:none}
+  .hint-chips .hc-lab{flex:0 0 auto;margin:0 2px 0 0;white-space:nowrap}
+  .hint-chips .hc{flex:0 0 auto;padding:6px 9px;font-size:11.5px;white-space:nowrap}
 }
 .composer-in{display:flex;align-items:flex-end;gap:7px}
 .composer textarea{
@@ -716,6 +728,43 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
   .dc-acts .sb{width:29px;height:29px}
 }
 
+/* ============================================================
+   v1.4 모바일 대화 화면 컴팩트화
+   파일 맨 뒤에 두어 위쪽 기본 규칙을 덮어씁니다.
+   목표: 390×844에서 💬 튜터의 쉬운 답변 + ❓ 이어지는 질문이 한눈에.
+   ============================================================ */
+@media (max-width:599px){
+  /* 대화 영역을 조금 더 — 간격·난이도 줄·입력창을 살짝 조입니다 */
+  .chat-shell{gap:9px}
+  .chat-shell .seg{padding:3px}
+  .chat-shell .seg.seg-4 button{padding:7px 2px}
+  .composer{padding:8px 10px 7px}
+  .composer textarea{min-height:40px;padding:9px 12px}
+  .chat-panel .mode-note{padding:6px 10px;font-size:10.5px;gap:6px;white-space:nowrap;overflow:hidden}
+  .chat-panel .mode-note span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .chat-panel .mode-note button{font-size:10px}
+  .composer .composer-hint{display:none}
+  .composer .mic-big{padding:7px 12px;margin-bottom:6px}
+  .composer .mic-big .mb-sub{font-size:10px}
+  .msgs{padding:10px 10px 4px;gap:9px}
+  .bubble.t3 .t-sec{padding:7px 10px}
+  .bubble.t3 .t-lab{margin-bottom:4px;font-size:10px}
+  .bubble.t3 .t-badge{font-size:9px;padding:1px 6px}
+  .bubble.t3 .b-en{line-height:1.45}
+  .bubble.t3 .b-ko{font-size:11px;margin-top:4px;line-height:1.45}
+  .bubble.t3 .b-row{margin-top:5px;gap:5px}
+  .bubble.t3 .mini{height:25px;font-size:10.5px;padding:0 8px}
+  .bubble.t3 .words{margin-top:5px;gap:4px}
+  .bubble.t3 .word{font-size:10px;padding:2px 7px}
+  .bubble.t3 .t-coach{font-size:10.5px;line-height:1.5;margin-top:4px}
+  .bubble.t3 .t-better b{font-size:12.5px}
+  .hint-chips{flex-direction:row;align-items:center;gap:6px;margin-top:6px;padding-bottom:2px;
+    overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .hint-chips::-webkit-scrollbar{display:none}
+  .hint-chips .hc-lab{flex:0 0 auto;margin:0 2px 0 0;white-space:nowrap;font-size:9.5px}
+  .hint-chips .hc{flex:0 0 auto;padding:6px 9px;font-size:11.5px;white-space:nowrap}
+}
+
 .brand-txt .b-title{display:block}
 .brand-txt .b-sub{display:block}
 
@@ -746,7 +795,7 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
       <div class="brand">
         <span class="brand-mark">Aa</span>
         <span class="brand-txt">
-          <span class="b-title">영어 회화</span>
+          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4</em></span>
           <span class="b-sub">왕초보부터 AI 원어민 튜터까지</span>
         </span>
       </div>
@@ -5201,7 +5250,7 @@ var TOKEN_KEY = 'picklePc.token.v1';
 var GH_OWNER = 'sogic8-web', GH_REPO = 'pickle-workspace', GH_BRANCH = 'main';
 var GH_PATH = 'english-study/state.json';
 var SCHEMA = 'pickle.english.state.v1';
-var APP_VER = '1.3.0';
+var APP_VER = '1.4.0';
 var CFG_VER = 2;          /* 2: 자동 읽기·연속 회화 기본 ON (이전 설정은 켜진 것으로 옮깁니다) */
 
 var LEVELS = [
@@ -5361,15 +5410,39 @@ function pickVoice(rate){
   }catch(e){ return null; }
 }
 /* ---- 자동 읽기: 여러 문장을 순서대로(답변 → 잠깐 쉼 → 질문) ---- */
-var SPK = { id:0, gapT:null, safetyT:null, active:false, done:null };
+var SPK = { id:0, gapT:null, safetyT:null, kickT:null, active:false, done:null };
 var SPK_GAP_MS = 280;            /* 답변과 질문 사이 잠깐 쉼 */
 function ssSynth(){ try{ return window.speechSynthesis || null; }catch(e){ return null; } }
+
+/* ---- 모바일 TTS 잠금 해제 ----
+   안드로이드 크롬·삼성 인터넷은 사용자 제스처(탭) 안에서 시작한 발화만 소리를 냅니다.
+   AI 답변은 1~2초 뒤 비동기로 도착하므로, 제스처가 살아 있는 동안 무음 발화를 한 번 넣어
+   음성 엔진을 깨우고 오디오 채널을 열어 둡니다. 이렇게 해야 응답이 온 뒤 speak()가 먹습니다. */
+var TTS_UNLOCK = { ok:false, at:0, silent:0 };
+function unlockTTS(){
+  var ss = ssSynth(); if(!ss) return false;
+  var now = Date.now();
+  try{ if(ss.paused && ss.resume) ss.resume(); }catch(e){}
+  if(TTS_UNLOCK.ok && now - TTS_UNLOCK.at < 20000) return true;   /* 방금 깨웠으면 그대로 씁니다 */
+  var u;
+  try{ u = new SpeechSynthesisUtterance(' '); }catch(e){ return false; }
+  u.lang = 'en-US'; u.volume = 0; u.rate = 2; u.pitch = 1;
+  TTS_UNLOCK.silent = 1;
+  var clear = function(){ TTS_UNLOCK.silent = 0; };
+  u.onend = clear; u.onerror = clear;
+  setTimeout(clear, 1000);                    /* onend가 오지 않는 기기 대비 */
+  try{ ss.speak(u); }catch(e){ clear(); return false; }
+  TTS_UNLOCK.ok = true; TTS_UNLOCK.at = now;
+  voiceCache = null;                          /* 잠금 해제 뒤 목소리 목록을 다시 읽습니다 */
+  return true;
+}
 function isSpeaking(){
   if(SPK.active) return true;
+  if(TTS_UNLOCK.silent) return false;         /* 잠금 해제용 무음 발화는 '말하는 중'으로 세지 않습니다 */
   var ss = ssSynth();
   try{ return !!(ss && ss.speaking); }catch(e){ return false; }
 }
-function spkClear(){ clearTimeout(SPK.gapT); clearTimeout(SPK.safetyT); SPK.gapT = null; SPK.safetyT = null; }
+function spkClear(){ clearTimeout(SPK.gapT); clearTimeout(SPK.safetyT); clearTimeout(SPK.kickT); SPK.gapT = null; SPK.safetyT = null; SPK.kickT = null; }
 /* Lv.1은 0.85배속으로 천천히, Lv.2~4는 설정 속도 */
 function spkRate(){
   if(clamp(S.data.level, 1, 4) === 1) return 0.85;
@@ -5388,6 +5461,7 @@ function paintSpeakUI(){
 }
 function stopSpeak(){
   SPK.id++; spkClear(); SPK.active = false; SPK.done = null;
+  TTS_UNLOCK.silent = 0;
   var ss = ssSynth();
   try{ if(ss) ss.cancel(); }catch(e){}
   paintSpeakUI();
@@ -5405,6 +5479,7 @@ function speakSeq(list, onDone){
   var my = ++SPK.id;
   spkClear();
   SPK.active = true; SPK.done = onDone || null;
+  TTS_UNLOCK.silent = 0;
   var rate = spkRate(), idx = 0;
   var v = voiceCache || (voiceCache = pickVoice());
   function finish(ok){
@@ -5419,33 +5494,51 @@ function speakSeq(list, onDone){
     if(my !== SPK.id) return;
     if(idx >= parts.length){ finish(true); return; }
     var text = parts[idx++];
-    var u;
-    try{ u = new SpeechSynthesisUtterance(text); }catch(e){ finish(false); return; }
-    u.lang = 'en-US';
-    u.rate = rate;
-    if(v) u.voice = v;
-    var moved = false;
-    function next(){
-      if(moved || my !== SPK.id) return;
-      moved = true;
-      clearTimeout(SPK.safetyT); SPK.safetyT = null;
-      if(idx >= parts.length){ finish(true); return; }
-      SPK.gapT = setTimeout(step, SPK_GAP_MS);
-    }
-    u.onend = next;
-    u.onerror = next;
-    /* 모바일에서 utterance.onend가 누락되는 경우를 대비한 안전 타이머 */
-    var est = Math.max(1500, Math.round(text.length * 105 / Math.max(0.5, rate)) + 1100);
-    SPK.safetyT = setTimeout(function(){
+    var tries = 0;
+    (function play(){
       if(my !== SPK.id) return;
-      try{ ss.cancel(); }catch(e){}
-      next();
-    }, est);
-    try{ ss.speak(u); }catch(e){ next(); }
+      var u;
+      try{ u = new SpeechSynthesisUtterance(text); }catch(e){ finish(false); return; }
+      u.lang = 'en-US';
+      u.rate = rate;
+      if(v) u.voice = v;
+      var moved = false;
+      function next(){
+        if(moved || my !== SPK.id) return;
+        moved = true;
+        clearTimeout(SPK.safetyT); SPK.safetyT = null;
+        clearTimeout(SPK.kickT); SPK.kickT = null;
+        if(idx >= parts.length){ finish(true); return; }
+        SPK.gapT = setTimeout(step, SPK_GAP_MS);
+      }
+      u.onend = next;
+      u.onerror = next;
+      /* 모바일에서 utterance.onend가 누락되는 경우를 대비한 안전 타이머 */
+      var est = Math.max(1500, Math.round(text.length * 105 / Math.max(0.5, rate)) + 1100);
+      SPK.safetyT = setTimeout(function(){
+        if(my !== SPK.id || moved) return;
+        try{ ss.cancel(); }catch(e){}
+        next();
+      }, est);
+      /* 안드로이드에서 speak가 묵음으로 무시되면 0.7초 뒤 한 번 더 시도합니다 */
+      clearTimeout(SPK.kickT);
+      SPK.kickT = setTimeout(function(){
+        if(my !== SPK.id || moved) return;
+        var playing = false;
+        try{ playing = !!(ss.speaking || ss.pending); }catch(e){}
+        if(playing || tries >= 1) return;
+        tries++;
+        try{ if(ss.resume) ss.resume(); }catch(e){}
+        play();
+      }, 700);
+      try{ ss.speak(u); }catch(e){ next(); return; }
+      try{ if(ss.resume) ss.resume(); }catch(e){}
+    })();
   }
   try{ ss.cancel(); }catch(e){}
   paintSpeakUI();
-  step();
+  /* cancel 직후 곧바로 speak하면 안드로이드에서 첫 문장이 묵음되는 경우가 있어 아주 잠깐 쉽니다 */
+  setTimeout(function(){ if(my === SPK.id) step(); }, 60);
 }
 function speak(text, slow, btn){
   var ss = ssSynth();
@@ -5453,6 +5546,7 @@ function speak(text, slow, btn){
     toast('이 브라우저는 음성 읽기를 지원하지 않습니다. 크롬이나 엣지를 사용해 주세요.', 'err'); return;
   }
   stopSpeak();                     /* 자동 읽기 중이면 먼저 멈춥니다 */
+  TTS_UNLOCK.silent = 0;
   try{
     var u = new SpeechSynthesisUtterance(String(text || ''));
     u.lang = 'en-US';
@@ -5463,6 +5557,7 @@ function speak(text, slow, btn){
     if(card) card.classList.add('playing');
     u.onend = u.onerror = function(){ if(card) card.classList.remove('playing'); };
     ss.speak(u);
+    try{ if(ss.resume) ss.resume(); }catch(e){}
   }catch(e){ toast('음성을 재생하지 못했습니다.', 'err'); }
 }
 if('speechSynthesis' in window){
@@ -5495,6 +5590,8 @@ function render(){
   });
   var st = $('#streakTxt');
   if(st) st.textContent = (streak() || 0) + '일';
+  var vv = $('#verTxt');
+  if(vv) vv.textContent = 'v' + APP_VER;
   var v = $('#view');
   v.classList.toggle('chat-mode', S.tab === 'chat');
   if(S.tab === 'learn'){
@@ -6003,7 +6100,7 @@ document.addEventListener('click', function(e){
   if(act === 'chat-restart'){ startChat(true); return; }
   if(act === 'scen'){ S.data.scenario = el.getAttribute('data-id'); saveData(); startChat(true); return; }
   if(act === 'lvl'){ S.data.level = +el.getAttribute('data-n'); saveData(); startChat(); return; }
-  if(act === 'chip'){ var t = el.getAttribute('data-send'); if(t){ var ta = $('#chatInput'); if(ta){ ta.value = t; sendMsg(); } } return; }
+  if(act === 'chip'){ unlockTTS(); var t = el.getAttribute('data-send'); if(t){ var ta = $('#chatInput'); if(ta){ ta.value = t; sendMsg(); } } return; }
   if(act === 'hint-ko'){
     var card = el.closest('.bubble');
     if(card){ var kk = card.querySelector('.b-ko'); if(kk) kk.style.display = (kk.style.display === 'none' ? '' : 'none'); }
@@ -6208,10 +6305,10 @@ function paintMsgs(){
   var last = box.lastElementChild;
   if(!last){ return; }
   if(S.chatBusy){ box.scrollTop = box.scrollHeight; return; }
-  // 새 메시지가 화면보다 크면 '✅ 원어민 표현 체크'부터 보이도록 맨 위에 맞춥니다
-  var lh = last.getBoundingClientRect().height, bh = box.getBoundingClientRect().height;
-  if(lh <= bh - 10){ box.scrollTop = box.scrollHeight; return; }
-  box.scrollTop = box.scrollTop + (last.getBoundingClientRect().top - box.getBoundingClientRect().top) - 6;
+  var br = box.getBoundingClientRect(), lr = last.getBoundingClientRect();
+  /* 카드가 화면 안에 다 들어오면 맨 아래로, 넘치면 카드의 맨 아래(❓ 이어지는 질문·추천 답변)에 맞춥니다 */
+  if(lr.height <= br.height - 12){ box.scrollTop = box.scrollHeight; return; }
+  box.scrollTop = Math.max(0, box.scrollTop + (lr.bottom - br.bottom) + 10);
 }
 
 /* ---------------- 내장 연습 엔진 — 3단 피드백 ---------------- */
@@ -6606,6 +6703,7 @@ function afterReplySpoken(m){
 function sendMsg(textOverride, keepFocus){
   var ta = $('#chatInput');
   if(S.chatBusy) return;
+  unlockTTS();                 /* 제스처 안에서 음성 엔진을 먼저 깨워 둡니다 */
   var text = (textOverride != null ? String(textOverride) : (ta ? ta.value : '')).trim();
   if(!text) return;
   /* 새로 보내면 진행 중인 음성·듣기를 먼저 멈춥니다(추천 답변을 눌러도 중복 전송이 없도록) */
@@ -6832,6 +6930,7 @@ function stopRec(){
   setRecUI(false);
 }
 function toggleMic(){
+  unlockTTS();                 /* 🎙️ 탭 = 제스처 → 이때 음성 엔진을 깨워 둡니다 */
   if(!SR_CTOR){ toast('음성 인식은 안드로이드 크롬 또는 키보드 마이크를 이용해 주세요.', 'err'); return; }
   if(!REC.on){
     if(isSpeaking()){      /* AI 음성 중에는 마이크를 켜지 않습니다 (에코 차단) */
@@ -7180,6 +7279,7 @@ document.addEventListener('click', function(e){
   if(act === 'vtog'){
     var vk = el.getAttribute('data-k');
     S.cfg[vk] = !S.cfg[vk];
+    if(vk === 'autoSpeak' && S.cfg[vk]) unlockTTS();   /* 토글 탭도 제스처 — 켜는 김에 깨워 둡니다 */
     saveCfg();
     el.classList.toggle('on', !!S.cfg[vk]);
     el.setAttribute('aria-pressed', S.cfg[vk] ? 'true' : 'false');
@@ -7231,14 +7331,40 @@ document.addEventListener('click', function(e){
 });
 
 /* ---------------- 부팅 ---------------- */
+/* 최신 버전 확인 — 예전에 열어 둔 화면이 캐시로 남아 새 기능이 안 보이는 일을 막습니다.
+   같은 세션에서 한 번만 확인하고, 더 새로운 버전이 있으면 스스로 새로고침합니다. */
+function verNum(v){ return String(v || '').replace(/[^0-9.]/g, '').split('.').map(function(n){ return parseInt(n, 10) || 0; }); }
+function isNewer(a, b){
+  var x = verNum(a), y = verNum(b);
+  for(var i = 0; i < Math.max(x.length, y.length); i++){
+    var p = x[i] || 0, q = y[i] || 0;
+    if(p !== q) return p > q;
+  }
+  return false;
+}
+function checkFresh(){
+  if(!window.fetch || !/^https?:$/.test(location.protocol)) return;
+  try{ if(sessionStorage.getItem('engVerChecked') === APP_VER) return; sessionStorage.setItem('engVerChecked', APP_VER); }catch(e){}
+  fetch('index.html?ts=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
+    var m = String(t).match(/APP_VER\s*=\s*'([0-9.]+)'/);
+    if(!m || !isNewer(m[1], APP_VER)) return;
+    try{ if(sessionStorage.getItem('engVerReload') === m[1]) return; sessionStorage.setItem('engVerReload', m[1]); }catch(e){}
+    location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + (location.hash || ''));
+  }).catch(function(){});
+}
 function boot(){
   loadAll();
   if(!location.hash) location.hash = '#/learn';
   route();
+  /* 어느 곳을 처음 탭하든 그 제스처 안에서 음성 엔진을 깨워 둡니다(모바일 자동재생 정책) */
+  ['pointerdown', 'touchend', 'click'].forEach(function(t){
+    document.addEventListener(t, function(){ unlockTTS(); }, { passive:true, capture:true });
+  });
   // 토큰이 있으면 조용히 최신 진도 확인
   if(S.cfg.token && S.cfg.sync){
     setTimeout(function(){ syncPull(true); }, 600);
   }
+  setTimeout(checkFresh, 1200);
   // 해시 뒤로가기/탭 이동
   window.addEventListener('hashchange', function(){ route(); });
 }
