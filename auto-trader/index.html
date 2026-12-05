@@ -4417,6 +4417,8 @@ python trader.py --serve</div>
       } else if (res && res.ok && sync.dirty) {
         /* 이 기기에만 있는 변경이 있으면 이어서 올린다 */
         pushRemote({});
+      } else if (res && res.error) {
+        toast('⚠️ 동기화: ' + res.error, 'warn');
       }
     });
   }
