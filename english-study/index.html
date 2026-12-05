@@ -619,7 +619,7 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
   .msgs{max-height:min(52vh,470px)}
   .settings-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   .page{max-width:960px}
-  .chat-shell{height:calc(100vh - 104px);overflow:hidden}
+  .chat-shell{height:calc(100vh - 104px);overflow:hidden;grid-template-rows:auto auto auto auto minmax(0,1fr)}
   .chat-panel{flex:1;min-height:0;display:flex;flex-direction:column}
   .msgs{flex:1;min-height:0;max-height:none}
   .msg-tutor .bubble{max-width:min(620px,calc(100% - 40px))}
