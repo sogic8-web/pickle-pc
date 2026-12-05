@@ -2904,7 +2904,7 @@ function pkStoreRow(href, ico, name, sub){
     '<span class="pk-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg></span></a>';
 }
 
-function pkOpenSheet(mode){
+function pkOpenSheet(mode, auto){
   var body = $('#pkSheetBody');
   var title = $('#pkSheetTitle');
   var sub = $('#pkSheetSub');
@@ -2941,14 +2941,15 @@ function pkOpenSheet(mode){
   }
 
   body.innerHTML = html;
+  if(auto) document.body.dataset.pkAutoSheet = '1'; else delete document.body.dataset.pkAutoSheet;
   showSheet('pkSheet');
 }
 
 function pkWaitForApp(failMode){
   clearTimeout(pkTimer);
   pkTimer = setTimeout(function(){
-    if(document.visibilityState === 'visible') pkOpenSheet(failMode);
-  }, 1500);
+    if(document.visibilityState === 'visible') pkOpenSheet(failMode, true);
+  }, 2200);
 }
 
 /* 앱 실행은 <a> 클릭으로 넘깁니다. 크롬 안드로이드는 사용자 클릭 안에서 일어난
@@ -2983,7 +2984,14 @@ function pkLaunch(){
 }
 
 document.addEventListener('visibilitychange', function(){
-  if(document.visibilityState === 'hidden') clearTimeout(pkTimer);
+  if(document.visibilityState !== 'hidden') return;
+  clearTimeout(pkTimer);
+  // 앱이 실제로 떠서 페이지가 가려지면, 자동으로 띄운 안내 시트는 닫아 둔다
+  var sheet = $('#pkSheet');
+  if(sheet && !sheet.hidden && document.body.dataset.pkAutoSheet === '1'){
+    closeSheet('pkSheet');
+    delete document.body.dataset.pkAutoSheet;
+  }
 });
 
 /* ============================================================
