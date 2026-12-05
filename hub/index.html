@@ -147,6 +147,15 @@ body.editing .hint{display:flex}
 .pk-store .pk-arrow{margin-left:auto;flex:none;display:grid;place-items:center;color:var(--ink-3)}
 .pk-store .pk-arrow svg{width:15px;height:15px}
 .pk-store:hover .pk-arrow{color:#8ff0c7}
+.pk-direct{display:flex;align-items:center;gap:11px;width:100%;padding:12px 13px;margin-bottom:13px;border-radius:14px;text-align:left;font:inherit;cursor:pointer;
+  background:linear-gradient(180deg,rgba(16,185,129,.24),rgba(16,185,129,.12));border:1px solid rgba(16,185,129,.54);color:#eafff6;
+  transition:background .16s,border-color .16s,transform .12s}
+.pk-direct:hover{background:rgba(16,185,129,.28);border-color:rgba(16,185,129,.8)}
+.pk-direct:active{transform:scale(.99)}
+.pk-direct:focus-visible{outline:2px solid #6fe8bd;outline-offset:2px}
+.pk-direct .txt{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.pk-direct strong{font-size:13px;font-weight:800;color:#eafff6}
+.pk-direct em{font-style:normal;font-size:11px;font-weight:600;color:#9fd9c2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- grid ---------- */
 .grid{display:grid;gap:13px;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
@@ -2839,8 +2848,12 @@ function initSync(){
 var PK_PLAY = 'https://play.google.com/store/apps/details?id=com.pickle.client';
 var PK_APPSTORE = 'https://apps.apple.com/app/id6795790129';
 var PK_HOME = 'https://pickle.com/ko';
-var PK_INTENT = 'intent://#Intent;package=com.pickle.client;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;S.browser_fallback_url=' + encodeURIComponent(PK_PLAY) + ';end';
+/* 안드로이드 크롬은 CATEGORY_BROWSABLE 이 없는 액티비티를 intent:// 로 열지 못하고
+   곧바로 browser_fallback_url(Play 스토어)로 넘깁니다. com.pickle.client 에 실제로
+   등록된 브라우징 스킴은 pickle 이므로 scheme=pickle 로 실행합니다. */
+var PK_INTENT = 'intent://chat#Intent;scheme=pickle;package=com.pickle.client;S.browser_fallback_url=' + encodeURIComponent(PK_PLAY) + ';end';
 var PK_SCHEME = 'pickle://';
+var PK_APP_URL = 'pickle://chat';
 var pkTimer = null;
 
 function pkPlatform(){
@@ -2867,6 +2880,10 @@ function pkOpenSheet(mode, auto){
   if(mode === 'android-fail'){
     title.textContent = '피클 AI 앱을 열지 못했어요';
     sub.textContent = '앱이 설치되어 있지 않거나 브라우저가 앱 실행을 막았을 수 있어요.';
+    // intent:// 가 막히는 인앱 브라우저·PWA 에서도 열 수 있도록 직접 스킴 버튼을 둡니다
+    html += '<button type="button" class="pk-direct" data-pk-scheme>' +
+      '<span class="pk-store-ico" aria-hidden="true">🥒</span>' +
+      '<span class="txt"><strong>피클 앱에서 바로 열기</strong><em>pickle://chat 직접 실행</em></span></button>';
     html += '<div class="inst-lead"><span class="inst-lead-ico" aria-hidden="true">🥒</span><div>' +
       '<strong>Google Play에서 설치한 뒤 다시 눌러 주세요</strong>' +
       '<p>앱이 설치되어 있으면 홈 화면의 피클 아이콘으로 바로 열 수도 있습니다.</p></div></div>';
@@ -2895,6 +2912,16 @@ function pkOpenSheet(mode, auto){
   }
 
   body.innerHTML = html;
+
+  var direct = body.querySelector('[data-pk-scheme]');
+  if(direct){
+    direct.addEventListener('click', function(){
+      document.body.dataset.pkLastLaunch = PK_APP_URL;
+      pkGo(PK_APP_URL);
+      pkWaitForApp('android-fail');
+    });
+  }
+
   if(auto) document.body.dataset.pkAutoSheet = '1'; else delete document.body.dataset.pkAutoSheet;
   showSheet('pkSheet');
 }
@@ -2902,7 +2929,9 @@ function pkOpenSheet(mode, auto){
 function pkWaitForApp(failMode){
   clearTimeout(pkTimer);
   pkTimer = setTimeout(function(){
-    if(document.visibilityState === 'visible') pkOpenSheet(failMode, true);
+    // 이미 안내 시트가 열려 있으면 다시 그리지 않습니다(직접 열기 버튼 반복 클릭 시 깜빡임 방지)
+    var sheet = $('#pkSheet');
+    if(document.visibilityState === 'visible' && (!sheet || sheet.hidden)) pkOpenSheet(failMode, true);
   }, 2200);
 }
 
