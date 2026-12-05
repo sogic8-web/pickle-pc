@@ -610,7 +610,7 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
     <footer class="foot">
       <span>피클 런처 · sogic8-web · 목록은 이 기기에 저장되고, 연결하면 <strong>폰·PC가 함께</strong> 맞춰집니다</span>
       <div class="foot-links">
-        <a href="https://sogic8-web.github.io/pickle-pc/">피클 PC</a>
+        <a href="https://sogic8-web.github.io/pickle-pc/" target="_blank" rel="noopener noreferrer">피클 PC</a>
       </div>
     </footer>
   </main>
@@ -633,8 +633,7 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
   </button>
   <h4>열기 방식</h4>
   <div class="pop-row">
-    <div><span class="lbl">새 탭에서 열기</span><span class="sub">끄면 지금 창에서 이동합니다</span></div>
-    <button type="button" class="switch on" id="newTabSwitch" role="switch" aria-checked="true" aria-label="새 탭에서 열기"></button>
+    <div><span class="lbl">항상 새 탭에서 열기</span><span class="sub">사이트는 새 탭에서 열리고, 이 런처 화면은 그대로 남습니다</span></div>
   </div>
   <div class="pop-foot">
     <span class="pop-note" id="storageNote">저장된 사이트 0개</span>
@@ -986,9 +985,8 @@ function loadState(){
     if(!has) apps.push(Object.assign({}, d));
   });
   var p = read(K.prefs);
-  if(p && typeof p === 'object'){
-    prefs.newTab = p.newTab !== false;
-  }
+  // 예전에 「지금 창에서 열기」로 저장해 둔 값이 있어도 무시한다(항상 새 탭).
+  if(p && typeof p === 'object'){ prefs.newTab = true; }
   // 「최근 실행」 기능을 없애면서 남은 예전 저장값을 정리한다(없어도 무해)
   try{ localStorage.removeItem(LEGACY_RECENT_KEY); }catch(e){}
 }
@@ -1090,13 +1088,8 @@ function updateMoveButtons(){
 /* ============================================================
    3. 동작: 열기
    ============================================================ */
-function openApp(id, ev){
-  var a = apps.find(function(x){ return x.id === id; });
-  if(!a) return;
-  if(ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey)) return; // 브라우저 기본 동작 유지
-  if(prefs.newTab){ window.open(a.url, '_blank', 'noopener'); }
-  else { window.location.href = a.url; }
-}
+/* 사이트 열기: 타일·북마크는 <a target="_blank"> 로 새 탭(새 창)에서 열린다.
+   같은 창으로 이동시키지 않으므로 피클 런처는 언제나 /pickle-pc/hub/ 에 남는다. */
 
 /* ============================================================
    4. 순서 변경
@@ -1626,8 +1619,8 @@ function toggleSettings(force){
 function closeSettings(){ toggleSettings(false); }
 
 function syncPrefsUI(){
-  $('#newTabSwitch').classList.toggle('on', prefs.newTab);
-  $('#newTabSwitch').setAttribute('aria-checked', String(prefs.newTab));
+  // 「새 탭에서 열기」 선택지는 없앴다. 사이트는 언제나 새 탭으로 열려
+  // 런처 창이 다른 사이트로 덮이지 않는다.
 }
 
 /* ============================================================
@@ -3013,8 +3006,8 @@ function bind(){
       else if(act.dataset.act === 'edit') openEditor(tile.dataset.id);
       return;
     }
-    var hit = e.target.closest('.tile-hit');
-    if(hit){ e.preventDefault(); openApp(tile.dataset.id, e); }
+    // 타일은 <a class="tile-hit" target="_blank"> 라 새 탭(새 창)에서 열리고,
+    // 이 런처 창은 /pickle-pc/hub/ 를 그대로 유지한다.
   });
 
   grid.addEventListener('pointerdown', onGripDown);
@@ -3033,10 +3026,6 @@ function bind(){
   $('#pkLaunchBtn').addEventListener('click', pkLaunch);
 
   $('#settingsBtn').addEventListener('click', function(e){ e.stopPropagation(); toggleSettings(); });
-  $('#newTabSwitch').addEventListener('click', function(){
-    prefs.newTab = !prefs.newTab; savePrefs(); syncPrefsUI();
-    toast(prefs.newTab ? '새 탭에서 엽니다' : '지금 창에서 엽니다');
-  });
   $('#resetBtn').addEventListener('click', function(){
     if(!window.confirm('목록을 처음 6개 상태로 되돌릴까요? 추가·편집한 내용은 사라집니다.')) return;
     try{ localStorage.removeItem(K.apps); }catch(e){}
@@ -3129,8 +3118,53 @@ function openAddSheet(){
 }
 
 /* ============================================================
-   15. 시작
+   15. 첫 화면 초기화 · 시작
    ============================================================ */
+/* 바탕화면 아이콘으로 런처를 열 때마다, 지난번에 보던 분류·스크롤 위치·열려 있던 시트가
+   남지 않고 늘 같은 첫 메인 화면(전체 목록 · 맨 위)에서 시작한다. */
+function resetLauncherView(){
+  if(editing) setEditing(false);
+  activeCat = 'all';
+  editingDirty = false;
+  editingId = null;
+  draft = null;
+  try{ closeSettings(); }catch(e){}
+  $$('.sheet').forEach(function(s){ if(!s.hidden) closeSheet(s.id); });
+  try{ hideToast(); }catch(e){}
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* 런처 주소를 /pickle-pc/hub/ 하나로 맞춘다(…/index.html · ?쿼리 · #해시 제거). */
+function normalizeLauncherUrl(){
+  if(location.protocol !== 'http:' && location.protocol !== 'https:') return;
+  var base = '/pickle-pc/hub/';
+  if(location.pathname.indexOf(base) !== 0) return;
+  if(location.pathname === base && !location.search && !location.hash) return;
+  try{ history.replaceState(null, '', base); }catch(e){}
+}
+
+// 브라우저가 지난번 스크롤 위치를 되살리지 않도록 한다.
+try{ if('scrollRestoration' in history) history.scrollRestoration = 'manual'; }catch(e){}
+normalizeLauncherUrl();
+
+// 뒤로가기/탭 복귀로 페이지가 되살아날 때(bfcache)도 첫 화면으로.
+window.addEventListener('pageshow', function(e){
+  if(e.persisted) resetLauncherView();
+});
+
+// 다른 앱에 다녀온 경우 등 1분 넘게 가려져 있다 돌아오면 첫 화면으로 돌린다.
+// (시트에 입력 중인 내용은 건드리지 않는다)
+var hiddenAt = 0;
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'hidden'){ hiddenAt = Date.now(); return; }
+  var away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  if(away < 60000) return;
+  if($$('.sheet').some(function(s){ return !s.hidden; })) return;
+  resetLauncherView();
+});
+
 loadState();
 loadBookmarks();
 loadSync();
@@ -3140,7 +3174,7 @@ bind();
 bindInstall();
 bindBookmarks();
 bindSync();
-render();
+resetLauncherView();
 registerServiceWorker();
 initSync();
 
