@@ -584,6 +584,60 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
   *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
 }
 
+/* ---------------- 오늘의 표현 (365일 카드) ---------------- */
+.daily-card{
+  padding:13px 15px 12px;display:flex;flex-direction:column;gap:8px;
+  background:linear-gradient(180deg,#fffdf6,#fff 62%);border-color:#f0e2c3;
+  box-shadow:0 1px 2px rgba(80,60,10,.04);
+}
+.dc-head{display:flex;align-items:center;gap:8px;min-width:0}
+.dc-ico{
+  width:29px;height:29px;border-radius:10px;display:grid;place-items:center;
+  background:#fff4e2;font-size:15px;flex:0 0 29px;
+}
+.dc-title{
+  font-size:11px;font-weight:800;color:#b07d20;letter-spacing:.03em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+}
+.dc-day{
+  margin-left:auto;flex:0 0 auto;font-size:10.5px;font-weight:800;color:#a2803e;
+  background:#fff6e3;border:1px solid #f3e0b8;border-radius:999px;padding:3px 8px;
+  font-variant-numeric:tabular-nums;letter-spacing:.01em;
+}
+.dc-body{display:flex;align-items:flex-start;gap:10px}
+.dc-txt{flex:1;min-width:0}
+.dc-en{font-size:15px;font-weight:800;line-height:1.42;letter-spacing:-.012em;color:#151a33;overflow-wrap:anywhere}
+.dc-ko{font-size:12.5px;color:var(--ink-2);font-weight:600;margin-top:3px;line-height:1.45;overflow-wrap:anywhere}
+.dc-acts{display:flex;gap:5px;flex:0 0 auto;padding-top:1px}
+.dc-tip{
+  display:flex;gap:6px;align-items:flex-start;font-size:11.5px;color:#8a6a2f;
+  background:#fffaf0;border:1px dashed #f2dcae;border-radius:9px;padding:7px 9px;
+  line-height:1.5;font-weight:600;letter-spacing:-.005em;
+}
+.dc-tip>span:first-child{flex:0 0 auto}
+.dc-foot{display:flex;align-items:center;gap:6px;min-width:0}
+.dc-cat{
+  font-size:10.5px;font-weight:800;color:#7d6c4c;background:#f8f4ea;
+  border:1px solid #ece2cf;border-radius:999px;padding:3px 8px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+}
+.dc-today{
+  font-size:10.5px;font-weight:800;color:var(--brand);background:#f2f0ff;
+  border:1px solid #ded8ff;border-radius:999px;padding:3px 8px;flex:0 0 auto;
+}
+.dc-nav{margin-left:auto;display:flex;gap:4px;flex:0 0 auto}
+.dc-nb{
+  width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  background:#fbf7ee;border:1px solid #eee2c9;color:#a2803e;
+  font-size:15px;font-weight:800;line-height:1;transition:.15s ease;
+}
+.dc-nb:active{transform:scale(.93)}
+.dc-nb:disabled{opacity:.32}
+@media (max-width:360px){
+  .dc-en{font-size:14px}
+  .dc-acts .sb{width:29px;height:29px}
+}
+
 .brand-txt .b-title{display:block}
 .brand-txt .b-sub{display:block}
 
@@ -1500,16 +1554,2203 @@ var FREE_TALK = [
     good:['enjoy','like','problem','people','learning','solve'], better:"I enjoy solving difficult problems with my team." }
 ];
 
-/* 오늘의 표현 (홈 카드) */
-var DAILY_PHRASES = [
-  { en:"Could you say that again, please?", ko:"다시 한 번 말씀해 주시겠어요?" },
-  { en:"I'd like a coffee, please.", ko:"커피 한 잔 주세요." },
-  { en:"How do I get to the station?", ko:"역에 어떻게 가나요?" },
-  { en:"Let me think for a second.", ko:"잠깐 생각해 볼게요." },
-  { en:"That sounds great to me.", ko:"저는 좋을 것 같아요." },
-  { en:"I'm just looking, thanks.", ko:"그냥 구경하는 중이에요, 감사합니다." },
-  { en:"Could we get the bill, please?", ko:"계산서 부탁드려요." },
-  { en:"Have a nice day!", ko:"좋은 하루 보내세요!" }
+/* 오늘의 표현 — 365일 매일 새 표현은 daily365.js(DAILY_PHRASES365)에 있습니다. */
+
+/* ============================================================
+   DAILY365 — 365일 매일 새로운 오늘의 표현 (연중 일차에 1:1 매핑)
+   생성: gen_daily365.py · 항목 {en, ko, tip, cat} · 중복 0건 검증
+   ============================================================ */
+var DAILY_PHRASES365 = [
+ {
+  "en": "Is it walking distance?",
+  "ko": "걸어갈 만한 거리인가요?",
+  "tip": "walking distance는 '걸어갈 수 있는 거리'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "What size is this?",
+  "ko": "이거 무슨 사이즈예요?",
+  "tip": "size는 '치수·사이즈'예요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "What time is breakfast served?",
+  "ko": "조식은 몇 시에 나와요?",
+  "tip": "be served는 '제공되다'라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "Thanks for inviting me.",
+  "ko": "초대해 주셔서 감사해요.",
+  "tip": "invite는 '초대하다'라는 뜻이에요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "I play tennis every weekend.",
+  "ko": "주말마다 테니스를 쳐요.",
+  "tip": "play tennis는 '테니스를 치다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "I need your help with this.",
+  "ko": "이 일에 도움이 필요해요.",
+  "tip": "help with ~는 '~을 도와주다'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "How long will it take to recover?",
+  "ko": "회복하는 데 얼마나 걸릴까요?",
+  "tip": "recover는 '회복하다'라는 뜻이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "I think you're right.",
+  "ko": "네 말이 맞는 것 같아요.",
+  "tip": "I think + 문장은 '~인 것 같아요'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Let's meet halfway.",
+  "ko": "중간에서 만나요.",
+  "tip": "halfway는 '중간 지점'이에요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "I have a runny nose.",
+  "ko": "콧물이 나요.",
+  "tip": "runny nose는 '콧물 나는 코'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Calm down, it's fine.",
+  "ko": "진정해요, 괜찮아요.",
+  "tip": "calm down은 '진정하다'라는 뜻이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Thanks a lot for your help.",
+  "ko": "도와주셔서 정말 감사해요.",
+  "tip": "Thanks a lot은 '정말 고마워'라는 뜻이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "The TV is too loud.",
+  "ko": "TV 소리가 너무 커요.",
+  "tip": "too loud는 '너무 시끄러운'이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Do you have a kids' menu?",
+  "ko": "어린이 메뉴 있나요?",
+  "tip": "kids'는 '어린이용'이라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Do you deliver?",
+  "ko": "배달해 주나요?",
+  "tip": "deliver는 '배달하다'라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "I'm in the middle of cooking.",
+  "ko": "요리하는 중이에요.",
+  "tip": "in the middle of -ing는 '~하는 중에'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Let's grab a drink after work.",
+  "ko": "퇴근하고 한잔해요.",
+  "tip": "grab a drink는 '한잔하다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "The main problem is the price.",
+  "ko": "가장 큰 문제는 가격이에요.",
+  "tip": "the main problem은 '주요 문제'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Is the pharmacy open on Sundays?",
+  "ko": "약국이 일요일에 문 여나요?",
+  "tip": "open은 '문을 연'이라는 뜻이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Let's think it over for a day.",
+  "ko": "하루 생각해 봐요.",
+  "tip": "think over는 '심사숙고하다'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "I'll return it by Friday.",
+  "ko": "금요일까지 돌려드릴게요.",
+  "tip": "return은 '돌려주다'라는 뜻이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Can I walk there from here?",
+  "ko": "여기서 걸어서 갈 수 있나요?",
+  "tip": "walk there는 '걸어서 거기 가다'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "It hurts when I swallow.",
+  "ko": "삼킬 때 아파요.",
+  "tip": "when I + 동사는 '~할 때'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "How often does the bus come?",
+  "ko": "버스가 얼마나 자주 와요?",
+  "tip": "How often은 '얼마나 자주'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Sorry, I didn't catch your name.",
+  "ko": "죄송해요, 성함을 못 들었어요.",
+  "tip": "catch는 '듣다'라는 뜻으로도 써요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "I'm here on vacation.",
+  "ko": "휴가로 왔어요.",
+  "tip": "on vacation은 '휴가 중'이라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "What kind of music do you like?",
+  "ko": "어떤 음악 좋아해요?",
+  "tip": "what kind of는 '어떤 종류의'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "I think I left something in the room.",
+  "ko": "방에 뭔가 두고 온 것 같아요.",
+  "tip": "leave something은 '무언가를 두고 오다'예요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "I'm sorry, I already have plans.",
+  "ko": "미안해요, 이미 약속이 있어요.",
+  "tip": "have plans는 '약속이 있다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Let's walk the dog together.",
+  "ko": "같이 개 산책하자.",
+  "tip": "walk the dog은 '개를 산책시키다'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "I'd like an aisle seat.",
+  "ko": "통로 쪽 자리로 주세요.",
+  "tip": "aisle은 '아일'로 발음하고 '통로'라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "That sounds like fun.",
+  "ko": "재미있겠네요.",
+  "tip": "sounds like fun은 '즐거울 것 같다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "How's everything going?",
+  "ko": "요즘 어떻게 지내세요?",
+  "tip": "How's는 '하우즈'로 한 덩어리로 발음해요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Do you happen to know the way?",
+  "ko": "혹시 길 아세요?",
+  "tip": "Do you happen to know는 '혹시 아세요'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Did you lock the door?",
+  "ko": "문 잠갔어요?",
+  "tip": "lock은 '잠그다'라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "How long have you lived here?",
+  "ko": "여기서 얼마나 사셨어요?",
+  "tip": "How long have you p.p.는 '얼마나 ~했어요'예요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Can we reschedule for next week?",
+  "ko": "다음 주로 일정을 다시 잡을 수 있을까요?",
+  "tip": "reschedule은 '일정을 다시 잡다'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Would you mind helping me?",
+  "ko": "저 좀 도와주시겠어요?",
+  "tip": "Would you mind -ing로 정중히 부탁해요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "I need to charge my phone.",
+  "ko": "폰 충전해야 해요.",
+  "tip": "charge는 '충전하다'라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Could you confirm the numbers?",
+  "ko": "수치를 확인해 주시겠어요?",
+  "tip": "confirm은 '확인하다'라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Guess what!",
+  "ko": "뭐 좀 들어 봐요!",
+  "tip": "놀라운 소식을 꺼낼 때 쓰는 말이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "It doesn't fit me.",
+  "ko": "제 몸에 안 맞아요.",
+  "tip": "fit은 '치수가 맞다'라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "I'll be out of the office tomorrow.",
+  "ko": "내일은 자리에 없어요.",
+  "tip": "out of the office는 '부재 중'이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "I've had a stomachache since yesterday.",
+  "ko": "어제부터 배가 아팠어요.",
+  "tip": "since + 시점은 '~부터'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Do you play any instruments?",
+  "ko": "악기 하나 연주하세요?",
+  "tip": "play an instrument는 '악기를 연주하다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Could I have the sauce on the side?",
+  "ko": "소스는 따로 주시겠어요?",
+  "tip": "on the side는 '따로 곁들여'라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "I have to cancel our meeting.",
+  "ko": "약속을 취소해야 해요.",
+  "tip": "cancel은 '취소하다'라는 뜻이에요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Thanks for your quick reply.",
+  "ko": "빠른 답변 감사합니다.",
+  "tip": "quick reply는 '빠른 회신'이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Let's order some food.",
+  "ko": "배달 음식 시키자.",
+  "tip": "order food는 '음식을 주문하다'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "It's more complicated than that.",
+  "ko": "그렇게 간단한 문제가 아니에요.",
+  "tip": "more + 형용사 + than that은 '그것보다 더 ~하다'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Let me know if anything changes.",
+  "ko": "바뀌는 게 있으면 알려 주세요.",
+  "tip": "anything은 '무엇이든'이라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "I feel dizzy.",
+  "ko": "어지러워요.",
+  "tip": "dizzy는 '어지러운'이라는 뜻이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "No worries.",
+  "ko": "괜찮아요.",
+  "tip": "No worries는 '걱정 마세요'라는 뜻이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "How much is a taxi to downtown?",
+  "ko": "시내까지 택시비가 얼마예요?",
+  "tip": "How much is ~는 '~은 얼마예요'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Could I get that without onions?",
+  "ko": "양파 빼고 주실 수 있어요?",
+  "tip": "without은 '~없이'라는 전치사예요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Is breakfast included?",
+  "ko": "조식이 포함되어 있나요?",
+  "tip": "included는 '포함된'이라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "I'd like to see a doctor.",
+  "ko": "의사 선생님을 만나고 싶어요.",
+  "tip": "see a doctor는 '진찰을 받다'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "It's been raining all day.",
+  "ko": "하루 종일 비가 왔어요.",
+  "tip": "has been -ing는 '계속 ~하고 있다'는 뜻이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Do you have a room with a view?",
+  "ko": "전망 좋은 방 있나요?",
+  "tip": "with a view는 '전망이 있는'이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "What's your favorite season?",
+  "ko": "가장 좋아하는 계절이 뭐예요?",
+  "tip": "favorite는 '가장 좋아하는'이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Let me put you on hold for a moment.",
+  "ko": "잠시 통화를 기다려 주세요.",
+  "tip": "put on hold는 '대기 상태로 두다'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "My computer is so slow today.",
+  "ko": "컴퓨터가 오늘 너무 느려요.",
+  "tip": "so slow는 '너무 느린'이라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Is this a good time to talk?",
+  "ko": "지금 통화 괜찮으세요?",
+  "tip": "a good time to talk은 '이야기하기 좋은 때'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "I like spending time outdoors.",
+  "ko": "밖에서 시간 보내는 걸 좋아해요.",
+  "tip": "spend time은 '시간을 보내다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "That's not what I meant.",
+  "ko": "그런 뜻이 아니었어요.",
+  "tip": "what I meant는 '내가 의미한 것'이에요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "I'll be there on time.",
+  "ko": "제시간에 갈게요.",
+  "tip": "on time은 '정시에'라는 뜻이에요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Do I need an X-ray?",
+  "ko": "엑스레이를 찍어야 하나요?",
+  "tip": "need to + 동사는 '~해야 하다'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Thank you, the room was very clean.",
+  "ko": "감사합니다, 방이 아주 깨끗했어요.",
+  "tip": "칭찬할 때 was very + 형용사를 써요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "My throat is sore.",
+  "ko": "목이 아파요.",
+  "tip": "sore는 '따가운·아픈'이라는 뜻이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Could you do me a favor?",
+  "ko": "부탁 하나 들어줄 수 있어요?",
+  "tip": "do me a favor는 '부탁을 들어주다'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Would you like to join us for dinner?",
+  "ko": "저희랑 저녁 드시겠어요?",
+  "tip": "join us for은 '~에 함께하다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Let's watch a movie tonight.",
+  "ko": "오늘 밤 영화 보자.",
+  "tip": "let's + 동사는 '~하자'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "I'm just browsing, thank you.",
+  "ko": "그냥 둘러보는 중이에요.",
+  "tip": "browse는 '둘러보다'라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "The room is a bit noisy.",
+  "ko": "방이 조금 시끄러워요.",
+  "tip": "noisy는 '시끄러운'이라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "For here or to go?",
+  "ko": "드시고 가세요, 포장이세요?",
+  "tip": "카운터에서 가장 자주 듣는 질문이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "I don't feel well today.",
+  "ko": "오늘 몸이 안 좋아요.",
+  "tip": "feel well은 '몸 상태가 좋다'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Do I need the receipt for a refund?",
+  "ko": "환불하려면 영수증이 필요한가요?",
+  "tip": "refund는 '환불'이라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "Don't worry about it.",
+  "ko": "그거 신경 쓰지 마세요.",
+  "tip": "worry about은 '~을 걱정하다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Could I get another fork?",
+  "ko": "포크 하나 더 주시겠어요?",
+  "tip": "another는 '하나 더'라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "I'm into photography these days.",
+  "ko": "요즘 사진에 빠져 있어요.",
+  "tip": "be into는 '~에 빠지다'라는 뜻이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Could we have separate checks?",
+  "ko": "계산서 따로 주실 수 있어요?",
+  "tip": "separate checks는 '각자 계산'이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Could I try these on?",
+  "ko": "이거 신어 봐도 될까요?",
+  "tip": "try on은 '입어·신어 보다'예요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "What do you do for a living?",
+  "ko": "무슨 일을 하세요?",
+  "tip": "for a living은 '생계를 위해'라는 뜻이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Go straight for two blocks.",
+  "ko": "두 블록 직진하세요.",
+  "tip": "block은 '블록'이라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "How was your day?",
+  "ko": "오늘 하루 어땠어요?",
+  "tip": "저녁에 가볍게 묻는 인사로 자주 써요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Does this train go to the airport?",
+  "ko": "이 기차 공항에 가나요?",
+  "tip": "go to + 장소는 '~로 가다'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "We're out of milk.",
+  "ko": "우유 다 떨어졌어요.",
+  "tip": "be out of는 '~이 다 떨어지다'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Is this bag too heavy?",
+  "ko": "이 가방 너무 무거운가요?",
+  "tip": "too + 형용사는 '너무 ~하다'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "I've heard a lot about you.",
+  "ko": "이야기 많이 들었어요.",
+  "tip": "I've는 '아이브'로 짧게 줄여 말해요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Does this bus stop at City Hall?",
+  "ko": "이 버스 시청에 서나요?",
+  "tip": "stop at은 '~에 정차하다'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Don't bother, I'll do it.",
+  "ko": "신경 쓰지 마세요, 제가 할게요.",
+  "tip": "don't bother는 '그러지 마세요'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "That's amazing!",
+  "ko": "정말 대단하네요!",
+  "tip": "amazing은 '놀라운'이라는 뜻이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Which gate is this flight from?",
+  "ko": "이 비행기는 몇 번 게이트에서 출발해요?",
+  "tip": "Which gate로 게이트를 물어요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Could you call a taxi for me?",
+  "ko": "택시 좀 불러 주시겠어요?",
+  "tip": "call a taxi는 '택시를 부르다'예요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "I'm calling to follow up on my order.",
+  "ko": "주문 건 확인차 전화드렸어요.",
+  "tip": "follow up on은 '후속 확인하다'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Could you gift-wrap this?",
+  "ko": "선물 포장해 주시겠어요?",
+  "tip": "gift-wrap은 '선물 포장하다'예요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "Could I check in a bit early?",
+  "ko": "조금 일찍 체크인할 수 있을까요?",
+  "tip": "a bit early는 '조금 일찍'이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "It's not a big deal.",
+  "ko": "별일 아니에요.",
+  "tip": "big deal은 '대단한 일'이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "How many bags can I check?",
+  "ko": "가방 몇 개까지 부칠 수 있어요?",
+  "tip": "check a bag은 '짐을 부치다'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "The hot water isn't coming out.",
+  "ko": "온수가 안 나와요.",
+  "tip": "come out은 '나오다'라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "Where are you from originally?",
+  "ko": "원래 어디 출신이세요?",
+  "tip": "originally를 넣으면 '고향이 어디냐'는 뜻이 돼요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Could you give me a hand?",
+  "ko": "손 좀 빌려줄 수 있어요?",
+  "tip": "give me a hand는 '도와주다'라는 뜻이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "How's your family doing?",
+  "ko": "가족들은 잘 지내세요?",
+  "tip": "your family는 단수로 쓰지만 뜻은 가족 전체예요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "What's the best option for us?",
+  "ko": "우리에게 가장 좋은 선택은 뭐예요?",
+  "tip": "best option은 '최선의 선택'이에요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "It's cheaper online.",
+  "ko": "온라인에서 더 싸요.",
+  "tip": "cheaper는 '더 싼'이라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "It's been a while.",
+  "ko": "꽤 오랜만이네요.",
+  "tip": "It's been은 '잇츠 빈'으로 이어 읽어요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Let's split the bill.",
+  "ko": "계산은 나눠서 해요.",
+  "tip": "split the bill은 '더치페이'예요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Can I drink alcohol with this medicine?",
+  "ko": "이 약 먹고 술 마셔도 되나요?",
+  "tip": "with medicine은 '약과 함께'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Could you check the stock in the back?",
+  "ko": "창고에 재고 있는지 확인해 주시겠어요?",
+  "tip": "in the back은 '뒤쪽 창고에'예요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "I'm on my way.",
+  "ko": "지금 가는 중이에요.",
+  "tip": "on my way는 '가는 길에'라는 뜻이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Set an alarm for six, please.",
+  "ko": "6시 알람 맞춰 줘.",
+  "tip": "set an alarm은 '알람을 맞추다'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Fair enough.",
+  "ko": "그렇다면 인정이에요.",
+  "tip": "상대 주장을 받아들일 때 쓰는 말이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "We can agree to disagree.",
+  "ko": "서로 생각이 다를 수 있죠.",
+  "tip": "agree to disagree는 '의견 차이를 인정하다'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Could I get this to go?",
+  "ko": "이거 포장해 주시겠어요?",
+  "tip": "to go는 '포장'이라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Let me know when you're free.",
+  "ko": "시간 될 때 알려 주세요.",
+  "tip": "when you're free는 '당신이 시간 될 때'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "How much does this cost?",
+  "ko": "이거 얼마예요?",
+  "tip": "How much does it cost?는 '얼마예요' 공식이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "I usually stay home on Sundays.",
+  "ko": "일요일엔 보통 집에 있어요.",
+  "tip": "usually는 '보통'이라는 뜻이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "How long does the flight take?",
+  "ko": "비행시간이 얼마나 걸려요?",
+  "tip": "How long does it take?는 '얼마나 걸려요'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Same as usual.",
+  "ko": "늘 그렇죠 뭐.",
+  "tip": "as usual은 '여느 때처럼'이라는 뜻이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Could I have a wake-up call at six?",
+  "ko": "6시에 모닝콜 해 주시겠어요?",
+  "tip": "wake-up call은 '모닝콜'이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "I'll be home in ten minutes.",
+  "ko": "10분 뒤에 집에 도착해요.",
+  "tip": "in + 시간은 '~후에'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Where do I pick up my luggage?",
+  "ko": "짐은 어디서 찾나요?",
+  "tip": "pick up은 '찾아오다'라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Is it okay if I bring a friend?",
+  "ko": "친구 한 명 데려가도 될까요?",
+  "tip": "bring은 '데려가다'라는 뜻이에요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Where is the baggage claim?",
+  "ko": "수하물 찾는 곳이 어디예요?",
+  "tip": "baggage claim은 '수하물 수취대'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Can I borrow your pen?",
+  "ko": "펜 좀 빌릴 수 있어요?",
+  "tip": "borrow는 '빌리다', lend는 '빌려주다'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Enjoy your meal!",
+  "ko": "맛있게 드세요!",
+  "tip": "식당 직원이 음식을 낼 때 하는 말이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Can I pay in installments?",
+  "ko": "할부로 결제할 수 있어요?",
+  "tip": "in installments는 '할부로'예요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "I'm allergic to aspirin.",
+  "ko": "아스피린 알레르기가 있어요.",
+  "tip": "allergic to ~는 '~에 알레르기가 있는'이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "The zipper is broken.",
+  "ko": "지퍼가 고장 났어요.",
+  "tip": "broken은 '고장 난'이라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "I know what you mean.",
+  "ko": "무슨 말인지 알아요.",
+  "tip": "what you mean은 '네가 의미하는 것'이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "I'm not really good at drawing.",
+  "ko": "저는 그림을 잘 못 그려요.",
+  "tip": "be good at은 '~을 잘하다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "I'm open to suggestions.",
+  "ko": "제안은 열려 있어요.",
+  "tip": "be open to는 '~에 열려 있다'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Is there a gym in the hotel?",
+  "ko": "호텔에 헬스장이 있나요?",
+  "tip": "gym은 '헬스장'이라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "It's across from the post office.",
+  "ko": "우체국 맞은편에 있어요.",
+  "tip": "across from은 '~맞은편에'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "My head hurts.",
+  "ko": "머리가 아파요.",
+  "tip": "hurt는 '아프다'라는 뜻의 동사예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Do I have to take off my shoes?",
+  "ko": "신발을 벗어야 하나요?",
+  "tip": "take off는 '벗다'라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Could you speak a little louder?",
+  "ko": "조금 크게 말씀해 주시겠어요?",
+  "tip": "louder는 '더 크게'라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Could I have a glass of water?",
+  "ko": "물 한 잔 주시겠어요?",
+  "tip": "a glass of는 '한 잔의'라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Let's have a snack.",
+  "ko": "간식 먹자.",
+  "tip": "snack은 '간식'이라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "That's too bad.",
+  "ko": "안타깝네요.",
+  "tip": "안 좋은 소식에 짧게 반응할 때 써요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "I'd like a window seat if possible.",
+  "ko": "가능하면 창가 자리로 주세요.",
+  "tip": "if possible은 '가능하면'이라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "That's a nice jacket.",
+  "ko": "재킷 좋네요.",
+  "tip": "칭찬은 That's a nice + 명사로 시작하면 간단해요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "I'll get back to you by tomorrow.",
+  "ko": "내일까지 답변 드릴게요.",
+  "tip": "get back to someone은 '나중에 연락하다'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Could you take a picture of us?",
+  "ko": "저희 사진 좀 찍어 주시겠어요?",
+  "tip": "take a picture는 '사진을 찍다'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "I have nothing to declare.",
+  "ko": "신고할 물품이 없어요.",
+  "tip": "declare는 '신고하다'라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Let's keep it short today.",
+  "ko": "오늘은 짧게 합시다.",
+  "tip": "keep it short는 '짧게 하다'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Say hi to your wife for me.",
+  "ko": "부인께 안부 전해 주세요.",
+  "tip": "Say hi to ~는 '~에게 안부 전해'라는 표현이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Could you keep an eye on my bag?",
+  "ko": "제 가방 좀 봐 주시겠어요?",
+  "tip": "keep an eye on은 '~을 지켜보다'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "I'm traveling alone.",
+  "ko": "혼자 여행 중이에요.",
+  "tip": "alone은 '혼자서'라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "I'd rather wait a little longer.",
+  "ko": "조금 더 기다리는 게 낫겠어요.",
+  "tip": "I'd rather는 '차라리 ~하겠다'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Have you seen any good movies lately?",
+  "ko": "요즘 좋은 영화 봤어요?",
+  "tip": "lately는 '최근에'라는 뜻이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Good luck with that.",
+  "ko": "잘 되길 바라요.",
+  "tip": "good luck with ~는 '~에 행운을 빌어요'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Should I take it with food?",
+  "ko": "식후에 먹어야 하나요?",
+  "tip": "with food는 '음식과 함께'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Please copy me on that email.",
+  "ko": "그 메일에 저도 참조해 주세요.",
+  "tip": "copy someone은 '참조에 넣다'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "The trash needs to go out.",
+  "ko": "쓰레기 내놓아야 해요.",
+  "tip": "go out은 '내놓다'라는 뜻으로도 써요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "I'm doing well, thanks for asking.",
+  "ko": "잘 지내요, 물어봐 주셔서 고마워요.",
+  "tip": "thanks for -ing는 '~해 줘서 고마워' 공식이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "I can't believe it!",
+  "ko": "믿을 수가 없네요!",
+  "tip": "can't believe는 '믿을 수 없다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "This is on me.",
+  "ko": "이건 제가 낼게요.",
+  "tip": "on me는 '내가 쏜다'는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Sounds like a plan.",
+  "ko": "좋아요, 그렇게 해요.",
+  "tip": "상대 계획에 찬성할 때 쓰는 말이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Where do I pay?",
+  "ko": "계산은 어디서 해요?",
+  "tip": "pay는 '계산하다'라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "Is this covered by insurance?",
+  "ko": "이거 보험 적용되나요?",
+  "tip": "be covered by는 '~로 보장되다'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Can you wake me up at seven?",
+  "ko": "7시에 깨워 줄 수 있어요?",
+  "tip": "wake up은 '깨우다'라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "What have you been up to?",
+  "ko": "그동안 뭐 하고 지내셨어요?",
+  "tip": "up to는 '~하고 지내다'라는 뜻이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "I'm okay with that.",
+  "ko": "저는 그래도 괜찮아요.",
+  "tip": "be okay with는 '~에 찬성하다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "What do you do in your free time?",
+  "ko": "여가 시간에 뭐 해요?",
+  "tip": "free time은 '여가 시간'이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Could you clarify what you mean?",
+  "ko": "무슨 뜻인지 명확히 해 주시겠어요?",
+  "tip": "clarify는 '명확히 하다'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Could you show me on the map?",
+  "ko": "지도에서 보여 주시겠어요?",
+  "tip": "show me는 '나에게 보여 주다'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "I'll be staying for five days.",
+  "ko": "5일 동안 머물 거예요.",
+  "tip": "for + 기간은 '~동안'이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Let's set a date for next week.",
+  "ko": "다음 주로 날짜를 정해요.",
+  "tip": "set a date는 '날짜를 정하다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Is cash okay?",
+  "ko": "현금으로 내도 되나요?",
+  "tip": "Is ~ okay?는 '~해도 되나요'라는 허락 표현이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "Do you come here often?",
+  "ko": "여기 자주 오세요?",
+  "tip": "가벼운 대화를 시작할 때 쓰는 정형 표현이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Do I need to tap in and out?",
+  "ko": "승하차할 때 카드를 찍어야 하나요?",
+  "tip": "tap은 '카드를 대다'라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "I'd like it medium rare.",
+  "ko": "미디엄 레어로 주세요.",
+  "tip": "스테이크 익힘 정도를 말할 때 써요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "I'd like to get off here.",
+  "ko": "여기서 내릴게요.",
+  "tip": "get off는 '내리다'라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Can I change my flight date?",
+  "ko": "비행기 날짜를 바꿀 수 있어요?",
+  "tip": "change는 '바꾸다'라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Sorry, I have another call.",
+  "ko": "죄송해요, 다른 전화가 와서요.",
+  "tip": "another call은 '다른 전화'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "I work nearby.",
+  "ko": "저는 근처에서 일해요.",
+  "tip": "nearby는 '가까이에'라는 뜻의 부사예요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "I'll have the same.",
+  "ko": "저도 같은 걸로 주세요.",
+  "tip": "the same은 '같은 것'이라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Are you free this Saturday?",
+  "ko": "이번 주 토요일 시간 있어요?",
+  "tip": "be free는 '시간이 되다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "I can't sleep well these days.",
+  "ko": "요즘 잠을 잘 못 자요.",
+  "tip": "these days는 '요즘'이라는 뜻이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "From my point of view, it's risky.",
+  "ko": "제 관점에서는 위험해요.",
+  "tip": "from my point of view는 '내 관점에서'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Is the tip included?",
+  "ko": "팁이 포함되어 있나요?",
+  "tip": "tip은 '봉사료·팁'이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Can we postpone it to Monday?",
+  "ko": "월요일로 미룰 수 있을까요?",
+  "tip": "postpone은 '연기하다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Let's go over the schedule together.",
+  "ko": "일정을 같이 검토해 봐요.",
+  "tip": "go over는 '검토하다'라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "I'm allergic to nuts.",
+  "ko": "저는 견과류 알레르기가 있어요.",
+  "tip": "allergic to ~는 '~에 알레르기가 있는'이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "My flight has been delayed.",
+  "ko": "제 비행기가 지연됐어요.",
+  "tip": "be delayed는 '지연되다'라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Keep the change.",
+  "ko": "잔돈은 가지세요.",
+  "tip": "팁을 줄 때 쓰는 짧은 표현이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "How often do you go camping?",
+  "ko": "캠핑은 얼마나 자주 가세요?",
+  "tip": "go camping은 '캠핑 가다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Would it be okay if I opened the window?",
+  "ko": "창문 열어도 될까요?",
+  "tip": "Would it be okay if ~는 정중한 허락 요청이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Do I need to fill this out?",
+  "ko": "이거 작성해야 하나요?",
+  "tip": "fill out은 '서류를 작성하다'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Time flies, doesn't it?",
+  "ko": "시간 참 빠르죠?",
+  "tip": "끝에 doesn't it?를 붙이면 동의를 구하는 말투가 돼요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Could I get a tax refund?",
+  "ko": "세금 환급 받을 수 있나요?",
+  "tip": "tax refund는 '세금 환급'이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "I'm terrible with names.",
+  "ko": "저는 이름 외우는 걸 정말 못해요.",
+  "tip": "be terrible with ~는 '~을 잘 못하다'예요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Could I get an extra towel?",
+  "ko": "수건 하나 더 주시겠어요?",
+  "tip": "extra는 '추가의'라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "Take care!",
+  "ko": "잘 지내요!",
+  "tip": "헤어질 때 '안녕히' 대신 쓰는 짧은 인사예요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "I'd say it's worth trying.",
+  "ko": "해 볼 만한 것 같아요.",
+  "tip": "worth -ing는 '~할 가치가 있는'이에요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Do you watch any sports?",
+  "ko": "운동 경기 즐겨 보세요?",
+  "tip": "watch sports는 '스포츠를 보다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Let's take out the recycling.",
+  "ko": "분리수거 좀 내놓자.",
+  "tip": "recycling은 '재활용'이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "I'm a big fan of baseball.",
+  "ko": "야구를 아주 좋아해요.",
+  "tip": "a big fan of는 '~의 열렬한 팬'이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Is there a nearby restaurant you'd recommend?",
+  "ko": "근처에 추천할 만한 식당이 있나요?",
+  "tip": "you'd recommend는 '추천하실 만한'이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "Is it okay if I sit here?",
+  "ko": "여기 앉아도 될까요?",
+  "tip": "Is it okay if ~는 허락을 구하는 말이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "I need to do the laundry.",
+  "ko": "빨래해야 해요.",
+  "tip": "do the laundry는 '빨래하다'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "I'm so happy for you.",
+  "ko": "정말 기뻐요, 잘됐네요.",
+  "tip": "be happy for someone은 '~를 위해 기뻐하다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "This one has a small scratch.",
+  "ko": "이건 흠집이 조금 있어요.",
+  "tip": "scratch는 '흠집·긁힌 자국'이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "Can I get a refill?",
+  "ko": "리필 받을 수 있어요?",
+  "tip": "refill은 '다시 채우기'라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "I'm looking for this building.",
+  "ko": "이 건물을 찾고 있어요.",
+  "tip": "look for는 '찾다'라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Have a good weekend!",
+  "ko": "좋은 주말 보내세요!",
+  "tip": "금요일 오후에 가장 많이 쓰는 인사예요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "My key card doesn't work.",
+  "ko": "키 카드가 작동하지 않아요.",
+  "tip": "doesn't work는 '작동하지 않다'예요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "We're ready to order.",
+  "ko": "주문할 준비됐어요.",
+  "tip": "be ready to + 동사는 '~할 준비가 되다'예요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Who's in charge of this project?",
+  "ko": "이 프로젝트 담당자가 누구예요?",
+  "tip": "in charge of는 '~을 담당하는'이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "I took up baking last year.",
+  "ko": "작년에 베이킹을 시작했어요.",
+  "tip": "take up은 '새로 시작하다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Could you turn off the light?",
+  "ko": "불 좀 꺼 주시겠어요?",
+  "tip": "turn off는 '끄다'라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "I think I have a fever.",
+  "ko": "열이 나는 것 같아요.",
+  "tip": "fever는 '열'이라는 뜻이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "It was nice talking to you.",
+  "ko": "이야기 나눠서 즐거웠어요.",
+  "tip": "대화를 마무리할 때 쓰는 정형 표현이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Turn right at the next corner.",
+  "ko": "다음 모퉁이에서 오른쪽으로 도세요.",
+  "tip": "turn right는 '오른쪽으로 돌다'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "I'll text you when I'm on my way.",
+  "ko": "출발하면 문자할게요.",
+  "tip": "text는 '문자를 보내다'라는 뜻이에요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Could you drive a little slower?",
+  "ko": "조금 천천히 가 주시겠어요?",
+  "tip": "slower는 '더 느리게'라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Do you price match?",
+  "ko": "최저가 보상 해 주나요?",
+  "tip": "price match는 '다른 곳 가격에 맞춰 주기'예요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "Excuse me, I think I'm lost.",
+  "ko": "실례합니다, 길을 잃은 것 같아요.",
+  "tip": "I think I'm lost는 '길을 잃은 것 같아요'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Please speak slowly.",
+  "ko": "천천히 말씀해 주세요.",
+  "tip": "slowly는 '천천히'라는 뜻이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "What's the Wi-Fi password?",
+  "ko": "와이파이 비밀번호가 뭐예요?",
+  "tip": "Wi-Fi는 '와이파이'로 읽어요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "Please let me know.",
+  "ko": "알려 주세요.",
+  "tip": "let me know는 '나에게 알려 주다'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "I'm really proud of you.",
+  "ko": "정말 자랑스러워요.",
+  "tip": "proud of는 '~을 자랑스러워하는'이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Could we move the meeting to Friday?",
+  "ko": "회의를 금요일로 옮길 수 있을까요?",
+  "tip": "move A to B는 'A를 B로 옮기다'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "I've never tried that before.",
+  "ko": "그건 한 번도 해 본 적 없어요.",
+  "tip": "never ~ before는 '한 번도 ~한 적 없다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "I'm a little worried.",
+  "ko": "조금 걱정돼요.",
+  "tip": "a little은 '조금'이라는 뜻이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Is there a direct line?",
+  "ko": "직통 노선이 있나요?",
+  "tip": "direct는 '직행의'라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Can we do it another day?",
+  "ko": "다른 날 하면 안 될까요?",
+  "tip": "another day는 '다른 날'이에요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Is there a discount on this?",
+  "ko": "이거 할인되나요?",
+  "tip": "discount는 '할인'이라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "Where can I exchange money?",
+  "ko": "환전은 어디서 할 수 있어요?",
+  "tip": "exchange money는 '환전하다'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Let me explain why.",
+  "ko": "왜인지 설명할게요.",
+  "tip": "why는 '왜'라는 뜻의 의문사예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "I'm too tired to cook.",
+  "ko": "너무 피곤해서 요리하기 싫어요.",
+  "tip": "too + 형용사 + to + 동사는 '~하기에 너무 ~하다'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "I'd like to extend my stay by one night.",
+  "ko": "하루 더 묵고 싶어요.",
+  "tip": "extend는 '연장하다'라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "I might be a few minutes late.",
+  "ko": "몇 분 늦을 것 같아요.",
+  "tip": "might be는 '~일지도 모른다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "What's the purpose of your visit?",
+  "ko": "방문 목적이 뭐예요?",
+  "tip": "입국 심사에서 자주 듣는 질문이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Do you want to come along?",
+  "ko": "같이 갈래요?",
+  "tip": "come along은 '같이 가다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Could you wait a moment?",
+  "ko": "잠시만 기다려 주시겠어요?",
+  "tip": "wait a moment는 '잠깐 기다리다'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "I'm leaning toward the first one.",
+  "ko": "저는 첫 번째 쪽이에요.",
+  "tip": "lean toward는 '~쪽으로 기울다'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Do you have any plans for the holiday?",
+  "ko": "연휴에 계획 있어요?",
+  "tip": "plans for는 '~에 대한 계획'이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "I'll see you at seven then.",
+  "ko": "그럼 7시에 봐요.",
+  "tip": "then은 '그럼'이라는 뜻이에요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "I'm learning to play the guitar.",
+  "ko": "기타를 배우고 있어요.",
+  "tip": "learn to + 동사는 '~을 배우다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "This is defective.",
+  "ko": "이건 불량품이에요.",
+  "tip": "defective는 '결함이 있는'이라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "Could you tell me when my stop is?",
+  "ko": "제가 내릴 역을 알려 주시겠어요?",
+  "tip": "when + 문장은 '~할 때'라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Can I share my thoughts?",
+  "ko": "제 생각을 말해도 될까요?",
+  "tip": "share는 '나누다·공유하다'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Long time no see!",
+  "ko": "오랜만이에요!",
+  "tip": "오랜만에 만난 사람에게 가장 가볍게 쓰는 인사예요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "I'll do it after dinner.",
+  "ko": "저녁 먹고 할게요.",
+  "tip": "after + 명사는 '~후에'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "I need something for a headache.",
+  "ko": "두통약이 필요해요.",
+  "tip": "something for ~는 '~에 듣는 약'이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "I'm going to take a shower.",
+  "ko": "샤워하고 올게요.",
+  "tip": "take a shower는 '샤워하다'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Can't complain.",
+  "ko": "나쁘지 않아요.",
+  "tip": "직역은 '불평할 게 없다'지만 '그럭저럭'이라는 뜻이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "It depends on how much it costs.",
+  "ko": "얼마인지에 달려 있어요.",
+  "tip": "how much it costs는 '얼마인지'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "My back has been hurting for a week.",
+  "ko": "일주일째 허리가 아파요.",
+  "tip": "has been -ing는 '계속 ~해 왔다'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "I'll pick you up at your place.",
+  "ko": "집으로 픽업하러 갈게요.",
+  "tip": "pick up은 '차로 데리러 가다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Where is the elevator?",
+  "ko": "엘리베이터가 어디예요?",
+  "tip": "elevator는 미국식, lift는 영국식이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "The sink is clogged.",
+  "ko": "싱크대가 막혔어요.",
+  "tip": "clogged는 '막힌'이라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Could I get a bag, please?",
+  "ko": "봉투 하나 주시겠어요?",
+  "tip": "가게에서 bag은 '봉투'를 뜻해요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "What's today's special?",
+  "ko": "오늘의 특선 메뉴가 뭐예요?",
+  "tip": "special은 식당에서 '오늘의 특선'이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Where's the check-in counter?",
+  "ko": "체크인 카운터가 어디예요?",
+  "tip": "check-in counter는 '탑승 수속대'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Where did you put the remote?",
+  "ko": "리모컨 어디에 뒀어요?",
+  "tip": "put은 '두다'라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Can I ask you a quick question?",
+  "ko": "뭐 하나만 금방 물어봐도 될까요?",
+  "tip": "quick question은 '짧은 질문'이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Shall we start the meeting?",
+  "ko": "회의 시작할까요?",
+  "tip": "Shall we + 동사는 '~할까요'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "That makes sense.",
+  "ko": "이해가 돼요.",
+  "tip": "make sense는 '말이 되다·이해되다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "I'm running a little late.",
+  "ko": "조금 늦을 것 같아요.",
+  "tip": "run late는 '늦다'라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "It's up to you.",
+  "ko": "당신이 정하세요.",
+  "tip": "be up to someone은 '~에게 달려 있다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Could I get my receipt by email?",
+  "ko": "영수증을 이메일로 받을 수 있을까요?",
+  "tip": "by email은 '이메일로'라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "I'd love to try that someday.",
+  "ko": "언젠가 꼭 해 보고 싶어요.",
+  "tip": "someday는 '언젠가'라는 뜻이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Could you keep my bags until noon?",
+  "ko": "정오까지 짐을 맡아 주시겠어요?",
+  "tip": "keep은 '맡아 두다'라는 뜻으로도 써요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "Sorry, I can't hear you well.",
+  "ko": "죄송해요, 잘 안 들려요.",
+  "tip": "can't hear는 '안 들리다'예요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Where can I buy a ticket?",
+  "ko": "표는 어디서 사나요?",
+  "tip": "ticket machine은 '발권기'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Could you hold the door for me?",
+  "ko": "문 좀 잡아 주시겠어요?",
+  "tip": "hold the door는 '문을 잡아 주다'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Both options have pros and cons.",
+  "ko": "두 선택지 모두 장단점이 있어요.",
+  "tip": "pros and cons는 '장단점'이에요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Where can I get a tray?",
+  "ko": "쟁반은 어디서 받나요?",
+  "tip": "Where can I get ~은 '어디서 받나요'예요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Could you pass me the salt?",
+  "ko": "소금 좀 건네주시겠어요?",
+  "tip": "pass는 '건네다'라는 뜻이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Could you write me a prescription?",
+  "ko": "처방전을 써 주시겠어요?",
+  "tip": "prescription은 '처방전'이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "I'm not available this afternoon.",
+  "ko": "오늘 오후에는 시간이 안 돼요.",
+  "tip": "available은 '시간이 되는'이라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Is this seat taken?",
+  "ko": "이 자리 주인 있나요?",
+  "tip": "taken은 '이미 사용 중인'이라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Would you mind repeating that?",
+  "ko": "다시 말씀해 주시겠어요?",
+  "tip": "Would you mind -ing는 정중한 부탁이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Could you feed the cat tonight?",
+  "ko": "오늘 밤 고양이 밥 좀 줘.",
+  "tip": "feed는 '먹이를 주다'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Where do I transfer?",
+  "ko": "어디서 갈아타야 해요?",
+  "tip": "transfer는 '환승하다'라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "I'm reading a book about history.",
+  "ko": "역사책을 읽고 있어요.",
+  "tip": "about은 '~에 관한'이라는 뜻이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "I couldn't agree more.",
+  "ko": "정말 깊이 동의해요.",
+  "tip": "직역은 '더 동의할 수 없다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Nice to finally meet you in person.",
+  "ko": "드디어 직접 뵙게 되어 반가워요.",
+  "tip": "in person은 '직접 만나서'라는 뜻이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "I think my suitcase is lost.",
+  "ko": "제 가방을 잃어버린 것 같아요.",
+  "tip": "I think + 문장은 '~인 것 같아요'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "It's a bit too salty for me.",
+  "ko": "저한테는 조금 짜네요.",
+  "tip": "a bit too + 형용사는 '조금 너무 ~하다'예요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "The weather is really nice today.",
+  "ko": "오늘 날씨가 정말 좋네요.",
+  "tip": "날씨 이야기는 영어 스몰토크의 기본이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Could you help me with this form?",
+  "ko": "이 서류 작성 좀 도와주시겠어요?",
+  "tip": "help someone with ~는 '~을 도와주다'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Do I have to come back for a checkup?",
+  "ko": "재검진받으러 다시 와야 하나요?",
+  "tip": "checkup은 '건강검진'이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "I'll just have a coffee, thanks.",
+  "ko": "그냥 커피 한 잔만 할게요.",
+  "tip": "just는 '그냥·그저'로 범위를 좁혀요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "I hurt my ankle.",
+  "ko": "발목을 다쳤어요.",
+  "tip": "hurt는 '다치게 하다'라는 뜻도 있어요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Do you take cards?",
+  "ko": "카드 받으세요?",
+  "tip": "take cards는 '카드 결제를 받다'예요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "It doesn't matter.",
+  "ko": "상관없어요.",
+  "tip": "doesn't matter는 '문제되지 않다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "I have a bad cough.",
+  "ko": "기침이 심해요.",
+  "tip": "bad는 '심한'이라는 뜻으로도 써요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "I feel the same way.",
+  "ko": "저도 같은 생각이에요.",
+  "tip": "feel the same way는 '같이 느끼다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Could we get some napkins?",
+  "ko": "냅킨 좀 주시겠어요?",
+  "tip": "napkins는 '냅킨'이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Is late check-out available?",
+  "ko": "늦은 체크아웃이 가능한가요?",
+  "tip": "available은 '가능한'이라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "Do you have a smaller size?",
+  "ko": "더 작은 사이즈 있나요?",
+  "tip": "smaller는 '더 작은'이라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "It's freezing out there.",
+  "ko": "밖이 정말 춥네요.",
+  "tip": "freezing은 '얼어붙을 듯 추운'이라는 뜻이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "What time does boarding start?",
+  "ko": "탑승은 몇 시에 시작해요?",
+  "tip": "boarding은 '탑승'이라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Could you move the car?",
+  "ko": "차 좀 옮겨 주시겠어요?",
+  "tip": "move는 '옮기다'라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Let's meet at the station at six.",
+  "ko": "6시에 역에서 만나요.",
+  "tip": "meet at은 '~에서 만나다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "See you around.",
+  "ko": "또 봐요.",
+  "tip": "가볍게 헤어질 때 쓰는 표현이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Do you want to grab lunch together?",
+  "ko": "같이 점심 먹을래요?",
+  "tip": "grab lunch는 '간단히 점심 먹다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "I have a room booked for tonight.",
+  "ko": "오늘 밤 객실을 예약했어요.",
+  "tip": "booked는 '예약된'이라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "I'll send you the file by email.",
+  "ko": "파일은 이메일로 보내 드릴게요.",
+  "tip": "by email은 '이메일로'라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "That's a good point.",
+  "ko": "좋은 지적이에요.",
+  "tip": "point는 '지적·요점'이라는 뜻이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "The deadline is next Monday.",
+  "ko": "마감은 다음 월요일이에요.",
+  "tip": "deadline은 '마감 기한'이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "That's so true.",
+  "ko": "정말 그렇죠.",
+  "tip": "so true는 '매우 맞는 말'이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "How long do refunds take?",
+  "ko": "환불은 얼마나 걸려요?",
+  "tip": "take는 '시간이 걸리다'라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "This isn't what I ordered.",
+  "ko": "이건 제가 주문한 게 아니에요.",
+  "tip": "what I ordered는 '내가 주문한 것'이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "You must be kidding.",
+  "ko": "장난치시는 거죠?",
+  "tip": "You must be -ing는 '~인 게 틀림없다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "We'd like to order some dessert.",
+  "ko": "디저트를 주문하고 싶어요.",
+  "tip": "dessert는 '디저트', desert는 '사막'이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "I forgot my keys.",
+  "ko": "열쇠를 두고 왔어요.",
+  "tip": "forget은 '잊다·두고 오다'예요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Do you have a table for three?",
+  "ko": "세 명 자리 있나요?",
+  "tip": "a table for + 숫자로 인원을 말해요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Could you check if the room is ready?",
+  "ko": "회의실 준비됐는지 확인해 주시겠어요?",
+  "tip": "if + 문장은 '~인지'라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "I'm glad you liked it.",
+  "ko": "마음에 들었다니 기뻐요.",
+  "tip": "be glad + 문장은 '~해서 기쁘다'예요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "We should do this again.",
+  "ko": "다음에 또 해요.",
+  "tip": "should + 동사는 '~해야 한다'예요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Could we sit by the window?",
+  "ko": "창가 자리에 앉을 수 있을까요?",
+  "tip": "by the window는 '창가에'라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Sorry to interrupt you.",
+  "ko": "방해해서 죄송해요.",
+  "tip": "interrupt는 '방해하다'라는 뜻이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Can I exchange it for a different color?",
+  "ko": "다른 색으로 교환할 수 있어요?",
+  "tip": "exchange A for B는 'A를 B로 교환하다'예요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "I'd like to check out now.",
+  "ko": "지금 체크아웃하고 싶어요.",
+  "tip": "check out은 '체크아웃하다'예요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "I need to cancel my appointment.",
+  "ko": "예약을 취소해야 해요.",
+  "tip": "cancel은 '취소하다'라는 뜻이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Could you do it by tomorrow?",
+  "ko": "내일까지 해 주시겠어요?",
+  "tip": "by tomorrow는 '내일까지'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "I'm not sure I agree.",
+  "ko": "동의하기 어렵네요.",
+  "tip": "agree는 '동의하다'라는 뜻이에요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "I'd appreciate your help.",
+  "ko": "도와주시면 정말 감사하겠습니다.",
+  "tip": "I'd appreciate는 '감사하겠습니다'의 격식 표현이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Where is the closest subway station?",
+  "ko": "가장 가까운 지하철역이 어디예요?",
+  "tip": "closest는 '가장 가까운'이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "We go hiking almost every month.",
+  "ko": "거의 매달 등산을 가요.",
+  "tip": "almost every는 '거의 매'라는 뜻이에요.",
+  "cat": "🎨 취미·주말"
+ },
+ {
+  "en": "Could you send someone to fix it?",
+  "ko": "고칠 사람을 보내 주시겠어요?",
+  "tip": "send someone to + 동사는 '~할 사람을 보내다'예요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "What's the next stop?",
+  "ko": "다음 역이 어디예요?",
+  "tip": "next stop은 '다음 역'이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Can we make it a little later?",
+  "ko": "조금 늦게 할 수 있을까요?",
+  "tip": "make it은 '시간을 정하다'예요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Could you check this for me?",
+  "ko": "이거 봐 주시겠어요?",
+  "tip": "check는 '확인하다'라는 뜻이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Is this spicy?",
+  "ko": "이거 매워요?",
+  "tip": "spicy는 '매운'이라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Good morning! Did you sleep well?",
+  "ko": "좋은 아침이에요! 잘 주무셨어요?",
+  "tip": "Good morning은 '굿 모닝'보다 '굿모닝'처럼 붙여 말해요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "Could you lower the volume?",
+  "ko": "소리 좀 줄여 주시겠어요?",
+  "tip": "lower는 '낮추다'라는 뜻이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "What time works best for you?",
+  "ko": "몇 시가 편하세요?",
+  "tip": "works best for you는 '당신에게 가장 좋은'이에요.",
+  "cat": "📅 약속·초대"
+ },
+ {
+  "en": "Which exit should I take?",
+  "ko": "몇 번 출구로 나가야 해요?",
+  "tip": "exit는 '출구'라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "I missed my connecting flight.",
+  "ko": "환승 비행기를 놓쳤어요.",
+  "tip": "connecting flight는 '환승편'이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Could I get a receipt for the fare?",
+  "ko": "요금 영수증 받을 수 있을까요?",
+  "tip": "fare는 '요금'이라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Let's clean up the kitchen.",
+  "ko": "부엌 좀 치우자.",
+  "tip": "clean up은 '정리하다'라는 뜻이에요.",
+  "cat": "🏠 일상·집"
+ },
+ {
+  "en": "Could you print my boarding pass?",
+  "ko": "탑승권을 출력해 주시겠어요?",
+  "tip": "boarding pass는 '탑승권'이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "I see your point, but hear me out.",
+  "ko": "무슨 말인지 알지만 제 말도 들어 봐요.",
+  "tip": "hear me out은 '내 말 끝까지 들어 봐'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Could I see the room first?",
+  "ko": "방을 먼저 볼 수 있을까요?",
+  "tip": "first는 '먼저'라는 뜻이에요.",
+  "cat": "🏨 호텔"
+ },
+ {
+  "en": "I'll take care of it today.",
+  "ko": "오늘 제가 처리할게요.",
+  "tip": "take care of는 '처리하다'라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Is this machine card only?",
+  "ko": "이 기계는 카드만 되나요?",
+  "tip": "card only는 '카드 전용'이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "Could you write it down for me?",
+  "ko": "적어 주시겠어요?",
+  "tip": "write down은 '적어 두다'예요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "I've attached the report to this email.",
+  "ko": "보고서를 메일에 첨부했습니다.",
+  "tip": "attached는 '첨부된'이라는 뜻이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Is there a shuttle to the city?",
+  "ko": "시내 가는 셔틀 있어요?",
+  "tip": "shuttle은 '셔틀버스'예요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "Honestly, I don't think so.",
+  "ko": "솔직히 저는 아닌 것 같아요.",
+  "tip": "honestly는 '솔직히'라는 뜻이에요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Is there a fee for extra baggage?",
+  "ko": "초과 수하물 요금이 있나요?",
+  "tip": "fee는 '요금'이라는 뜻이에요.",
+  "cat": "✈️ 여행·공항"
+ },
+ {
+  "en": "I'd like to make an appointment.",
+  "ko": "진료 예약을 하고 싶어요.",
+  "tip": "make an appointment는 '예약하다'예요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Let's look at it another way.",
+  "ko": "다른 각도에서 봐요.",
+  "tip": "another way는 '다른 방식'이에요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Can you show me how to do it?",
+  "ko": "어떻게 하는지 보여 주시겠어요?",
+  "tip": "how to + 동사는 '~하는 방법'이에요.",
+  "cat": "🙏 부탁·도움"
+ },
+ {
+  "en": "Never mind.",
+  "ko": "아무것도 아니에요.",
+  "tip": "방금 한 말을 취소할 때 써요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "Could I see the menu, please?",
+  "ko": "메뉴 좀 볼 수 있을까요?",
+  "tip": "Could I + 동사는 가장 공손한 부탁이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "I'll think about it and come back.",
+  "ko": "생각해 보고 다시 올게요.",
+  "tip": "come back은 '돌아오다'라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "That depends on the situation.",
+  "ko": "상황에 따라 달라요.",
+  "tip": "depend on은 '~에 달려 있다'예요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "I'm so sorry to hear that.",
+  "ko": "그 소식 정말 안타까워요.",
+  "tip": "sorry to hear that은 위로의 표현이에요.",
+  "cat": "💬 감정·맞장구"
+ },
+ {
+  "en": "You look great today.",
+  "ko": "오늘 정말 좋아 보여요.",
+  "tip": "look + 형용사는 '~해 보이다'라는 뜻이에요.",
+  "cat": "👋 인사·스몰토크"
+ },
+ {
+  "en": "How long does it take by bus?",
+  "ko": "버스로 얼마나 걸려요?",
+  "tip": "by bus는 '버스로'라는 뜻이에요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "Could you send me the details?",
+  "ko": "자세한 내용을 보내 주시겠어요?",
+  "tip": "details는 '세부 사항'이에요.",
+  "cat": "💼 직장·전화"
+ },
+ {
+  "en": "Where does it hurt?",
+  "ko": "어디가 아프세요?",
+  "tip": "의사가 환자에게 묻는 말이에요.",
+  "cat": "🏥 병원·약국"
+ },
+ {
+  "en": "Could I get that heated up?",
+  "ko": "이거 데워 주시겠어요?",
+  "tip": "heated up은 '데워진'이라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Please take me to this address.",
+  "ko": "이 주소로 가 주세요.",
+  "tip": "please take me to ~는 '~로 데려가 주세요'예요.",
+  "cat": "🚇 길·교통"
+ },
+ {
+  "en": "In that case, let's change the plan.",
+  "ko": "그렇다면 계획을 바꿔요.",
+  "tip": "in that case는 '그렇다면'이에요.",
+  "cat": "🤔 의견·동의"
+ },
+ {
+  "en": "Do you have this in black?",
+  "ko": "이거 검은색 있나요?",
+  "tip": "in + 색은 '~색으로'라는 뜻이에요.",
+  "cat": "🛍️ 쇼핑·환불"
+ },
+ {
+  "en": "A little less sugar, please.",
+  "ko": "설탕은 조금 적게 주세요.",
+  "tip": "less는 '더 적은'이라는 뜻이에요.",
+  "cat": "☕ 카페·식당"
+ },
+ {
+  "en": "Let's go for a walk this afternoon.",
+  "ko": "오늘 오후에 산책 가요.",
+  "tip": "go for a walk는 '산책하러 가다'예요.",
+  "cat": "🎨 취미·주말"
+ }
 ];
 
 /* ============================================================
@@ -1537,6 +3778,7 @@ var LEVELS = [
 var S = {
   tab:'learn',
   learnSeg:'basic',
+  dayShift:0,
   openLesson:null,
   stepOpen:{1:true,2:false,3:false},
   data:{ progress:{}, phrases:[], level:1, scenario:'cafe', lastLesson:'', chatTurns:0, days:[] },
@@ -1737,14 +3979,47 @@ function pctCircle(p){
     '<circle cx="44" cy="44" r="' + r + '" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" ' +
     'stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 44 44)"/></svg>';
 }
-function dailyPhrase(){
-  var d = new Date();
-  var idx = (d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate()) % DAILY_PHRASES.length;
-  return DAILY_PHRASES[idx];
+/* ---------------- 오늘의 표현 (365일 매일 새 표현) ---------------- */
+var DAILY_TOTAL = (typeof DAILY_PHRASES365 !== 'undefined') ? DAILY_PHRASES365.length : 365;
+/* Asia/Seoul 기준 오늘(또는 shift일 뒤)의 연·월·일 */
+function seoulYMD(shift){
+  var base = new Date(Date.now() + (shift || 0) * 86400000);
+  var y, m, d;
+  try{
+    new Intl.DateTimeFormat('en-US', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' })
+      .formatToParts(base).forEach(function(p){
+        if(p.type === 'year') y = +p.value;
+        else if(p.type === 'month') m = +p.value;
+        else if(p.type === 'day') d = +p.value;
+      });
+  }catch(e){}
+  if(!y || !m || !d){
+    var t = new Date(base.getTime() + 9 * 3600000); // Asia/Seoul = UTC+9 (DST 없음)
+    y = t.getUTCFullYear(); m = t.getUTCMonth() + 1; d = t.getUTCDate();
+  }
+  return { y:y, m:m, d:d };
 }
+function dayOfYear(ymd){
+  return Math.round((Date.UTC(ymd.y, ymd.m - 1, ymd.d) - Date.UTC(ymd.y, 0, 1)) / 86400000) + 1;
+}
+/* 연중 일차 → 표현 인덱스 (윤년 366일차는 365번째 표현을 다시 씀) */
+function dailyIdxOf(ymd){
+  var doy = Math.min(dayOfYear(ymd), DAILY_TOTAL);
+  return doy - 1;
+}
+function dailyEntry(shift){
+  shift = clamp(shift || 0, -7, 7);
+  var ymd = seoulYMD(shift);
+  var idx = dailyIdxOf(ymd);
+  var list = (typeof DAILY_PHRASES365 !== 'undefined') ? DAILY_PHRASES365 : [];
+  return { p: list[idx] || { en:'', ko:'', tip:'', cat:'' }, doy:idx + 1, ymd:ymd, shift:shift };
+}
+function dailyPhrase(){ return dailyEntry(S.dayShift || 0).p; }
+
 function viewLearn(){
-  var p = percent(), dp = dailyPhrase();
+  var p = percent(), de = dailyEntry(S.dayShift || 0), dp = de.p;
   var saved = hasPhrase(dp.en);
+  var dayLabel = de.shift === 0 ? '오늘의 표현' : de.shift === -1 ? '어제의 표현' : de.shift === 1 ? '내일의 표현' : '그날의 표현';
   var last = S.data.lastLesson ? lessonById(S.data.lastLesson) : null;
   var next = last ? nextLesson(last.id) : (LESSONS[0]);
   var out = '<div class="page">';
@@ -1768,18 +4043,33 @@ function viewLearn(){
     '<button class="btn grow" data-act="tab" data-tab="chat">' + ic('chat') + 'AI 튜터</button>' +
     '</div>';
 
-  out += '<div class="card" style="padding:13px 14px;display:flex;gap:11px;align-items:center">' +
-    '<div style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#fff5e8;font-size:17px;flex:0 0 36px">🎧</div>' +
-    '<div class="grow" style="min-width:0">' +
-      '<div class="tiny" style="color:#b07d20;font-weight:800;letter-spacing:.04em">오늘의 표현</div>' +
-      '<div style="font-size:14px;font-weight:700;line-height:1.4;margin-top:2px">' + esc(dp.en) + '</div>' +
-      '<div class="tiny muted" style="margin-top:2px">' + esc(dp.ko) + '</div>' +
+  out += '<section class="card daily-card" aria-label="오늘의 표현">' +
+    '<div class="dc-head">' +
+      '<span class="dc-ico" aria-hidden="true">🎧</span>' +
+      '<span class="dc-title">' + dayLabel + ' · ' + de.ymd.m + '월 ' + de.ymd.d + '일</span>' +
+      '<span class="dc-day" title="365일 중 오늘의 순번">Day ' + de.doy + '/' + DAILY_TOTAL + '</span>' +
     '</div>' +
-    '<div class="ex-btns" style="padding:0">' +
-      '<button class="sb" data-act="say" data-text="' + esc(dp.en) + '" aria-label="듣기">' + ic('speaker') + '</button>' +
-      '<button class="sb slow" data-act="say-slow" data-text="' + esc(dp.en) + '" aria-label="느리게 듣기">🐢</button>' +
-      '<button class="sb star' + (saved ? ' on' : '') + '" data-act="star" data-en="' + esc(dp.en) + '" data-ko="' + esc(dp.ko) + '" aria-label="표현장 저장">' + ic('star') + '</button>' +
-    '</div></div>';
+    '<div class="dc-body">' +
+      '<div class="dc-txt">' +
+        '<div class="dc-en">' + esc(dp.en) + '</div>' +
+        '<div class="dc-ko">' + esc(dp.ko) + '</div>' +
+      '</div>' +
+      '<div class="dc-acts">' +
+        '<button class="sb" data-act="say" data-text="' + esc(dp.en) + '" aria-label="듣기">' + ic('speaker') + '</button>' +
+        '<button class="sb slow" data-act="say-slow" data-text="' + esc(dp.en) + '" aria-label="느리게 듣기">🐢</button>' +
+        '<button class="sb star' + (saved ? ' on' : '') + '" data-act="star" data-en="' + esc(dp.en) + '" data-ko="' + esc(dp.ko) + '" data-tip="' + esc(dp.tip) + '" aria-label="표현장 저장">' + ic('star') + '</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="dc-tip"><span aria-hidden="true">💡</span><span>' + esc(dp.tip) + '</span></div>' +
+    '<div class="dc-foot">' +
+      '<span class="dc-cat">' + esc(dp.cat) + '</span>' +
+      (de.shift ? '<button class="dc-today" data-act="day-today">오늘로</button>' : '') +
+      '<span class="dc-nav">' +
+        '<button class="dc-nb" data-act="day-nav" data-d="-1" aria-label="어제 표현 보기"' + (de.shift <= -7 ? ' disabled' : '') + '>‹</button>' +
+        '<button class="dc-nb" data-act="day-nav" data-d="1" aria-label="내일 표현 보기"' + (de.shift >= 7 ? ' disabled' : '') + '>›</button>' +
+      '</span>' +
+    '</div>' +
+  '</section>';
 
   out += '<div class="learn-cols"><div class="learn-main">';
   out += '<div class="seg" role="tablist" style="margin-top:2px">' +
@@ -2087,6 +4377,12 @@ document.addEventListener('click', function(e){
   if(act === 'done'){ markDone(el.getAttribute('data-id')); render(); return; }
   if(act === 'say'){ speak(el.getAttribute('data-text'), false, el); return; }
   if(act === 'say-slow'){ speak(el.getAttribute('data-text'), true, el); return; }
+  if(act === 'day-nav'){
+    var nd = +el.getAttribute('data-d');
+    S.dayShift = clamp((S.dayShift || 0) + nd, -7, 7);
+    render(); return;
+  }
+  if(act === 'day-today'){ S.dayShift = 0; render(); return; }
   if(act === 'all-say'){
     var l = lessonById(el.getAttribute('data-id'));
     if(l && 'speechSynthesis' in window){
