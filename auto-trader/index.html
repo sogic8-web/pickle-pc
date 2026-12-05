@@ -81,6 +81,36 @@ a{color:inherit}
 .pill{display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);padding:7px 12px;border-radius:999px;font-size:12px;color:var(--text2);font-weight:700;white-space:nowrap}
 .pill.warn{border-color:rgba(245,179,50,.35);color:#ffdda0;background:var(--warn-weak)}
 .pill.ok{border-color:rgba(33,200,119,.32);color:#9df0c4;background:var(--ok-weak)}
+.pill.sync{border-color:rgba(88,120,255,.38);color:#c5d3ff;background:rgba(80,110,255,.12);cursor:pointer;font-variant-numeric:tabular-nums}
+.pill.sync:hover{background:rgba(80,110,255,.2)}
+.pill.sync .dot{background:#7d8dff}
+.pill.sync.dirty{border-color:rgba(245,179,50,.42);color:#ffe1a3;background:var(--warn-weak)}
+.pill.sync.dirty .dot{background:var(--warn);box-shadow:0 0 0 3px rgba(245,179,50,.16)}
+.pill.sync.err{border-color:rgba(240,80,110,.45);color:#ffc2cb;background:var(--bad-weak)}
+.pill.sync.err .dot{background:var(--bad);box-shadow:0 0 0 3px rgba(240,80,110,.16)}
+.sync-state{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:12px;font-weight:700;color:var(--text2);line-height:1.5;flex-wrap:wrap}
+.sync-state .dot{flex:0 0 7px}
+.sync-state.on{border-color:rgba(33,200,119,.3);background:rgba(33,200,119,.07)}
+.sync-state.warn{border-color:rgba(245,179,50,.3);background:rgba(245,179,50,.07)}
+.sync-state.err{border-color:rgba(240,80,110,.32);background:rgba(240,80,110,.07)}
+/* ---------- 실전매매 잠금 모달 ---------- */
+.lock-wrap{position:fixed;inset:0;z-index:140;display:none;align-items:center;justify-content:center;padding:18px}
+.lock-wrap.on{display:flex}
+.lock-scrim{position:absolute;inset:0;background:rgba(3,7,14,.74);backdrop-filter:blur(6px)}
+.lock-card{position:relative;width:100%;max-width:340px;background:linear-gradient(165deg,#132033,#0d1727);border:1px solid var(--line2);border-radius:18px;padding:22px 20px 18px;box-shadow:0 30px 70px -30px #000;text-align:center}
+.lock-ic{font-size:26px;line-height:1}
+.lock-card h3{margin:8px 0 4px;font-size:16px;font-weight:900;letter-spacing:-.02em}
+.lock-card p{margin:0 0 14px;font-size:12px;color:var(--muted);line-height:1.6}
+.lock-inputs{display:flex;flex-direction:column;gap:8px}
+.lock-inputs input{width:100%;text-align:center;font-size:24px;font-weight:900;letter-spacing:.5em;padding:12px 0 12px .5em;border-radius:12px;border:1px solid var(--line2);background:#0a1322;color:var(--text);outline:none;font-variant-numeric:tabular-nums}
+.lock-inputs input::placeholder{letter-spacing:.16em;font-size:15px;font-weight:800;color:#3d4f6b}
+.lock-inputs input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,106,43,.15)}
+.lock-err{min-height:18px;margin:9px 0 2px;font-size:11.5px;font-weight:800;color:var(--bad)}
+.lock-btns{display:flex;gap:8px;margin-top:4px}
+.lock-btns .btn{flex:1}
+.lock-note{margin-top:10px;font-size:10.5px;color:var(--muted2);line-height:1.6}
+.lock-wrap.shake .lock-card{animation:lockShake .32s ease}
+@keyframes lockShake{0%,100%{transform:translateX(0)}22%{transform:translateX(-7px)}70%{transform:translateX(7px)}}
 /* ---------- hero ---------- */
 .hero{position:relative;border-radius:20px;padding:1px;background:linear-gradient(135deg,rgba(255,106,43,.75),rgba(255,106,43,.12) 42%,rgba(61,139,255,.35));box-shadow:0 24px 60px -34px rgba(255,106,43,.55);margin-bottom:16px}
 .hero-in{background:linear-gradient(160deg,#111d30,#0c1524 65%);border-radius:19px;padding:22px 24px 20px}
@@ -668,6 +698,7 @@ table.tbl tfoot td .cd{color:var(--muted2)}
       <div class="topbar-right">
         <div class="pill hide-m" id="marketPill"><span class="dot on"></span> 📈 정규장 · 09:00~15:30</div>
         <button class="pill" id="bridgePill" title="로컬 브리지 상태 확인"><span class="dot" id="bridgeDot"></span> <span id="bridgePillText">브리지 확인</span></button>
+        <button class="pill sync" id="syncPill" title="폰·태블릿 GitHub 동기화"><span class="dot" id="syncDot"></span> <span id="syncPillText">🔄 동기화</span></button>
       </div>
     </div>
 
@@ -788,6 +819,53 @@ table.tbl tfoot td .cd{color:var(--muted2)}
 pip install -r requirements.txt
 python trader.py --serve</div>
               <div class="notice info" style="margin-top:10px"><div>키 없이 화면만 시험하려면 <code class="inline">python trader.py --serve --mock</code> 으로 실행하세요. 실제 주문은 나가지 않습니다.</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h">
+              <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H6.5a4.5 4.5 0 0 1-.9-8.9A6.5 6.5 0 0 1 18.3 8.6a5.2 5.2 0 0 1-.8 10.4z"/><path d="M12 12v5"/><path d="M9.5 14.5 12 12l2.5 2.5"/></svg> 폰 · 태블릿 동기화</h2>
+              <span class="chip" id="syncChip">미연결</span>
+            </div>
+            <div class="card-b">
+              <div class="sync-state" id="syncStateRow"><span class="dot" id="syncStateDot"></span><span id="syncStateText">이 기기에만 저장 중입니다</span></div>
+              <div class="field full" style="margin-top:12px">
+                <label for="inpSyncToken">GitHub 토큰 <span class="opt">repo 권한 · 비공개 저장소</span></label>
+                <div class="input-wrap">
+                  <input id="inpSyncToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_… 또는 github_pat_…">
+                  <button class="eye" id="btnSyncEye" type="button" aria-label="토큰 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                </div>
+                <div class="help">피클 PC·건강검진 허브에 연결한 토큰과 같은 값입니다. 토큰은 이 브라우저(localStorage)에만 저장됩니다.</div>
+              </div>
+              <div id="syncError" style="display:none;margin-top:10px"></div>
+              <div class="btn-row" style="margin-top:12px">
+                <button class="btn primary" id="btnSyncConnect" style="flex:1 1 120px">토큰 저장</button>
+                <button class="btn danger" id="btnSyncDisconnect" disabled>연결 해제</button>
+              </div>
+              <div class="vdiv"></div>
+              <div class="btn-row">
+                <button class="btn sm" id="btnSyncPull">⬇️ 지금 불러오기</button>
+                <button class="btn sm" id="btnSyncPush">⬆️ 지금 저장하기</button>
+              </div>
+              <div class="kv" style="margin-top:10px"><span class="l">저장 위치</span><span class="v" id="syncPath" style="font-size:11.5px;font-weight:700">sogic8-web/pickle-workspace</span></div>
+              <div class="kv"><span class="l">마지막 동기화</span><span class="v" id="syncLast">아직</span></div>
+              <div class="kv"><span class="l">동기화 대상</span><span class="v" style="max-width:64%;white-space:normal;font-weight:700">가상매매 잔고·보유·거래내역·오늘의 AI 선정·성향별 설정</span></div>
+              <div class="notice warn" style="margin-top:11px"><div><b>안전</b> — 한국투자증권 App Key·App Secret·계좌번호는 저장소에 올리지 않습니다. 이 기기 브라우저에만 남습니다.</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h">
+              <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> 실전매매 잠금</h2>
+              <span class="chip" id="lockChip">미설정</span>
+            </div>
+            <div class="card-b">
+              <div class="sync-state" id="lockStateRow"><span class="dot" id="lockStateDot"></span><span id="lockStateText">4자리 비밀번호를 설정하면 실전매매 탭이 잠깁니다</span></div>
+              <div class="btn-row" style="margin-top:12px">
+                <button class="btn sm" id="btnLockChange">비밀번호 변경</button>
+                <button class="btn sm ghost" id="btnLockNow" disabled>지금 바로 잠그기</button>
+              </div>
+              <div class="notice info" style="margin-top:10px"><div>실전매매 탭은 4자리 비밀번호로 잠깁니다. 한 번 풀면 <b>1시간</b> 유지되고, 비밀번호(해시)는 폰·태블릿 동기화에 포함되지만 <b>잠금 해제 상태는 기기마다 따로</b>입니다.</div></div>
             </div>
           </div>
 
@@ -1003,6 +1081,27 @@ python trader.py --serve</div>
 </nav>
 
 <div class="toast" id="toast"><span class="ok-ic">✓</span><span id="toastMsg">저장되었습니다</span></div>
+
+<!-- ================= === 실전매매 잠금 모달 ==================== -->
+<div class="lock-wrap" id="lockModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="lock-scrim" id="lockScrim"></div>
+  <div class="lock-card">
+    <div class="lock-ic" id="lockIcon">🔒</div>
+    <h3 id="lockTitle">실전매매 비밀번호 입력</h3>
+    <p id="lockSub">4자리 비밀번호를 입력하면 실전매매 화면으로 들어갑니다.</p>
+    <div class="lock-inputs">
+      <input id="lockPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="••••" aria-label="4자리 비밀번호">
+      <input id="lockPin2" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="한 번 더" aria-label="비밀번호 확인" style="display:none">
+    </div>
+    <div class="lock-err" id="lockErr" role="alert"></div>
+    <div class="lock-btns">
+      <button type="button" class="btn" id="lockCancel">취소</button>
+      <button type="button" class="btn primary" id="lockOk">확인</button>
+    </div>
+    <div class="lock-note" id="lockNote">해제는 1시간 유지 · 비밀번호는 이 기기와 동기화 저장소에 해시로만 저장됩니다</div>
+  </div>
+</div>
+
 
 <script>
 /* =========================================================
@@ -1313,6 +1412,7 @@ python trader.py --serve</div>
   var LS_LIVE = 'kisTrader.v3.live';
   var LS_UI = 'kisTrader.v3.ui';
   var LS_REPORT = 'kisTrader.v3.report';
+  var lastSettingsSig = null;
 
   var SERVED_BY_BRIDGE = !!document.querySelector('meta[name="kis-bridge"]');
   var BRIDGE = SERVED_BY_BRIDGE ? '' : 'http://127.0.0.1:8765';
@@ -1429,6 +1529,10 @@ python trader.py --serve</div>
       localStorage.setItem(LS_PROF, JSON.stringify(pack));
       localStorage.setItem(LS_ACC, JSON.stringify(S.account));
       localStorage.setItem(LS_UI, JSON.stringify({ publicQuotes: S.publicQuotes, resume: S.resume, tradeFilter: S.ui.tradeFilter, editProfile: S.editProfile }));
+      /* 성향별 설정·활성 성향이 실제로 바뀌었을 때만 동기화 대상으로 표시한다(탭 전환 저장은 제외). */
+      var sig = JSON.stringify(pack);
+      if (lastSettingsSig !== null && sig !== lastSettingsSig) markDirty();
+      lastSettingsSig = sig;
     } catch (e) { /* quota */ }
   }
   function paperStoreKey(profile) { return LS_PAPER_OLD + '.' + (profile || 'safe'); }
@@ -1442,7 +1546,8 @@ python trader.py --serve</div>
         days: acc.days, dayOrder: acc.dayOrder, dayKey: acc.dayKey, dayStart: acc.dayStart,
         dayBuy: acc.dayBuy, daySell: acc.daySell, dayRealized: acc.dayRealized, haltedDay: acc.haltedDay,
         prices: acc.prices, tick: acc.tick, src: acc.src, simSpeed: acc.simSpeed, simDate: acc.simDate,
-        simNo: acc.simNo, stats: acc.stats, startedAt: acc.startedAt, updatedAt: acc.updatedAt
+        simNo: acc.simNo, stats: acc.stats, startedAt: acc.startedAt, updatedAt: acc.updatedAt,
+        selection: acc.selection || null
       };
       localStorage.setItem(mode === 'paper' ? paperStoreKey(acc.profile) : LS_LIVE, JSON.stringify(data));
     } catch (e) { /* quota */ }
@@ -1478,6 +1583,8 @@ python trader.py --serve</div>
     settings: ['⚙️ 설정', '한국투자증권 계좌연결과 AI 전략·리스크 기준을 한곳에서 관리합니다.']
   };
   function setTab(name) {
+    /* 실전매매는 4자리 비밀번호로 잠근다 — 1시간 안에 인증한 적이 없으면 모달을 먼저 띄운다. */
+    if (name === 'live' && !isLiveUnlocked()) { openLock(getLock() ? 'unlock' : 'setup'); return; }
     if (!TAB_META[name]) name = 'paper';
     S.tab = name;
     $$('.tabpane').forEach(function (p) { p.classList.toggle('on', p.id === 'pane-' + name); });
@@ -1492,7 +1599,7 @@ python trader.py --serve</div>
     else { stopPaperLoop(); }
     if (name === 'live') { renderDesk('live'); if (S.bridge.available) { refreshStatus(); startLivePoll(); } else { stopLivePoll(); } }
     else { stopLivePoll(); }
-    if (name === 'settings') { fillSettingsForm(); renderScreenTable(); renderBridgePanel(); }
+    if (name === 'settings') { fillSettingsForm(); renderScreenTable(); renderBridgePanel(); renderSyncUI(); renderLockUI(); }
     saveSettings();
   }
 
@@ -1720,6 +1827,8 @@ python trader.py --serve</div>
     var now = sel.picks.map(function (p) { return p.code; });
     var changed = old.length && old.join(',') !== now.join(',');
     acc.selection = sel;
+    /* 날이 바뀌어 오늘의 선정이 새로 바뀐 경우만 동기화 대상으로 표시한다(앱을 열 때마다 다시 계산되는 것은 제외). */
+    if (cached && cached.dayKey !== sel.dayKey) markDirty();
     if (changed && acc.phase === 'running') {
       var names = sel.picks.slice(0, 5).map(function (p) { return p.name; }).join('·');
       pushFeed(acc, 'scan', '', '', '', 'AI 종목 교체 — ' + (acc.simSpeed === 'simday' ? '🧪 가상 장중' : marketState().title) + ' ' + sel.regimeText +
@@ -1925,6 +2034,7 @@ python trader.py --serve</div>
     acc.capital = cap; acc.cash = cap; acc.dayStart = cap;
     S.paperAccs[S.paperProfile] = acc; S.paper = acc;
     try { localStorage.removeItem(paperStoreKey(S.paperProfile)); } catch (e) {}
+    markDirty();
     buildDesk('paper'); renderDesk('paper'); updateSide(); updatePills();
     toast(P.label + ' 가상 계좌를 초기화했습니다');
   });
@@ -2230,6 +2340,7 @@ python trader.py --serve</div>
     };
     acc.trades.unshift(tr);
     pushFeed(acc, 'buy', stock.code, stock.name, '-' + fmt(qty * price) + '원', why);
+    if (acc.mode === 'paper') markDirty();
     return true;
   }
   function doSell(acc, pos, price, qty, tag, why) {
@@ -2255,6 +2366,7 @@ python trader.py --serve</div>
     acc.trades.unshift(tr);
     pushFeed(acc, tag === '익절' ? 'tp' : tag === '손절' ? 'sl' : 'sell', pos.code, pos.name,
       (pnl >= 0 ? '+' : '−') + fmt(Math.abs(pnl)) + '원', why);
+    if (acc.mode === 'paper') markDirty();
     return pnl;
   }
 
@@ -2600,6 +2712,7 @@ python trader.py --serve</div>
     }
     acc.phase = 'running';
     saveSettings(); saveAccObj('paper', acc);
+    markDirty();
     startPaperLoop();
     paperTick(acc.profile);
     renderDesk('paper');
@@ -2616,11 +2729,13 @@ python trader.py --serve</div>
     var acc = S.paperAccs[profile || S.paperProfile]; if (!acc) return;
     acc.phase = 'paused'; stopPaperLoop(); saveAccObj('paper', acc);
     pushFeed(acc, 'warn', '', '', '', '사용자가 일시정지 — 보유 종목은 그대로 두고 시세 감시만 멈췄습니다');
+    markDirty();
     renderDesk('paper'); toast(profOf(acc.profile).label + ' 일시정지했습니다');
   }
   function resumePaper(profile) {
     var acc = S.paperAccs[profile || S.paperProfile]; if (!acc) return;
     acc.phase = 'running'; saveAccObj('paper', acc); startPaperLoop(); paperTick(acc.profile);
+    markDirty();
     pushFeed(acc, 'scan', '', '', '', '일시정지 해제 — AI 감시를 다시 시작합니다');
     renderDesk('paper'); toast('다시 시작합니다');
   }
@@ -2633,6 +2748,7 @@ python trader.py --serve</div>
     acc.capital = cap; acc.cash = cap; acc.dayStart = cap;
     S.paperAccs[S.paperProfile] = acc; S.paper = acc;
     try { localStorage.removeItem(paperStoreKey(S.paperProfile)); } catch (e) {}
+    markDirty();
     buildDesk('paper'); renderDesk('paper'); updateSide(); updatePills();
     toast(P.label + ' 가상 계좌를 초기화했습니다');
   }
@@ -2642,6 +2758,7 @@ python trader.py --serve</div>
     S.paperProfile = p;
     S.paper = S.paperAccs[p];
     saveSettings();
+    markDirty();
     buildDesk('paper'); renderDesk('paper'); updateSide(); updatePills(); startPaperLoop();
     var acc = S.paper;
     toast(profOf(p).emoji + ' ' + profOf(p).label + ' 계좌로 전환 — ' +
@@ -3819,6 +3936,753 @@ python trader.py --serve</div>
     if (bar) bar.style.width = Math.round(acc ? clamp(eq / acc.capital * 100, 0, 100) : 100) + '%';
   }
 
+  /* =========================================================
+     폰 · 태블릿 동기화 (sogic8-web/pickle-workspace · auto-trader/state.json)
+     - 같은 오리진의 'picklePc.token.v1' 토큰을 읽어 그대로 쓴다(피클 PC·런처·건강검진 허브와 공유).
+     - 동기화 대상: 가상매매(안전형·위험형) 잔고·보유종목·거래내역·오늘의 AI 선정·성향별 설정.
+     - KIS App Key / App Secret / 계좌번호, 실전 계좌 기록은 저장소에 올리지 않는다(이 기기 전용).
+     ========================================================= */
+  var SYNC_TOKEN_KEY = 'picklePc.token.v1';
+  var SYNC_CFG_KEY = 'picklePc.cfg.v1';
+  var SYNC_META_KEY = 'kisTrader.sync.v1';
+  var SYNC_DEF_OWNER = 'sogic8-web';
+  var SYNC_DEF_REPO = 'pickle-workspace';
+  var SYNC_PATH = 'auto-trader/state.json';
+
+  var sync = {
+    token: '', ownToken: '', optOut: false, repo: '', sha: '',
+    updatedAt: 0, lastSyncAt: 0, lastPushAt: 0,
+    dirty: false, busy: false, status: 'local', error: '', hash: '', again: false
+  };
+  var applyingRemote = false;
+  var syncTimer = null;
+  var syncBootPending = true;
+
+  function readJSON(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+  function writeJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+  function syncRepoName() {
+    var cfg = readJSON(SYNC_CFG_KEY);
+    return ((cfg && cfg.owner) || SYNC_DEF_OWNER) + '/' + ((cfg && cfg.repo) || SYNC_DEF_REPO);
+  }
+  function timeAgo(ts) {
+    if (!ts) return '아직';
+    var d = Date.now() - ts;
+    if (d < 45000) return '방금 전';
+    if (d < 3600000) return Math.max(1, Math.round(d / 60000)) + '분 전';
+    if (d < 86400000) return Math.round(d / 3600000) + '시간 전';
+    var t = new Date(ts);
+    return (t.getMonth() + 1) + '월 ' + t.getDate() + '일 ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes());
+  }
+  function hashStr(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h * 16777619) >>> 0; }
+    return h.toString(16) + ':' + str.length;
+  }
+
+  /* ---- 토큰·메타 ---- */
+  function loadSync() {
+    var m = readJSON(SYNC_META_KEY) || {};
+    sync.ownToken = typeof m.token === 'string' ? m.token : '';
+    sync.optOut = !!m.optOut;
+    sync.repo = syncRepoName();
+    sync.sha = typeof m.sha === 'string' ? m.sha : '';
+    sync.updatedAt = Number(m.updatedAt) || 0;
+    sync.lastSyncAt = Number(m.lastSyncAt) || 0;
+    sync.lastPushAt = Number(m.lastPushAt) || 0;
+    sync.dirty = !!m.dirty;
+    sync.hash = typeof m.hash === 'string' ? m.hash : '';
+    var shared = '';
+    try { shared = localStorage.getItem(SYNC_TOKEN_KEY) || ''; } catch (e) { shared = ''; }
+    sync.token = sync.ownToken || (sync.optOut ? '' : shared);
+    sync.status = sync.token ? (sync.dirty ? 'pending' : 'ready') : 'local';
+  }
+  function saveSyncMeta() {
+    writeJSON(SYNC_META_KEY, {
+      token: sync.ownToken, optOut: !!sync.optOut, sha: sync.sha,
+      updatedAt: sync.updatedAt, lastSyncAt: sync.lastSyncAt, lastPushAt: sync.lastPushAt,
+      dirty: !!sync.dirty, hash: sync.hash
+    });
+  }
+  loadSync();
+
+  /* ---- 저장 내용(암호키·계좌번호는 절대 포함하지 않는다) ---- */
+  function accSyncPayload(acc) {
+    if (!acc) return null;
+    return {
+      profile: acc.profile || 'safe',
+      phase: acc.phase, capital: acc.capital, cash: acc.cash,
+      positions: acc.positions || [], trades: (acc.trades || []).slice(0, 400),
+      feed: (acc.feed || []).slice(0, 80), curve: (acc.curve || []).slice(-900),
+      days: acc.days || {}, dayOrder: acc.dayOrder || [], dayKey: acc.dayKey, dayStart: acc.dayStart,
+      dayBuy: acc.dayBuy, daySell: acc.daySell, dayRealized: acc.dayRealized, haltedDay: acc.haltedDay,
+      prices: acc.prices || {}, tick: acc.tick, src: acc.src, simSpeed: acc.simSpeed,
+      simDate: acc.simDate, simNo: acc.simNo, stats: acc.stats, startedAt: acc.startedAt,
+      updatedAt: acc.updatedAt, selection: acc.selection || null
+    };
+  }
+  function syncPayload() {
+    var pack = {}, paper = {};
+    PROFILE_ORDER.forEach(function (k) {
+      var pr = S.profiles && S.profiles[k] ? S.profiles[k] : defaultProfiles()[k];
+      pack[k] = { settings: pr.settings, criteria: pr.criteria, entry: pr.entry };
+      paper[k] = accSyncPayload(S.paperAccs[k] || (S.paper && S.paper.profile === k ? S.paper : null));
+    });
+    return {
+      schema: 'kis-trader/state', version: 1, app: 'auto-trader',
+      updatedAt: sync.updatedAt || Date.now(),
+      savedAt: new Date().toISOString(),
+      active: { paper: S.paperProfile },
+      lock: getLock() ? { salt: getLock().salt, hash: getLock().hash, setAt: getLock().setAt } : null,
+      profiles: pack,
+      paper: paper
+    };
+  }
+  /* updatedAt만 바뀐 재저장을 걸러 내기 위한 지문 */
+  function stateFingerprint(p) {
+    var c = {};
+    Object.keys(p).forEach(function (k) { if (k !== 'updatedAt' && k !== 'savedAt') c[k] = p[k]; });
+    return JSON.stringify(c);
+  }
+
+  function b64enc(str) {
+    var bytes = new TextEncoder().encode(str), bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function b64dec(b64) {
+    var bin = atob(String(b64 || '').replace(/\s/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  /* ---- GitHub Contents API ---- */
+  function ghFetch(method, body) {
+    var url = 'https://api.github.com/repos/' + sync.repo + '/contents/' + SYNC_PATH;
+    if (method === 'GET') url += '?ref=main';
+    var headers = { Accept: 'application/vnd.github+json' };
+    if (sync.token) headers.Authorization = 'Bearer ' + sync.token;
+    var opt = { method: method, headers: headers, cache: 'no-store' };
+    if (body !== undefined) { headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch(url, opt).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (json) {
+        return { status: res.status, ok: res.ok, json: json };
+      });
+    }, function () { return { status: 0, ok: false, json: null }; });
+  }
+  function syncErrText(status, json) {
+    if (!status) return '인터넷 연결을 확인해 주세요';
+    if (status === 401) return '토큰이 올바르지 않거나 만료되었습니다';
+    if (status === 403) return /rate limit/i.test((json && json.message) || '') ? 'GitHub 조회 한도에 걸렸습니다 · 잠시 뒤 다시 시도해 주세요' : '토큰 권한이 부족합니다 (repo 권한 필요)';
+    if (status === 404) return '저장소나 파일을 찾을 수 없습니다 (pickle-workspace · Contents 권한 확인)';
+    if (status === 409 || status === 422) return '다른 기기가 먼저 저장했습니다 · 다시 동기화해 주세요';
+    return 'GitHub 응답 오류 (HTTP ' + status + ')';
+  }
+  function normalizeRemote(json) {
+    if (!json || !json.content) return null;
+    var data;
+    try { data = JSON.parse(b64dec(json.content)); } catch (e) { return null; }
+    if (!data || typeof data !== 'object') return null;
+    return {
+      updatedAt: Number(data.updatedAt) || (data.savedAt ? Date.parse(data.savedAt) : 0) || 0,
+      profiles: data.profiles || null, active: data.active || {}, paper: data.paper || {},
+      lock: data.lock && data.lock.hash && data.lock.salt ? { salt: String(data.lock.salt), hash: String(data.lock.hash), setAt: Number(data.lock.setAt) || 0 } : null
+    };
+  }
+
+  /* ---- 원격 → 이 기기 (기존 localStorage 구조를 그대로 쓴다) ---- */
+  function applyRemoteState(remote) {
+    applyingRemote = true;
+    try {
+      if (remote.profiles) {
+        PROFILE_ORDER.forEach(function (k) {
+          var saved = remote.profiles[k];
+          if (!saved || typeof saved !== 'object') return;
+          if (saved.settings) S.profiles[k].settings = Object.assign(S.profiles[k].settings, saved.settings);
+          if (saved.criteria) S.profiles[k].criteria = Object.assign(S.profiles[k].criteria, saved.criteria);
+          if (saved.entry) S.profiles[k].entry = Object.assign(S.profiles[k].entry, saved.entry);
+        });
+      }
+      if (PROFILE_ORDER.indexOf(remote.active.paper) >= 0) S.paperProfile = remote.active.paper;
+      /* 실전매매 비밀번호 해시는 공유, 잠금 해제 시각은 건드리지 않는다(기기별). */
+      if (remote.lock) saveLock(remote.lock);
+      PROFILE_ORDER.forEach(function (k) {
+        var d = remote.paper[k];
+        if (!d || typeof d !== 'object') return;
+        var data = {};
+        Object.keys(d).forEach(function (key) { if (d[key] !== undefined && d[key] !== null) data[key] = d[key]; });
+        data.profile = k;
+        try { localStorage.setItem(paperStoreKey(k), JSON.stringify(data)); } catch (e) {}
+        S.paperAccs[k] = restoreAccount('paper', k);
+      });
+      S.paper = S.paperAccs[S.paperProfile] || S.paperAccs.safe;
+      saveSettings();
+      stopPaperLoop();
+      buildDesk('paper');
+      renderDesk('paper'); renderDesk('live');
+      fillSettingsForm(); renderScreenTable();
+      updateSide(); updatePills();
+      renderLockUI();
+      if (S.tab === 'paper') startPaperLoop();
+    } finally {
+      applyingRemote = false;
+    }
+  }
+
+  /* ---- 상태 표시 ---- */
+  function setSyncStatus(st, detail) {
+    sync.status = st;
+    sync.error = st === 'error' ? (detail || '동기화 실패') : '';
+    renderSyncUI();
+  }
+  function renderSyncUI() {
+    var hasTok = !!sync.token;
+    var st = sync.status;
+    var urgent = st === 'error';
+    var pending = hasTok && st === 'pending';
+    var pill = $('#syncPill'), txt = $('#syncPillText'), dot = $('#syncDot');
+    if (txt) txt.textContent = !hasTok ? '🔄 동기화' : st === 'syncing' ? '☁️ 동기화 중' : st === 'error' ? '⚠️ 동기화 오류' : pending ? '✏️ 저장 대기' : '🔄 동기화';
+    if (pill) {
+      pill.classList.toggle('dirty', pending);
+      pill.classList.toggle('err', urgent);
+      pill.title = !hasTok ? '눌러서 GitHub 저장소에 연결하세요 — 폰·태블릿이 같은 기록을 봅니다'
+        : (sync.error ? ('동기화 오류 · ' + sync.error) : ('마지막 동기화 ' + timeAgo(sync.lastSyncAt) + ' · 눌러서 지금 맞추기'));
+    }
+    if (dot) dot.className = 'dot ' + (!hasTok ? '' : urgent ? 'warn' : pending ? 'warn' : 'on');
+
+    var chip = $('#syncChip');
+    if (chip) {
+      chip.textContent = !hasTok ? '미연결' : st === 'error' ? '오류' : pending ? '저장 대기' : st === 'syncing' ? '동기화 중' : (sync.lastSyncAt ? '동기화됨' : '연결됨');
+      chip.className = 'chip ' + (!hasTok ? '' : st === 'error' ? 'bad' : pending ? 'warn' : 'ok');
+    }
+    var row = $('#syncStateRow'), rowTxt = $('#syncStateText'), rowDot = $('#syncStateDot');
+    if (row) {
+      row.className = 'sync-state' + (!hasTok ? '' : st === 'error' ? ' err' : pending ? ' warn' : st === 'syncing' ? ' warn' : ' on');
+    }
+    if (rowDot) rowDot.className = 'dot ' + (!hasTok ? '' : st === 'error' ? 'warn' : pending ? 'warn' : st === 'syncing' ? 'run' : 'on');
+    if (rowTxt) {
+      rowTxt.textContent = !hasTok ? '이 기기에만 저장 중 — 토큰을 연결하면 폰·태블릿이 같은 기록을 봅니다'
+        : st === 'error' ? ('⚠️ ' + (sync.error || '동기화에 실패했습니다') + ' — 설정을 확인해 주세요')
+        : st === 'syncing' ? '☁️ GitHub 저장소와 맞추는 중…'
+        : pending ? '✏️ 바뀐 기록이 있습니다 — 잠시 뒤 자동 저장됩니다'
+        : (sync.lastSyncAt ? ('☁️ 동기화됨 · 마지막 ' + timeAgo(sync.lastSyncAt)) : '☁️ 저장소에 연결됨 — 거래가 생기면 자동 저장됩니다');
+    }
+    var last = $('#syncLast');
+    if (last) last.textContent = sync.lastSyncAt ? (timeAgo(sync.lastSyncAt) + ' · ' + new Date(sync.lastSyncAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '아직';
+    var path = $('#syncPath');
+    if (path) path.textContent = sync.repo + ' · ' + SYNC_PATH;
+    var inp = $('#inpSyncToken');
+    if (inp) inp.placeholder = hasTok ? '토큰 연결됨 — 바꾸려면 새 토큰 입력' : 'ghp_… 또는 github_pat_…';
+    var dis = $('#btnSyncDisconnect');
+    if (dis) dis.disabled = !hasTok;
+    var cbtn = $('#btnSyncConnect');
+    if (cbtn) cbtn.textContent = hasTok ? '토큰 교체' : '토큰 저장';
+  }
+
+  /* ---- 변경 표시 → 디바운스 자동 저장 ---- */
+  function markDirty() {
+    if (applyingRemote) return;
+    /* 시작 직후의 자동 재계산(AI 선정 등)은 '이 기기 변경'으로 치지 않는다 — 원격 최신 기록을 덮어쓰지 않게. */
+    if (syncBootPending) return;
+    sync.dirty = true;
+    sync.updatedAt = Date.now();
+    saveSyncMeta();
+    renderSyncUI();
+    if (!sync.token) return;
+    if (sync.status !== 'error' && sync.status !== 'syncing') setSyncStatus('pending');
+    schedulePush();
+  }
+  function schedulePush() {
+    if (syncBootPending || !sync.token) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () {
+      if (!sync.token || !sync.dirty) return;
+      pushRemote({}).then(function (res) {
+        if (res && res.pushed) toast('☁️ 폰·태블릿 저장소에 자동 저장했습니다');
+      });
+    }, 4500);
+  }
+
+  /* ---- Pull ---- */
+  function pullRemote(opts) {
+    opts = opts || {};
+    if (!sync.token) { renderSyncUI(); return Promise.resolve({ ok: false, noToken: true }); }
+    if (sync.busy) { sync.again = true; return Promise.resolve({ ok: false, busy: true }); }
+    sync.busy = true;
+    setSyncStatus('syncing');
+    var res = { ok: false };
+    return ghFetch('GET').then(function (r) {
+      if (r.status === 404) {
+        sync.sha = ''; saveSyncMeta();
+        res = { ok: true, empty: true };
+        return;
+      }
+      if (r.status === 401 || r.status === 403 || !r.ok) throw new Error(syncErrText(r.status, r.json));
+      var remote = normalizeRemote(r.json);
+      if (!remote) throw new Error('저장소의 동기화 파일을 읽지 못했습니다');
+      sync.sha = (r.json && r.json.sha) || '';
+      var rTs = remote.updatedAt || 0;
+      var lTs = sync.updatedAt || 0;
+      if (opts.force || !lTs || rTs > lTs + 800) {
+        applyRemoteState(remote);
+        sync.updatedAt = rTs || Date.now();
+        sync.lastSyncAt = Date.now();
+        sync.lastPushAt = rTs;
+        sync.dirty = false;
+        sync.hash = hashStr(stateFingerprint(syncPayload()));
+        saveSyncMeta();
+        setSyncStatus('synced');
+        res = { ok: true, applied: true, updatedAt: rTs };
+      } else {
+        sync.lastSyncAt = Date.now();
+        saveSyncMeta();
+        setSyncStatus(sync.dirty ? 'pending' : 'synced');
+        res = { ok: true, applied: false, updatedAt: rTs };
+      }
+    }).catch(function (e) {
+      setSyncStatus('error', e && e.message ? e.message : '동기화에 실패했습니다');
+      res = { ok: false, error: e && e.message ? e.message : '동기화에 실패했습니다' };
+    }).then(function () {
+      sync.busy = false;
+      renderSyncUI();
+      return res;
+    });
+  }
+
+  /* ---- Push ---- */
+  function pushRemote(opts) {
+    opts = opts || {};
+    if (!sync.token) { renderSyncUI(); return Promise.resolve({ ok: false, noToken: true }); }
+    if (sync.busy) { sync.again = true; return Promise.resolve({ ok: false, busy: true }); }
+    var payload = syncPayload();
+    var fp = hashStr(stateFingerprint(payload));
+    if (!opts.force && sync.lastPushAt && fp === sync.hash) {
+      sync.dirty = false; saveSyncMeta(); setSyncStatus('synced');
+      return Promise.resolve({ ok: true, skipped: true });
+    }
+    sync.busy = true;
+    setSyncStatus('syncing');
+    var res = { ok: false };
+    var safe = function (acc) { return acc && acc.cash ? Math.round(acc.cash).toLocaleString('ko-KR') + '원' : '대기'; };
+    function put(sha) {
+      var body = {
+        message: 'auto-trader: 가상매매 기록 동기화 (안전형 현금 ' + safe(S.paperAccs.safe) + ' · 위험형 현금 ' + safe(S.paperAccs.aggressive) + ')',
+        content: b64enc(JSON.stringify(payload)),
+        branch: 'main'
+      };
+      if (sha) body.sha = sha;
+      return ghFetch('PUT', body).then(function (r) {
+        if (r.status === 409 || r.status === 422) {
+          /* 다른 기기가 먼저 저장했다 → 최신 SHA를 받아 한 번 더 */
+          return ghFetch('GET').then(function (g) {
+            var s = g.ok && g.json ? g.json.sha : '';
+            if (s) body.sha = s; else delete body.sha;
+            return ghFetch('PUT', body);
+          });
+        }
+        return r;
+      });
+    }
+    return put(sync.sha).then(function (r) {
+      if (r.status === 401 || r.status === 403 || !r.ok) throw new Error(syncErrText(r.status, r.json));
+      sync.sha = (r.json && r.json.content && r.json.content.sha) || sync.sha;
+      sync.lastSyncAt = Date.now();
+      sync.lastPushAt = payload.updatedAt;
+      sync.hash = fp;
+      sync.dirty = false;
+      saveSyncMeta();
+      setSyncStatus('synced');
+      res = { ok: true, pushed: true };
+    }).catch(function (e) {
+      setSyncStatus('error', e && e.message ? e.message : '저장에 실패했습니다');
+      res = { ok: false, error: e && e.message ? e.message : '저장에 실패했습니다' };
+    }).then(function () {
+      sync.busy = false;
+      renderSyncUI();
+      if (sync.again) {
+        sync.again = false;
+        if (sync.status !== 'error' && sync.dirty) setSyncStatus('pending');
+      }
+      return res;
+    });
+  }
+
+  /* ---- 스마트 동기화: 저장소가 더 최신이면 받아오고, 아니면 이 기기 기록을 올린다 ---- */
+  function manualSync() {
+    if (!sync.token) {
+      setTab('settings');
+      var inp = $('#inpSyncToken');
+      if (inp) { try { inp.focus({ preventScroll: false }); } catch (e) {} inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      toast('GitHub 토큰을 연결하면 폰·태블릿이 같은 기록을 봅니다', 'warn');
+      return Promise.resolve();
+    }
+    if (sync.busy) return Promise.resolve();
+    if (!navigator.onLine) { setSyncStatus('error', '오프라인 상태입니다 — 인터넷 연결을 확인해 주세요'); toast('⚠️ 오프라인 상태입니다', 'warn'); return Promise.resolve(); }
+    return pullRemote({}).then(function (res) {
+      if (!res || !res.ok) {
+        if (res && res.error) toast('⚠️ ' + res.error, 'warn');
+        return;
+      }
+      if (res.applied) { toast('☁️ 다른 기기의 최신 기록을 불러왔습니다'); return; }
+      return pushRemote({}).then(function (p) {
+        if (p && p.pushed) toast('☁️ 폰·태블릿 저장소에 저장했습니다');
+        else if (p && p.skipped) toast('☁️ 이미 최신 상태입니다 · ' + timeAgo(sync.lastSyncAt));
+        else if (p && p.error) toast('⚠️ ' + p.error, 'warn');
+      });
+    });
+  }
+
+  /* ---- 토큰 연결/해제 ---- */
+  function showSyncError(msg) {
+    var el = $('#syncError'); if (!el) return;
+    if (!msg) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'block';
+    el.innerHTML = '<div class="notice bad"><div>' + esc(msg) + '</div></div>';
+  }
+  function connectToken(tok) {
+    tok = String(tok || '').trim();
+    showSyncError('');
+    if (!tok) { showSyncError('토큰을 입력해 주세요.'); return Promise.resolve(false); }
+    if (/\s/.test(tok)) { showSyncError('토큰에 공백이 있습니다. 복사한 값을 다시 확인해 주세요.'); return Promise.resolve(false); }
+    var btn = $('#btnSyncConnect');
+    if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
+    var prev = sync.token, prevOwn = sync.ownToken, prevOpt = sync.optOut;
+    sync.token = tok; sync.ownToken = tok; sync.optOut = false;
+    sync.busy = true; setSyncStatus('syncing');
+    return ghFetch('GET').then(function (r) {
+      if (r.status === 401 || r.status === 403) throw new Error(syncErrText(r.status, r.json));
+      if (r.status === 404) {
+        return fetch('https://api.github.com/repos/' + sync.repo, {
+          headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + tok }, cache: 'no-store'
+        }).then(function (rr) {
+          if (rr.status === 401 || rr.status === 403) throw new Error(syncErrText(rr.status, null));
+          if (rr.status === 404) throw new Error('저장소를 찾을 수 없습니다 (' + sync.repo + ') — 비공개 저장소 접근 권한을 확인해 주세요');
+          if (!rr.ok) throw new Error(syncErrText(rr.status, null));
+          return rr;
+        }, function () { throw new Error('인터넷 연결을 확인해 주세요'); });
+      }
+      if (!r.ok) throw new Error(syncErrText(r.status, r.json));
+      return r;
+    }).then(function () {
+      sync.busy = false;
+      saveSyncMeta();
+      try { localStorage.setItem(SYNC_TOKEN_KEY, tok); } catch (e) {}
+      sync.status = sync.dirty ? 'pending' : 'ready';
+      renderSyncUI();
+      toast('🔗 GitHub 저장소를 연결했습니다 — 폰·태블릿 동기화 준비 완료');
+      return pullRemote({}).then(function (res) {
+        if (res && res.empty) {
+          return pushRemote({ force: true }).then(function (p) {
+            if (p && p.pushed) toast('☁️ 이 기기의 가상매매 기록을 저장소에 올렸습니다');
+          });
+        }
+        if (res && res.applied) { toast('☁️ 저장소의 최신 기록을 이 기기에 불러왔습니다'); return; }
+        if (res && res.ok) {
+          return pushRemote({}).then(function (p) { if (p && p.pushed) toast('☁️ 이 기기의 가상매매 기록을 저장소에 올렸습니다'); });
+        }
+      });
+    }).catch(function (e) {
+      sync.token = prev; sync.ownToken = prevOwn; sync.optOut = prevOpt;
+      sync.busy = false;
+      renderSyncUI();
+      showSyncError(e && e.message ? e.message : '연결에 실패했습니다.');
+      toast('⚠️ 연결하지 못했습니다', 'warn');
+      return false;
+    }).then(function (v) {
+      if (btn) { btn.disabled = false; }
+      renderSyncUI();
+      return v;
+    });
+  }
+  function disconnectToken() {
+    if (!window.confirm('이 기기에서 GitHub 동기화 연결을 끊을까요?\n\n· 저장소에 올린 기록은 그대로 남습니다.\n· 피클 PC·건강검진 허브의 토큰은 건드리지 않습니다.\n· 다시 연결하면 이어서 동기화됩니다.')) return;
+    sync.token = ''; sync.ownToken = ''; sync.optOut = true; sync.sha = '';
+    sync.dirty = false;
+    saveSyncMeta();
+    var inp = $('#inpSyncToken'); if (inp) inp.value = '';
+    showSyncError('');
+    setSyncStatus('local');
+    toast('이 기기에만 저장합니다 — 연결을 해제했습니다');
+  }
+
+  /* ---- 시작 시 자동 불러오기 ---- */
+  function autoPull() {
+    if (!sync.token) return;
+    pullRemote({}).then(function (res) {
+      if (res && res.applied) {
+        toast('☁️ 다른 기기의 최신 가상매매 기록을 불러왔습니다');
+      } else if (res && res.empty) {
+        /* 저장소에 아직 기록이 없으면 이 기기 기록을 첫 기록으로 올린다 */
+        pushRemote({ force: true });
+      } else if (res && res.ok && sync.dirty) {
+        /* 이 기기에만 있는 변경이 있으면 이어서 올린다 */
+        pushRemote({});
+      }
+    });
+  }
+  function initSync() {
+    var inp = $('#inpSyncToken');
+    if (inp) {
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); connectToken(inp.value); inp.value = ''; }
+      });
+    }
+    var eye = $('#btnSyncEye');
+    if (eye) eye.addEventListener('click', function () {
+      if (!inp) return;
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      eye.style.color = inp.type === 'text' ? 'var(--text)' : '';
+    });
+    var cbtn = $('#btnSyncConnect');
+    if (cbtn) cbtn.addEventListener('click', function () {
+      var v = inp ? inp.value : '';
+      connectToken(v).then(function (ok) { if (ok && inp) inp.value = ''; });
+    });
+    var dbtn = $('#btnSyncDisconnect');
+    if (dbtn) dbtn.addEventListener('click', disconnectToken);
+    var pb = $('#btnSyncPull');
+    if (pb) pb.addEventListener('click', function () {
+      if (!sync.token) { manualSync(); return; }
+      pullRemote({ force: true }).then(function (res) {
+        if (res && res.applied) toast('☁️ 저장소의 기록을 이 기기에 불러왔습니다');
+        else if (res && res.ok) toast('☁️ 저장소 기록을 확인했습니다');
+        else if (res && res.error) toast('⚠️ ' + res.error, 'warn');
+      });
+    });
+    var sb = $('#btnSyncPush');
+    if (sb) sb.addEventListener('click', function () {
+      if (!sync.token) { manualSync(); return; }
+      pushRemote({ force: true }).then(function (res) {
+        if (res && res.pushed) toast('☁️ 이 기기 기록을 저장소에 올렸습니다');
+        else if (res && res.error) toast('⚠️ ' + res.error, 'warn');
+      });
+    });
+    var pill = $('#syncPill');
+    if (pill) pill.addEventListener('click', function () { manualSync(); });
+    renderSyncUI();
+  }
+
+  /* =========================================================
+     실전매매 4자리 비밀번호 잠금 (한 번 풀면 1시간 유효)
+     - 비밀번호는 평문이 아니라 솔트 + SHA-256 해시로만 저장한다(미지원 환경은 간단 해시 폴백).
+     - 해시는 폰·태블릿 동기화(auto-trader/state.json)에 포함해 기기 간 같은 비밀번호를 쓴다.
+     - 잠금 해제 시각(unlockedUntil)은 기기별 localStorage에만 둔다 — 다른 기기로 새지 않게.
+     ========================================================= */
+  var LS_LOCK = 'kisTrader.lock.v1';
+  var LS_UNLOCK = 'kisTrader.unlock.v1';
+  var LOCK_SPAN = 3600 * 1000;
+  var lockMode = 'unlock';
+  var lockBusy = false;
+  var lockTimer = null;
+
+  function lockDigits(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, '').slice(0, 4); }
+  function simpleHash(str) {
+    var h1 = 0x811c9dc5, h2 = 0x1000193;
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      h1 ^= c; h1 = (h1 * 16777619) >>> 0;
+      h2 = ((h2 << 5) + h2 + c) >>> 0;
+    }
+    return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8) + ('00000000' + (h1 ^ h2).toString(16)).slice(-8) + ('00000000' + str.length.toString(16)).slice(-8);
+  }
+  function randSalt() {
+    var s = '';
+    try {
+      var a = new Uint8Array(12);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+    } catch (e) {
+      s = String(Date.now().toString(16)) + Math.random().toString(16).slice(2, 10);
+    }
+    return s;
+  }
+  function pinHash(pin, salt) {
+    var msg = 'kis-live-lock:' + salt + ':' + pin;
+    try {
+      if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest) {
+        return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg)).then(function (buf) {
+          var b = new Uint8Array(buf), out = '';
+          for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
+          return out;
+        }, function () { return simpleHash(msg); });
+      }
+    } catch (e) { /* insecure context → 폴백 */ }
+    return Promise.resolve(simpleHash(msg));
+  }
+  function getLock() {
+    var l = readJSON(LS_LOCK);
+    if (!l || typeof l !== 'object' || !l.hash || !l.salt) return null;
+    return { salt: String(l.salt), hash: String(l.hash), setAt: Number(l.setAt) || 0 };
+  }
+  function saveLock(l) { writeJSON(LS_LOCK, { salt: l.salt, hash: l.hash, setAt: l.setAt || Date.now() }); }
+  function unlockedUntil() {
+    var u = readJSON(LS_UNLOCK);
+    var t = u && Number(u.until);
+    return t && t > Date.now() ? t : 0;
+  }
+  function isLiveUnlocked() { return unlockedUntil() > Date.now(); }
+  function remainText(ms) {
+    var m = Math.max(1, Math.ceil(ms / 60000));
+    return m >= 60 ? (Math.floor(m / 60) + '시간 ' + (m % 60 ? (m % 60) + '분' : '').trim()) : (m + '분');
+  }
+  function renderLockUI() {
+    var lk = getLock(), until = unlockedUntil();
+    var open = until > Date.now();
+    var chip = $('#lockChip');
+    if (chip) {
+      chip.textContent = !lk ? '미설정' : open ? '해제됨' : '잠김';
+      chip.className = 'chip ' + (!lk ? 'warn' : open ? 'ok' : 'bad');
+    }
+    var row = $('#lockStateRow'), txt = $('#lockStateText'), dot = $('#lockStateDot');
+    if (row) row.className = 'sync-state' + (!lk ? ' warn' : open ? ' on' : '');
+    if (dot) dot.className = 'dot ' + (!lk ? 'warn' : open ? 'on' : '');
+    if (txt) {
+      txt.textContent = !lk ? '4자리 비밀번호가 아직 없습니다 — 설정하면 실전매매 탭이 잠깁니다'
+        : open ? ('🔓 잠금 해제됨 · ' + remainText(until - Date.now()) + ' 뒤에 다시 잠깁니다')
+        : '🔒 잠김 — 실전매매 탭을 누르면 4자리 비밀번호를 묻습니다';
+    }
+    var ch = $('#btnLockChange');
+    if (ch) ch.textContent = lk ? '비밀번호 변경' : '비밀번호 설정';
+    var now = $('#btnLockNow');
+    if (now) now.disabled = !open;
+  }
+
+  function setLockErr(msg) {
+    var el = $('#lockErr');
+    if (el) el.textContent = msg || '';
+  }
+  function shakeLock() {
+    var w = $('#lockModal');
+    if (!w) return;
+    w.classList.remove('shake');
+    void w.offsetWidth;
+    w.classList.add('shake');
+    setTimeout(function () { w.classList.remove('shake'); }, 420);
+  }
+  function openLock(mode) {
+    lockMode = mode || (getLock() ? 'unlock' : 'setup');
+    var setup = lockMode === 'setup';
+    var icon = $('#lockIcon'), title = $('#lockTitle'), sub = $('#lockSub'), ok = $('#lockOk'), pin2 = $('#lockPin2');
+    if (icon) icon.textContent = setup ? '🔐' : '🔒';
+    if (title) title.textContent = setup ? '실전매매 4자리 비밀번호 설정' : '실전매매 비밀번호 입력';
+    if (sub) sub.textContent = setup
+      ? '실전매매에 들어갈 때 쓸 4자리 숫자를 정해 주세요. 같은 번호를 한 번 더 입력합니다.'
+      : '4자리 비밀번호를 입력하면 실전매매 화면으로 들어갑니다.';
+    if (ok) ok.textContent = setup ? '설정하고 들어가기' : '확인';
+    if (pin2) { pin2.style.display = setup ? '' : 'none'; pin2.value = ''; }
+    var pin = $('#lockPin');
+    if (pin) { pin.value = ''; }
+    setLockErr('');
+    var w = $('#lockModal');
+    if (w) { w.classList.add('on'); w.setAttribute('aria-hidden', 'false'); }
+    setTimeout(function () { try { if (pin) pin.focus(); } catch (e) {} }, 70);
+    renderLockUI();
+  }
+  function closeLock() {
+    var w = $('#lockModal');
+    if (w) { w.classList.remove('on'); w.setAttribute('aria-hidden', 'true'); }
+    var pin = $('#lockPin'), pin2 = $('#lockPin2');
+    if (pin) pin.value = '';
+    if (pin2) { pin2.value = ''; pin2.type = 'password'; }
+    var p1 = $('#lockPin'); if (p1) p1.type = 'password';
+    setLockErr('');
+  }
+  function finishUnlock(isSetup) {
+    writeJSON(LS_UNLOCK, { until: Date.now() + LOCK_SPAN, at: Date.now() });
+    closeLock();
+    renderLockUI();
+    scheduleLockExpiry();
+    setTab('live');
+    toast(isSetup ? '🔐 비밀번호를 설정했습니다 — 1시간 동안 실전매매를 바로 열 수 있습니다' : '🔓 실전매매 잠금을 해제했습니다 · 1시간 유효');
+  }
+  function submitLock() {
+    if (lockBusy) return;
+    var setup = lockMode === 'setup';
+    var pinEl = $('#lockPin');
+    var pin = lockDigits(pinEl ? pinEl.value : '');
+    if (!pin.length) { setLockErr(''); return; }
+    if (pin.length !== 4) { setLockErr('숫자 4자리를 입력해 주세요'); shakeLock(); return; }
+    if (setup) {
+      var pin2El = $('#lockPin2');
+      var pin2 = lockDigits(pin2El ? pin2El.value : '');
+      if (pin2.length !== 4) { setLockErr('확인용 비밀번호를 한 번 더 입력해 주세요'); shakeLock(); return; }
+      if (pin !== pin2) { setLockErr('두 번 입력한 비밀번호가 다릅니다'); shakeLock(); if (pin2El) pin2El.value = ''; return; }
+      var salt = randSalt();
+      lockBusy = true;
+      pinHash(pin, salt).then(function (h) {
+        lockBusy = false;
+        saveLock({ salt: salt, hash: h, setAt: Date.now() });
+        markDirty();   /* 비밀번호 해시를 폰·태블릿 저장소에도 올린다 */
+        finishUnlock(true);
+      }, function () { lockBusy = false; setLockErr('비밀번호를 저장하지 못했습니다'); });
+      return;
+    }
+    var lk = getLock();
+    if (!lk) { openLock('setup'); return; }
+    lockBusy = true;
+    pinHash(pin, lk.salt).then(function (h) {
+      lockBusy = false;
+      if (h !== lk.hash) {
+        setLockErr('비밀번호가 맞지 않습니다');
+        shakeLock();
+        if (pinEl) { pinEl.value = ''; try { pinEl.focus(); } catch (e) {} }
+        return;
+      }
+      finishUnlock(false);
+    }, function () { lockBusy = false; setLockErr('확인하지 못했습니다 — 다시 시도해 주세요'); });
+  }
+  function lockLiveNow() {
+    try { localStorage.removeItem(LS_UNLOCK); } catch (e) {}
+    renderLockUI();
+    scheduleLockExpiry();
+    if (S.tab === 'live') setTab('paper');
+    toast('🔒 실전매매를 바로 잠갔습니다');
+  }
+  function scheduleLockExpiry() {
+    clearTimeout(lockTimer);
+    var until = unlockedUntil();
+    if (!until) return;
+    var ms = until - Date.now() + 400;
+    if (ms <= 0) ms = 400;
+    if (ms > 2147483647) return;
+    lockTimer = setTimeout(function () {
+      renderLockUI();
+      if (S.tab === 'live') {
+        setTab('paper');
+        toast('🔒 실전매매 잠금 시간이 끝났습니다 — 다시 들어가려면 비밀번호를 입력하세요', 'warn');
+      }
+    }, ms);
+  }
+  function initLock() {
+    var pin = $('#lockPin'), pin2 = $('#lockPin2');
+    [pin, pin2].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener('input', function () {
+        var d = lockDigits(el.value);
+        if (el.value !== d) el.value = d;
+        if (d.length === 4) {
+          if (lockMode === 'unlock') submitLock();
+          else if (el === pin && pin2 && pin2.offsetParent !== null) { try { pin2.focus(); } catch (e) {} }
+        }
+      });
+    });
+    if (pin) pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitLock(); } });
+    if (pin2) pin2.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitLock(); } });
+    var ok = $('#lockOk'); if (ok) ok.addEventListener('click', submitLock);
+    var cancel = $('#lockCancel'); if (cancel) cancel.addEventListener('click', closeLock);
+    var scrim = $('#lockScrim'); if (scrim) scrim.addEventListener('click', closeLock);
+    document.addEventListener('keydown', function (e) {
+      var w = $('#lockModal');
+      if (e.key === 'Escape' && w && w.classList.contains('on')) closeLock();
+    });
+    var ch = $('#btnLockChange');
+    if (ch) ch.addEventListener('click', function () { openLock('setup'); });
+    var now = $('#btnLockNow');
+    if (now) now.addEventListener('click', lockLiveNow);
+    renderLockUI();
+    scheduleLockExpiry();
+  }
+
   /* ---------------- init ---------------- */
   function init() {
     loadStore();
@@ -3870,6 +4734,11 @@ python trader.py --serve</div>
       var note = $('#reportNote');
       if (note) note.textContent = '불러옴 · ' + ((S.report.trades || []).length) + '건 · ' + String(S.report.generated_at).replace('T', ' ');
     }
+    initSync();
+    initLock();
+    syncBootPending = false;
+    autoPull();
+    if (String(location.hash || '').toLowerCase().indexOf('live') >= 0) setTab('live');
   }
   function SrvBridge() { return SERVED_BY_BRIDGE; }
 
