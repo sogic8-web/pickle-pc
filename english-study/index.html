@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>영어 회화 기초 — 왕초보부터 AI 원어민 튜터까지</title>
-<meta name="description" content="회화 이론을 기초 3단계와 상황별 7가지로 배우고, AI 원어민 튜터와 4단계 난이도로 실제 대화를 연습하는 영어 회화 학습 앱">
+<meta name="description" content="회화 이론을 기초 5단계 20레슨과 상황별 11가지 55레슨으로 배우고, AI 원어민 튜터와 4단계 난이도로 실제 대화를 연습하는 영어 회화 학습 앱">
 <meta name="theme-color" content="#4c45e0">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="영어 회화">
 <meta property="og:title" content="영어 회화 기초 — 왕초보부터 AI 원어민 튜터까지">
-<meta property="og:description" content="기초 이론 3단계 · 상황별 7가지 · AI 원어민 튜터 4단계 대화 연습">
+<meta property="og:description" content="기초 이론 5단계 20레슨 · 상황별 11가지 55레슨 · AI 원어민 튜터 4단계 대화 연습">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234c45e0'/%3E%3Ctext x='32' y='43' font-family='system-ui,sans-serif' font-size='30' font-weight='700' fill='%23fff' text-anchor='middle'%3EAa%3C/text%3E%3C/svg%3E">
 <style>
 /* ============================================================
@@ -217,6 +217,8 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .step-badge.s1{background:linear-gradient(140deg,#4bd1a0,#0b8f65)}
 .step-badge.s2{background:linear-gradient(140deg,#63a9ff,#1f5fd0)}
 .step-badge.s3{background:linear-gradient(140deg,#a98cff,#6340d8)}
+.step-badge.s4{background:linear-gradient(140deg,#ffb36b,#e8791a)}
+.step-badge.s5{background:linear-gradient(140deg,#ff8fb1,#d63a6a)}
 .step-tit{display:block;font-size:14.5px;font-weight:800;letter-spacing:-.03em}
 .step-sub{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-top:1px}
 .step-head .pill{margin-left:auto;flex:0 0 auto}
@@ -343,9 +345,11 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
   .chat-shell > .sec-head{display:none}
   .chat-shell .chips{padding-bottom:2px}
   .chat-panel{flex:1;min-height:0;display:flex;flex-direction:column}
-  .msgs{flex:1;min-height:0;max-height:none}
+  .msgs{flex:1;min-height:0;max-height:none;box-shadow:inset 0 -16px 14px -14px rgba(20,24,60,.22)}
   .level-desc{font-size:11.5px;padding:9px 11px}
   .level-desc .lv-emo{font-size:15px}
+  /* 대화 중에는 난이도 설명을 접어 대화 영역을 조금 더 넓힙니다(난이도는 대화창 머리에 표시) */
+  .chat-shell .level-desc{display:none}
 }
 .level-desc{
   display:flex;gap:9px;align-items:flex-start;padding:11px 13px;border-radius:12px;
@@ -429,6 +433,51 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .mode-note button{margin-left:auto;flex:0 0 auto;white-space:nowrap;font-size:10.5px;font-weight:900;color:#3b32b0;text-decoration:underline;text-underline-offset:2px}
 
 .composer{padding:9px 10px 8px;background:#fff;border-top:1px solid var(--line-2)}
+/* 🎙️ 말하기 — 누구나 한눈에 찾는 큰 버튼 */
+.mic-big{
+  width:100%;display:flex;align-items:center;gap:10px;padding:9px 13px;margin-bottom:8px;
+  border-radius:14px;border:1.6px solid #c9c1ff;background:linear-gradient(135deg,#f5f2ff,#e9e4ff);
+  color:#3f36bd;text-align:left;transition:.15s ease;box-shadow:0 4px 12px -8px rgba(76,69,224,.6);
+}
+.mic-big .mb-ico{font-size:20px;line-height:1;flex:0 0 auto}
+.mic-big .mb-txt{display:flex;flex-direction:column;min-width:0}
+.mic-big .mt{font-size:14px;font-weight:900;letter-spacing:-.02em;line-height:1.2}
+.mic-big .mb-sub{font-size:10.5px;font-weight:700;color:#6b62c9;font-style:normal;margin-top:2px}
+.mic-big:active{transform:scale(.995)}
+.mic-big.rec{background:linear-gradient(135deg,#ff7d5c,#e8492b);border-color:transparent;color:#fff;box-shadow:0 6px 16px -8px rgba(232,73,43,.9);animation:pulse 1.4s infinite}
+.mic-big.rec .mb-sub{color:rgba(255,255,255,.92)}
+/* 튜터 응답 3단 카드 — ✅ 체크 · 💬 답변 · ❓ 질문 */
+.bubble.t3{padding:0;overflow:hidden;background:#fff}
+.t-sec{padding:10px 12px}
+.t-sec + .t-sec{border-top:1px dashed #eceaf7}
+.t-lab{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:900;letter-spacing:.01em;color:#5b53c7;margin-bottom:6px}
+.t-lab .t-emo{font-size:12px;line-height:1}
+.t-badge{margin-left:auto;font-size:9.5px;font-weight:900;color:#0f8a63;background:#eefaf3;border:1px solid #cfeade;border-radius:999px;padding:2px 7px;letter-spacing:0;white-space:nowrap}
+.t-check{background:linear-gradient(135deg,#f7fdfa,#f1faf5)}
+.t-check.good{background:linear-gradient(135deg,#f6faff,#eef5ff)}
+.t-check.good .t-badge{color:#1f6fd0;background:#eef4ff;border-color:#d3e2fb}
+.t-check.good .t-lab{color:#2f6bbf}
+.t-check.fix{background:linear-gradient(135deg,#fffaf2,#fff5e6)}
+.t-check.fix .t-badge{color:#b57d1c;background:#fff7e8;border-color:#f5e0bd}
+.t-check.fix .t-lab{color:#b57d1c}
+.t-better{font-size:12.5px;line-height:1.55;color:#14624a;margin-bottom:2px}
+.t-better span{display:block;font-size:10px;font-weight:800;color:#7d9c8e;margin-bottom:2px}
+.t-better b{font-size:13.5px;font-weight:800;color:#0d5c43;letter-spacing:-.01em}
+.t-check.fix .t-better b{color:#7d5716}
+.t-check.fix .t-better span{color:#b09a70}
+.t-coach{font-size:11.5px;line-height:1.62;font-weight:600;color:#14624a;margin-top:6px}
+.t-check.fix .t-coach{color:#7d5716}
+.t-q{background:#fffdf6}
+.t-q .t-lab{color:#a38f5e}
+@media (max-width:599px){
+  .t-sec{padding:8px 11px}
+  .t-lab{margin-bottom:5px}
+  .bubble.t3 .b-row{margin-top:6px}
+  .bubble.t3 .words{margin-top:6px}
+  .bubble.t3 .hint-chips{gap:5px;margin-top:7px}
+  .bubble.t3 .hc{padding:7px 10px;font-size:12px}
+  .bubble.t3 .t-coach{font-size:11px;line-height:1.55;margin-top:5px}
+}
 .composer-in{display:flex;align-items:flex-end;gap:7px}
 .composer textarea{
   flex:1;min-height:44px;max-height:110px;resize:none;padding:11px 13px;border-radius:13px;
@@ -688,22 +737,1259 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 /* ============================================================
+   CONTENT-BASIC2 — 기초 이론 확장 (Step 1~5 · 11레슨)
+   기존 b1~b9 뒤에 이어집니다. id는 새 레슨에만 부여합니다.
+   ============================================================ */
+var LESSONS_BASIC2 = [
+/* ===================== STEP 1 ===================== */
+{
+  id:'b10', track:'basic', step:1, title:'이것·저것·여기·저기 — 손가락으로 말하기', en:'This, that, here, there',
+  minutes:6,
+  formula:{ main:'this/these = 가까운 것 · that/those = 먼 것 · here = 여기 · there = 저기', note:'가리키며 "This one, please." 한 마디면 시장에서도 통합니다.' },
+  theory:[
+    '물건을 가리킬 때 <b>this</b>는 손이 닿는 가까운 것, <b>that</b>은 조금 떨어진 것입니다. 여러 개면 this → <code>these</code>, that → <code>those</code>로 바뀝니다. 메뉴를 손가락으로 짚으며 <b>This one, please.</b>라고 하면 그것으로 충분합니다.',
+    '<b>here</b>는 말하는 사람의 자리, <b>there</b>는 상대 쪽이나 먼 곳입니다. 물건을 건넬 때 <b>Here you are.</b>, 먼 곳을 가리킬 때 <b>It is over there.</b>처럼 씁니다. 두 단어 모두 문장 끝에 오는 경우가 많습니다.',
+    '한국어 "~이 있다"를 영어로 옮길 때 주의하세요. <b>There is + 단수</b>, <b>There are + 복수</b>는 "존재"를 말하고, <b>have</b>는 "소유"를 말합니다. <b>There is a bank near here.</b>(여기 근처에 은행이 있어요) / <b>I have a car.</b>(차가 있어요)'
+  ],
+  examples:[
+    { en:"This is my seat.", ko:"여기가 제 자리예요.", tip:"this is는 '디시즈'처럼 붙여 읽습니다." },
+    { en:"That one, please.", ko:"저것으로 주세요.", tip:"가리키며 고를 때 가장 많이 쓰는 한 마디." },
+    { en:"These are for my children.", ko:"이건 아이들 거예요.", tip:"여러 개면 this가 아니라 these." },
+    { en:"Is there a restroom near here?", ko:"여기 근처에 화장실이 있나요?", tip:"Is there + 단수 명사? — 존재를 묻습니다." },
+    { en:"Here you are.", ko:"여기 있습니다.", tip:"물건을 건네는 정형 표현. 고맙다고 답하면 됩니다." },
+    { en:"The station is over there.", ko:"역은 저쪽에 있어요.", tip:"over there는 '오버 데어'로 한 덩어리." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'___ is my bag.', answer:'This', options:['This','These','There'],
+      why:'가까운 것 하나를 가리키면 This is ~ 입니다. 여러 개면 These are ~.' },
+    { type:'order', words:['Is','there','a','bank','near','here'], answer:'Is there a bank near here?',
+      why:'Is there + 단수 명사 + 장소? — "~이 있나요?"를 묻는 순서입니다.' }
+  ]
+},
+/* ===================== STEP 2 ===================== */
+{
+  id:'b11', track:'basic', step:2, title:'지금 하는 중 — be동사 + -ing', en:'Present continuous',
+  minutes:7,
+  formula:{ main:'am/is/are + 동사-ing = 지금 ~하는 중', note:'습관은 I eat, 지금 하는 일은 I am eating. 이 차이만 잡으면 됩니다.' },
+  theory:[
+    '지금 이 순간 하고 있는 일은 <b>be동사 + 동사-ing</b>로 말합니다. <b>I am eating lunch.</b>(지금 점심 먹는 중이에요) 주어에 따라 am/is/are를 고르고, 동사 뒤에 -ing를 붙입니다.',
+    '-ing를 붙이는 규칙은 세 가지입니다. 대부분은 그대로(<code>eat → eating</code>), e로 끝나면 e를 빼고(<code>make → making</code>), 짧은 모음 + 자음으로 끝나면 자음을 한 번 더(<code>run → running, sit → sitting</code>).',
+    '현재진행과 현재형은 뜻이 다릅니다. <b>I work at a bank.</b>는 직업(습관), <b>I am working now.</b>는 지금 하는 일입니다. 의문문은 be동사를 앞으로 빼서 <b>Are you listening?</b>처럼 만듭니다.'
+  ],
+  examples:[
+    { en:"I'm waiting for the bus.", ko:"버스를 기다리는 중이에요.", tip:"I am은 거의 '아임'으로 붙여 읽습니다." },
+    { en:"She is talking on the phone.", ko:"그녀는 통화 중이에요.", tip:"on the phone = 전화로 통화 중." },
+    { en:"Are you listening to me?", ko:"제 말 듣고 있어요?", tip:"Are you ~?로 올려 읽으면 질문이 됩니다." },
+    { en:"It's raining outside.", ko:"밖에 비가 오고 있어요.", tip:"날씨의 it은 해석하지 않습니다." },
+    { en:"I'm not working today.", ko:"오늘은 일하지 않아요.", tip:"be동사 뒤에 not을 붙입니다. don't가 아닙니다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'She ___ reading a book.', answer:'is', options:['is','are','am'],
+      why:'주어 She에는 be동사 is를 쓰고 뒤에 -ing를 붙입니다.' },
+    { type:'order', words:["I'm",'waiting','for','the','bus'], answer:"I'm waiting for the bus.",
+      why:'be동사 + -ing 순서. 기다리는 대상은 for 뒤에 둡니다.' }
+  ]
+},
+{
+  id:'b12', track:'basic', step:2, title:'미래 — will과 be going to', en:'Future: will & going to',
+  minutes:7,
+  formula:{ main:'그 자리에서 정한 일: will + 동사 · 이미 정한 계획: be going to + 동사', note:'둘 다 "~할 거예요"지만, will은 즉석 결정, be going to는 예정입니다.' },
+  theory:[
+    '미래를 말하는 방법은 두 가지입니다. <b>will + 동사원형</b>은 지금 이 자리에서 결정한 일이나 예측에 씁니다. <b>I will call you back.</b>(다시 걸게요) 전화를 받다가 그 자리에서 정한 일이지요.',
+    '<b>be going to + 동사원형</b>은 이미 마음먹고 정해 둔 계획입니다. <b>We are going to move next month.</b>(다음 달 이사할 거예요) 이미 결정된 일에는 이쪽이 자연스럽습니다.',
+    '부정은 <b>won\'t</b>(will not)와 <b>be not going to</b>이고, 질문은 <b>Will you ~?</b> / <b>Are you going to ~?</b>입니다. "I will not"보다 "won\'t"가 회화에서 훨씬 흔합니다.'
+  ],
+  examples:[
+    { en:"I'll call you back in ten minutes.", ko:"10분 뒤에 다시 걸게요.", tip:"I'll은 '아일'로 한 음절." },
+    { en:"We're going to visit my parents this weekend.", ko:"이번 주말에 부모님 댁에 갈 거예요.", tip:"이미 정한 계획이라 be going to." },
+    { en:"It will be cold tomorrow.", ko:"내일은 추울 거예요.", tip:"날씨 예측에는 will이 자연스럽습니다." },
+    { en:"I'm not going to buy it.", ko:"그건 안 살 거예요.", tip:"be동사 뒤에 not을 붙입니다." },
+    { en:"Will you come with me?", ko:"같이 갈래요?", tip:"Will you ~?는 권유와 부탁에도 씁니다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'I ___ call you tonight.', answer:'will', options:['will','am','going'],
+      why:'지금 자리에서 정한 일이라 will + 동사원형을 씁니다.' },
+    { type:'blank', prompt:'We ___ going to move next month.', answer:'are', options:['are','is','will'],
+      why:'be going to 형태이므로 주어 We에 맞는 are가 들어갑니다.' }
+  ]
+},
+{
+  id:'b13', track:'basic', step:2, title:'얼마나 자주, 언제 — 빈도와 시간 표현', en:'Frequency & time',
+  minutes:6,
+  formula:{ main:'always > usually > often > sometimes > never · 시간 표현은 문장 끝이나 앞', note:'빈도부사는 일반동사 앞, be동사 뒤에 놓습니다.' },
+  theory:[
+    '얼마나 자주 하는지는 <b>always(항상) → usually(보통) → often(자주) → sometimes(가끔) → never(전혀 안)</b> 순서로 말합니다. 위치가 중요합니다. 일반동사 <b>앞</b>(<code>I usually get up at six</code>), be동사 <b>뒤</b>(<code>She is always late</code>)입니다.',
+    '시간 표현은 문장 끝에 두면 편합니다. <b>today, tomorrow, yesterday, this morning, last week, next month</b>처럼 기간을 나타내는 말은 전치사 없이 그대로 씁니다. 반면 <b>on Monday, in the morning, at seven</b>처럼 정해진 전치사가 붙는 말도 있습니다.',
+    'every day(매일)와 everyday(일상의)는 다릅니다. 띄어 쓰면 "매일"이라는 시간 표현, 붙여 쓰면 명사를 꾸미는 형용사입니다. 시험에도 자주 나오는 구분입니다.'
+  ],
+  examples:[
+    { en:"I usually get up at six.", ko:"보통 6시에 일어나요.", tip:"usually는 일반동사 get up 앞에." },
+    { en:"She sometimes works on weekends.", ko:"가끔 주말에도 일해요.", tip:"on weekends = 주말마다." },
+    { en:"I'll see you on Monday.", ko:"월요일에 봐요.", tip:"요일에는 on을 붙입니다." },
+    { en:"We met in the morning.", ko:"우리는 아침에 만났어요.", tip:"아침·오후에는 in the를 씁니다." },
+    { en:"He never drinks coffee at night.", ko:"그는 밤에 커피를 절대 마시지 않아요.", tip:"never는 부정의 뜻이 있어 don't를 쓰지 않습니다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'I ___ get up at six.', answer:'usually', options:['usually','am usually','usual'],
+      why:'빈도부사는 일반동사 앞에 둡니다.' },
+    { type:'blank', prompt:'I will see you ___ Monday.', answer:'on', options:['on','in','at'],
+      why:'요일 앞에는 on을 씁니다.' }
+  ]
+},
+/* ===================== STEP 3 ===================== */
+{
+  id:'b14', track:'basic', step:3, title:'6하원칙 의문사 — who/what/when/where/why/how', en:'Wh- questions',
+  minutes:7,
+  formula:{ main:'의문사 + (do/be동사) + 주어 + 동사?', note:'의문사가 주어일 때는 do를 쓰지 않습니다. Who called?' },
+  theory:[
+    '의문사는 여섯 개만 알면 됩니다. <b>who</b>(누가), <b>what</b>(무엇), <b>when</b>(언제), <b>where</b>(어디), <b>why</b>(왜), <b>how</b>(어떻게). 여기에 명사를 붙이면 질문이 무한히 늘어납니다 — <b>what time</b>(몇 시), <b>how much</b>(얼마), <b>how long</b>(얼마나 오래).',
+    '순서는 <b>의문사 + do/does/did + 주어 + 동사원형?</b>입니다. <b>Where did you buy it?</b> be동사 문장이면 <b>의문사 + be동사 + 주어?</b> — <b>Why are you late?</b>',
+    '의문사가 주어 역할을 하면 do를 쓰지 않습니다. <b>Who called you?</b>(누가 전화했어요?) <b>What happened?</b>(무슨 일이 있었어요?) 이 두 문장은 회화에서 아주 자주 나옵니다.'
+  ],
+  examples:[
+    { en:"Where did you buy that?", ko:"그거 어디서 샀어요?", tip:"did 뒤에는 bought가 아니라 buy." },
+    { en:"What time does the store open?", ko:"가게 몇 시에 열어요?", tip:"What time + does + 주어 + 동사원형." },
+    { en:"Who called you?", ko:"누가 전화했어요?", tip:"who가 주어라서 do를 쓰지 않습니다." },
+    { en:"How long does it take?", ko:"얼마나 걸려요?", tip:"How long = 시간의 길이." },
+    { en:"Why are you late?", ko:"왜 늦었어요?", tip:"be동사 문장은 의문사 + be동사 + 주어 순서." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'___ did you buy that?', answer:'Where', options:['Where','What','Who'],
+      why:'장소를 물으므로 Where를 씁니다.' },
+    { type:'order', words:['How','long','does','it','take'], answer:'How long does it take?',
+      why:'How long + does + 주어 + 동사원형 순서입니다.' }
+  ]
+},
+{
+  id:'b15', track:'basic', step:3, title:'허락과 거절 — Can I / May I / I\'m afraid', en:'Permission & refusing',
+  minutes:6,
+  formula:{ main:'허락 요청: Can I ~? / May I ~? · 부드러운 거절: I\'m afraid ~ / Sorry, but ~', note:'거절할 때는 미안함을 먼저, 이유를 짧게, 대안을 하나 붙이면 관계가 상하지 않습니다.' },
+  theory:[
+    '무언가 해도 되는지 물을 때는 <b>Can I ~?</b> 또는 조금 더 격식 있는 <b>May I ~?</b>를 씁니다. <b>Can I sit here?</b> / <b>May I use your phone?</b> 허락하는 쪽은 <b>Sure. / Of course. / Go ahead.</b>로 짧게 답합니다.',
+    '거절은 "No"로 끝내지 않습니다. <b>I\'m afraid you can\'t.</b> 또는 <b>Sorry, but that\'s not possible.</b>처럼 미안함을 먼저 말합니다. 이유를 한 마디 붙이면 훨씬 부드럽습니다 — <b>I\'m afraid it\'s already booked.</b>',
+    '상대의 부탁을 들어줄 수 없을 때 대안을 주면 인상이 좋아집니다. <b>I can\'t today, but how about tomorrow?</b> 초대를 거절할 때는 <b>I\'d love to, but I already have plans.</b>가 자연스럽습니다.'
+  ],
+  examples:[
+    { en:"Can I sit here?", ko:"여기 앉아도 될까요?", tip:"카페·식당에서 가장 자주 쓰는 허락 표현." },
+    { en:"May I use your phone for a minute?", ko:"전화기 잠깐 써도 될까요?", tip:"May I는 Can I보다 격식 있는 표현." },
+    { en:"Sure, go ahead.", ko:"그럼요, 하세요.", tip:"허락할 때 쓰는 짧은 정형 표현." },
+    { en:"I'm afraid you can't.", ko:"죄송하지만 안 됩니다.", tip:"I'm afraid는 거절을 부드럽게 만드는 장치입니다." },
+    { en:"I'd love to, but I already have plans.", ko:"가고 싶지만 이미 약속이 있어요.", tip:"초대 거절의 표준 표현." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'___ I sit here?', answer:'Can', options:['Can','Am','Do'],
+      why:'허락을 구할 때는 Can I + 동사? 또는 May I + 동사? 입니다.' },
+    { type:'blank', prompt:"I'm ___, but I already have plans.", answer:'afraid', options:['afraid','sorry to','worry'],
+      why:"I'm afraid ~ 는 부드러운 거절의 정형 표현입니다." }
+  ]
+},
+/* ===================== STEP 4 ===================== */
+{
+  id:'b16', track:'basic', step:4, title:'비교와 선호 — better than / I prefer', en:'Comparing & preferring',
+  minutes:7,
+  formula:{ main:'A is + 비교급 + than B · I prefer A to B · Which do you like better, A or B?', note:'짧은 형용사는 -er, 긴 형용사는 more를 붙입니다.' },
+  theory:[
+    '두 가지를 비교할 때는 형용사를 비교급으로 바꿉니다. 짧은 단어는 <b>-er</b>(<code>cheap → cheaper</code>), 긴 단어는 <b>more</b>(<code>expensive → more expensive</code>)를 붙이고 뒤에 <b>than</b>을 둡니다. <b>This is cheaper than that.</b>',
+    '좋음·나쁨은 불규칙입니다. <b>good → better → best</b>, <b>bad → worse → worst</b>. 가장 좋은 것은 최상급으로 <b>the best</b>라고 합니다. <b>This is the best coffee in town.</b>',
+    '선호는 <b>I prefer A to B</b>(A를 더 좋아해요), <b>I like A better</b>, <b>I\'d rather + 동사</b>(차라리 ~하고 싶어요)로 말합니다. 상대에게 물을 때는 <b>Which do you like better, tea or coffee?</b>'
+  ],
+  examples:[
+    { en:"This one is cheaper than that.", ko:"이게 저것보다 싸요.", tip:"비교급 + than 순서를 외웁니다." },
+    { en:"The subway is faster than the bus.", ko:"지하철이 버스보다 빨라요.", tip:"fast → faster, t 소리를 살립니다." },
+    { en:"I prefer tea to coffee.", ko:"커피보다 차를 더 좋아해요.", tip:"prefer A to B — than이 아니라 to입니다." },
+    { en:"Which do you like better, tea or coffee?", ko:"차와 커피 중에 뭐가 더 좋아요?", tip:"둘 중 하나를 고를 때 better." },
+    { en:"This is the best restaurant in town.", ko:"여기가 동네 최고 맛집이에요.", tip:"최상급 앞에는 the를 붙입니다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'This is ___ than that.', answer:'cheaper', options:['cheaper','cheap','cheapest'],
+      why:'than이 있으면 비교급 cheaper를 씁니다.' },
+    { type:'order', words:['I','prefer','tea','to','coffee'], answer:'I prefer tea to coffee.',
+      why:'prefer A to B = A를 B보다 좋아하다.' }
+  ]
+},
+/* ===================== STEP 5 ===================== */
+{
+  id:'b17', track:'basic', step:5, title:'필수 구동사 — get / take / put / go', en:'Phrasal verbs',
+  minutes:8,
+  formula:{ main:'get up · get to · take off · take out · put on · go on', note:'동사 하나에 전치사가 붙으면 뜻이 완전히 달라집니다. 덩어리로 외우세요.' },
+  theory:[
+    '원어민 대화의 절반은 구동사입니다. <b>get up</b>(일어나다), <b>get to</b>(도착하다), <b>get off</b>(내리다)처럼 get 하나에 여러 뜻이 붙습니다. 단어를 따로 외우지 말고 두 단어를 한 덩어리로 익히세요.',
+    '<b>take</b>는 <b>take off</b>(벗다·이륙하다), <b>take out</b>(꺼내다·포장하다), <b>take care of</b>(돌보다)로 자주 쓰입니다. <b>put</b>은 <b>put on</b>(입다), <b>put away</b>(정리하다), <b>put off</b>(미루다)입니다.',
+    '목적어가 대명사(it, them)일 때는 사이에 넣습니다. <b>Put it on.</b>(입어 봐) / <b>Take it off.</b>(벗어) 명사일 때는 <b>Put on your coat.</b>처럼 뒤에 둬도 됩니다.'
+  ],
+  examples:[
+    { en:"I get up at six every day.", ko:"매일 6시에 일어나요.", tip:"get up = 잠자리에서 일어나다." },
+    { en:"What time do you get to work?", ko:"몇 시에 회사에 도착해요?", tip:"get to + 장소 = 도착하다." },
+    { en:"Please take off your shoes.", ko:"신발을 벗어 주세요.", tip:"take off = (옷·신발을) 벗다, 비행기가 이륙하다." },
+    { en:"I'll take it to go.", ko:"포장해 주세요.", tip:"take out / to go = 포장." },
+    { en:"Put on your jacket. It's cold.", ko:"재킷 입어요. 추워요.", tip:"put on = 입다. 대명사면 put it on." },
+    { en:"Don't put off your work.", ko:"일을 미루지 마세요.", tip:"put off = 미루다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'I ___ up at six every day.', answer:'get', options:['get','take','put'],
+      why:'일어나다는 get up입니다.' },
+    { type:'blank', prompt:'Please take ___ your shoes.', answer:'off', options:['off','on','out'],
+      why:'벗다는 take off, 입다는 put on입니다.' }
+  ]
+},
+{
+  id:'b18', track:'basic', step:5, title:'전치사 감각 — in / on / at', en:'Prepositions in, on, at',
+  minutes:7,
+  formula:{ main:'at = 한 점(시각·좁은 장소) · on = 접촉(요일·날짜·표면) · in = 넓은 공간(월·도시·안)', note:'점 → 선 → 면으로 넓어지는 그림 하나로 외우면 헷갈리지 않습니다.' },
+  theory:[
+    '시간에서 <b>at</b>은 시각(점), <b>on</b>은 요일·날짜(하루), <b>in</b>은 월·연도·계절(긴 기간)입니다. <b>at 7 o\'clock → on Monday → in December → in 2027</b>. 이 순서만 기억하세요.',
+    '장소에서도 같은 감각입니다. <b>at the bus stop</b>(정류장이라는 한 점), <b>on the table</b>(표면에 닿아 있음), <b>in the room</b>(공간 안). <b>in Seoul</b>, <b>at home</b>처럼 굳어진 표현은 통째로 외웁니다.',
+    '한국어 "~에"를 다 at으로 옮기면 어색해집니다. 탈것은 <b>on the bus</b>, <b>in the car</b>처럼 다릅니다. 버스·기차·비행기는 넓어서 on, 자동차·택시는 좁아서 in이라고 이해하면 편합니다.'
+  ],
+  examples:[
+    { en:"The meeting is at three.", ko:"회의는 3시예요.", tip:"시각 앞에는 at." },
+    { en:"I'll see you on Monday.", ko:"월요일에 봐요.", tip:"요일·날짜 앞에는 on." },
+    { en:"My birthday is in January.", ko:"제 생일은 1월이에요.", tip:"월·연도 앞에는 in." },
+    { en:"I'm on the bus now.", ko:"지금 버스에 있어요.", tip:"타는 중인 버스·기차는 on." },
+    { en:"The keys are on the table.", ko:"열쇠는 탁자 위에 있어요.", tip:"표면에 닿아 있으면 on." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'The meeting is ___ three.', answer:'at', options:['at','on','in'],
+      why:'시각(3시) 앞에는 at을 씁니다.' },
+    { type:'blank', prompt:'My birthday is ___ January.', answer:'in', options:['in','on','at'],
+      why:'월 앞에는 in을 씁니다.' }
+  ]
+},
+{
+  id:'b19', track:'basic', step:5, title:'숫자·날짜·금액 읽기', en:'Numbers, dates & prices',
+  minutes:7,
+  formula:{ main:'13 thirteen / 30 thirty · $4.50 four fifty · 2026 twenty twenty-six · 12/6 December sixth', note:'-teen은 뒤 강세, -ty는 앞 강세. 이 리듬이 통하면 숫자가 들립니다.' },
+  theory:[
+    '숫자를 못 알아들으면 대화가 끊깁니다. <b>13 thirteen</b>은 뒤를 세게, <b>30 thirty</b>는 앞을 세게 읽습니다. <b>15 fifteen / 50 fifty</b>, <b>14 fourteen / 40 forty</b>도 같은 규칙입니다. 100은 hundred, 1,000은 thousand로 끊어 읽습니다.',
+    '금액은 <b>$4.50 = four fifty</b>, <b>$12.99 = twelve ninety-nine</b>처럼 소수점 아래를 두 자리 숫자로 읽습니다. <b>₩</b>는 won, 유로는 euro입니다. "How much is it?"의 답은 보통 <b>It\'s fourteen fifty.</b>처럼 옵니다.',
+    '날짜는 미국식으로 <b>December sixth</b>(12월 6일), 서수(첫째·둘째)를 씁니다. <b>1st first, 2nd second, 3rd third, 21st twenty-first</b>만 주의하세요. 연도는 <b>2026 = twenty twenty-six</b>처럼 두 자리씩 끊어 읽습니다.'
+  ],
+  examples:[
+    { en:"It's fourteen fifty.", ko:"14달러 50센트예요.", tip:"$14.50을 이렇게 읽습니다." },
+    { en:"I'll be there at seven thirty.", ko:"7시 30분에 갈게요.", tip:"7:30 = seven thirty." },
+    { en:"My flight is on March third.", ko:"제 항공편은 3월 3일이에요.", tip:"날짜는 서수 third로 읽습니다." },
+    { en:"It costs about twenty thousand won.", ko:"2만 원 정도예요.", tip:"천 단위는 thousand로 끊어 읽습니다." },
+    { en:"Room five twelve, please.", ko:"512호로 부탁해요.", tip:"방·전화번호는 한 자리씩 읽는 편이 분명합니다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'$4.50 is read as four ___.', answer:'fifty', options:['fifty','five','fifteen'],
+      why:'소수점 아래 .50은 fifty로 읽습니다.' },
+    { type:'blank', prompt:'My birthday is on March ___.', answer:'third', options:['third','three','thirty'],
+      why:'날짜는 서수 third를 씁니다.' }
+  ]
+},
+{
+  id:'b20', track:'basic', step:5, title:'전화·약속 마무리 — 끊기 전 세 마디', en:'Wrapping up a call',
+  minutes:6,
+  formula:{ main:'Let me confirm ~ · I\'ll text you · Talk to you soon', note:'확인 → 다음 행동 → 인사. 이 세 마디로 통화를 깔끔하게 끝냅니다.' },
+  theory:[
+    '약속을 잡을 때는 <b>Are you free on Thursday afternoon?</b>처럼 요일과 시간을 구체적으로 말합니다. 상대가 제안하면 <b>That works for me.</b>(저는 괜찮아요)로 답합니다.',
+    '끊기 전에는 반드시 확인합니다. <b>So, seven at the station, right?</b> / <b>Let me confirm the address.</b> 확인하지 않고 끊으면 시간과 장소를 잘못 아는 일이 생깁니다.',
+    '마무리는 다음 행동을 말해 주면 좋습니다. <b>I\'ll text you when I leave.</b> / <b>I\'ll see you there.</b> / <b>Talk to you soon.</b> 전화를 받은 쪽이면 <b>Thanks for calling.</b>으로 닫습니다.'
+  ],
+  examples:[
+    { en:"Are you free on Thursday afternoon?", ko:"목요일 오후에 시간 괜찮으세요?", tip:"Are you free on + 요일? — 약속 잡기의 기본." },
+    { en:"That works for me.", ko:"저는 괜찮아요.", tip:"제안을 수락하는 자연스러운 표현." },
+    { en:"So, seven at the station, right?", ko:"그럼 7시에 역에서, 맞죠?", tip:"끊기 전 확인은 So, ~ right?로." },
+    { en:"I'll text you when I leave.", ko:"출발하면 문자할게요.", tip:"text는 동사로도 씁니다." },
+    { en:"Talk to you soon.", ko:"곧 연락해요.", tip:"전화를 끝낼 때의 짧은 인사." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Are you free ___ Thursday?', answer:'on', options:['on','in','at'],
+      why:'요일 앞에는 on을 씁니다.' },
+    { type:'order', words:['That','works','for','me'], answer:'That works for me.',
+      why:'제안을 받아들이는 표현입니다.' }
+  ]
+}
+];
+/* ============================================================
+   CONTENT-SIT2A — 기존 7개 상황 × 3레슨 확장 (21레슨)
+   ============================================================ */
+var LESSONS_SIT2A = [
+/* ===================== 인사·자기소개 ===================== */
+{
+  id:'g3', track:'situation', sit:'greet', title:'취미와 관심사 — 자기소개 한 겹 더', en:'Hobbies & interests',
+  minutes:6,
+  formula:{ main:'I\'m into + 취미 · I\'m interested in + 명사 · How about you?', note:'이름·직업 다음에 취미 한 문장을 붙이면 기억에 오래 남습니다.' },
+  theory:[
+    '자기소개가 이름과 직업에서 끝나면 대화도 끊깁니다. <b>I\'m into hiking.</b>(등산을 좋아해요) / <b>I\'m interested in photography.</b>(사진에 관심이 있어요)처럼 취미를 한 문장 붙이세요. into 뒤에는 -ing나 명사가 옵니다.',
+    '상대에게는 <b>What do you do for fun?</b>(쉬는 날 뭐 하세요?)을 묻습니다. <b>How about you?</b>를 항상 붙여 공을 돌리면 대화가 두 배로 길어집니다.',
+    '말한 뒤에 이유를 하나 붙이면 문장이 살아납니다. <b>I\'m into hiking because it helps me relax.</b> 짧은 이유 하나가 자기소개를 훨씬 자연스럽게 만듭니다.'
+  ],
+  examples:[
+    { en:"I'm into hiking these days.", ko:"요즘 등산에 빠져 있어요.", tip:"be into = ~에 빠져 있다, 좋아하다." },
+    { en:"I'm interested in photography.", ko:"사진에 관심이 있어요.", tip:"interested in + 명사/-ing." },
+    { en:"What do you do for fun?", ko:"재미로 뭐 하세요?", tip:"취미를 묻는 가장 편한 표현." },
+    { en:"It helps me relax after work.", ko:"일 끝나고 긴장을 푸는 데 도움이 돼요.", tip:"help + 사람 + 동사원형." },
+    { en:"How about you?", ko:"그쪽은요?", tip:"상대에게 공을 돌리는 한 마디." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"I'm ___ hiking these days.", answer:'into', options:['into','on','at'],
+      why:'무언가에 빠져 있다는 be into + 명사/-ing입니다.' },
+    { type:'order', words:['What','do','you','do','for','fun'], answer:'What do you do for fun?',
+      why:'취미를 물을 때 쓰는 정형 문장입니다.' }
+  ]
+},
+{
+  id:'g4', track:'situation', sit:'greet', title:'여러 명 소개하기 — This is my colleague', en:'Introducing others',
+  minutes:5,
+  formula:{ main:'This is + 사람 · He/She works at ~ · Nice to meet you both.', note:'사람을 소개할 때도 This is를 씁니다. He is보다 This is가 자연스럽습니다.' },
+  theory:[
+    '누군가를 소개할 때는 <b>This is my colleague, Mr. Kim.</b>처럼 This is를 씁니다. 상대가 여러 명이면 <b>Nice to meet you both.</b> / <b>Nice to meet you all.</b>',
+    '소개한 사람에 대해 한 마디 붙이면 대화가 이어집니다. <b>He works in the data team.</b> / <b>She just joined us last month.</b> 상대가 알 만한 정보를 하나 붙이는 것이 요령입니다.',
+    '두 사람을 이어 줄 때는 <b>Have you met?</b>(서로 아세요?)로 묻습니다. 처음이라면 <b>Let me introduce you.</b>라고 하고 소개해 주세요.'
+  ],
+  examples:[
+    { en:"This is my colleague, Mr. Kim.", ko:"제 동료 김 씨입니다.", tip:"사람 소개에는 This is를 씁니다." },
+    { en:"Nice to meet you both.", ko:"두 분 다 만나서 반가워요.", tip:"여러 명에게는 both / all을 붙입니다." },
+    { en:"He works in the data team.", ko:"그는 데이터팀에서 일해요.", tip:"소개 뒤에 한 마디 덧붙이기." },
+    { en:"Have you met before?", ko:"전에 만난 적 있으세요?", tip:"서로 아는지 확인하는 한 마디." },
+    { en:"Let me introduce you.", ko:"소개해 드릴게요.", tip:"Let me + 동사 = ~할게요." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'___ is my colleague, Mr. Kim.', answer:'This', options:['This','He','Here'],
+      why:'사람을 소개할 때는 This is + 이름을 씁니다.' },
+    { type:'blank', prompt:'Nice to meet you ___.', answer:'both', options:['both','all of','every'],
+      why:'두 사람에게는 both를 붙입니다.' }
+  ]
+},
+{
+  id:'g5', track:'situation', sit:'greet', title:'헤어질 때 — 연락처와 다음 약속', en:'Saying goodbye',
+  minutes:6,
+  formula:{ main:'It was nice meeting you. / Let\'s keep in touch. / Can I get your number?', note:'만나는 중 meet, 헤어질 때 meeting. 이 하나가 원어민처럼 들리게 합니다.' },
+  theory:[
+    '헤어질 때는 <b>It was nice meeting you.</b>라고 합니다. 처음 만나 헤어지는 자리에서는 meet가 아니라 <b>meeting</b>을 씁니다. 아는 사이였다면 <b>It was good seeing you.</b>',
+    '연락처는 <b>Can I get your number?</b> / <b>Let\'s keep in touch.</b>로 주고받습니다. 요즘은 <b>I\'ll add you on KakaoTalk.</b>처럼 앱 이름을 붙여 말하기도 합니다.',
+    '다음 약속을 남기면 관계가 이어집니다. <b>Let\'s grab lunch next time.</b> / <b>I\'ll be in touch.</b> 마지막 인사는 <b>Take care!</b> / <b>Have a great day!</b>'
+  ],
+  examples:[
+    { en:"It was nice meeting you.", ko:"만나서 반가웠어요.", tip:"헤어질 때는 meeting — 자주 틀리는 부분." },
+    { en:"Let's keep in touch.", ko:"계속 연락해요.", tip:"keep in touch = 연락을 유지하다." },
+    { en:"Can I get your number?", ko:"전화번호 알려 주실 수 있어요?", tip:"Can I get ~? 은 부담 없는 부탁." },
+    { en:"Let's grab lunch next time.", ko:"다음에 점심 같이해요.", tip:"grab lunch = 점심을 빠르게 먹다." },
+    { en:"Take care!", ko:"잘 지내요!", tip:"가장 흔한 헤어질 때 인사." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'It was nice ___ you.', answer:'meeting', options:['meeting','meet','met'],
+      why:'헤어질 때는 동명사 meeting을 씁니다.' },
+    { type:'order', words:["Let's",'keep','in','touch'], answer:"Let's keep in touch.",
+      why:'계속 연락하자는 정형 표현입니다.' }
+  ]
+},
+/* ===================== 카페·식당 ===================== */
+{
+  id:'c3', track:'situation', sit:'cafe', title:'옵션과 변경 — 사이즈·얼음·샷', en:'Customizing your order',
+  minutes:6,
+  formula:{ main:'Could I get that with ~? / No ice, please. / An extra shot, please.', note:'with + 재료, without + 빼고 싶은 것. 이 두 개면 옵션은 끝납니다.' },
+  theory:[
+    '주문할 때 옵션은 <b>with</b>와 <b>without</b>으로 말합니다. <b>Could I get that with oat milk?</b>(오트밀크로 해 주세요) <b>No ice, please.</b> / <b>Without sugar, please.</b>',
+    '사이즈와 양은 형용사로 붙입니다. <b>a large iced Americano</b>, <b>less ice</b>(얼음 적게), <b>an extra shot</b>(샷 추가). 온도는 <b>hot / iced</b>로 구분합니다.',
+    '이미 주문한 것을 바꿀 때는 <b>Sorry, could I change my order?</b>로 시작합니다. <b>I asked for a hot latte, but this is iced.</b>처럼 무엇이 잘못됐는지 구체적으로 말하면 바로 해결됩니다.'
+  ],
+  examples:[
+    { en:"Could I get that with oat milk?", ko:"오트밀크로 바꿔 주실 수 있나요?", tip:"with + 재료 = ~로 만든." },
+    { en:"Less ice, please.", ko:"얼음은 적게 넣어 주세요.", tip:"less = 더 적게. more ice는 얼음 많이." },
+    { en:"Can I get an extra shot?", ko:"샷 추가할 수 있나요?", tip:"extra shot = 샷 추가." },
+    { en:"Sorry, could I change my order?", ko:"죄송한데 주문을 바꿀 수 있을까요?", tip:"change my order = 주문 변경." },
+    { en:"I asked for a hot latte, but this is iced.", ko:"따뜻한 라떼를 주문했는데 이건 아이스네요.", tip:"asked for = 요청했다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Could I get that ___ oat milk?', answer:'with', options:['with','of','by'],
+      why:'재료를 바꿀 때는 with + 재료를 씁니다.' },
+    { type:'blank', prompt:'___ ice, please.', answer:'Less', options:['Less','Little','Few'],
+      why:'얼음을 적게는 less ice입니다.' }
+  ]
+},
+{
+  id:'c4', track:'situation', sit:'cafe', title:'예약과 웨이팅 — 몇 명, 몇 시', en:'Booking a table',
+  minutes:6,
+  formula:{ main:'I\'d like to book a table for four at seven. / How long is the wait?', note:'인원은 for + 숫자, 시간은 at + 시각으로 붙입니다.' },
+  theory:[
+    '전화나 방문 예약은 <b>I\'d like to book a table for four at seven.</b>로 한 번에 말합니다. 인원은 <b>for four</b>, 시간은 <b>at seven</b>입니다. 이름은 <b>Under the name Jun.</b>으로 남깁니다.',
+    '자리가 없을 때는 <b>How long is the wait?</b>(얼마나 기다려야 하나요?)를 묻습니다. 답이 <b>About twenty minutes.</b>라면 <b>We\'ll wait.</b> 또는 <b>We\'ll come back later.</b>로 정합니다.',
+    '예약을 바꾸거나 취소할 때는 <b>I\'d like to change my reservation to eight.</b> / <b>I need to cancel my reservation.</b> 예약한 이름과 시간을 먼저 말하면 처리가 빠릅니다.'
+  ],
+  examples:[
+    { en:"I'd like to book a table for four at seven.", ko:"7시에 네 명 자리 예약하고 싶어요.", tip:"book a table = 자리를 예약하다." },
+    { en:"Under the name Jun.", ko:"준이라는 이름으로요.", tip:"예약자 이름은 under the name으로." },
+    { en:"How long is the wait?", ko:"얼마나 기다려야 해요?", tip:"웨이팅 시간을 묻는 표현." },
+    { en:"We'll come back later.", ko:"나중에 다시 올게요.", tip:"come back = 다시 오다." },
+    { en:"I need to cancel my reservation.", ko:"예약을 취소해야 해요.", tip:"cancel은 '캔슬'로 읽습니다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'A table ___ four, please.', answer:'for', options:['for','of','with'],
+      why:'인원은 for + 숫자로 말합니다.' },
+    { type:'blank', prompt:'How long is the ___?', answer:'wait', options:['wait','waiting','waited'],
+      why:'웨이팅 시간은 How long is the wait? 입니다.' }
+  ]
+},
+{
+  id:'c5', track:'situation', sit:'cafe', title:'불만과 계산 — 음식이 안 나올 때', en:'When something goes wrong',
+  minutes:7,
+  formula:{ main:'Excuse me, we ordered ~. / Could you check? / Can we split the bill?', note:'화내지 않고 사실만 말하면 대부분 바로 해결됩니다.' },
+  theory:[
+    '음식이 늦으면 <b>Excuse me, we ordered about twenty minutes ago.</b>처럼 사실만 말합니다. <b>Could you check on our order?</b>(주문 확인해 주시겠어요?)가 가장 부드럽습니다.',
+    '음식이 잘못 나오면 <b>I think this isn\'t what I ordered.</b> / <b>This is a bit cold.</b>처럼 what I ordered를 씁니다. <b>Could you change it, please?</b>로 요청합니다.',
+    '계산할 때는 <b>Could we get the bill, please?</b> 각자 계산은 <b>Can we split the bill?</b>, 카드 결제는 <b>Can I pay by card?</b>입니다. 팁을 따로 주는 나라에서는 <b>Could you add a tip?</b>라고 말합니다.'
+  ],
+  examples:[
+    { en:"Excuse me, could you check on our order?", ko:"실례합니다, 저희 주문 확인해 주시겠어요?", tip:"check on + 주문 = 진행 상황 확인." },
+    { en:"I think this isn't what I ordered.", ko:"이건 제가 주문한 게 아닌 것 같아요.", tip:"what I ordered = 내가 주문한 것." },
+    { en:"This is a bit cold.", ko:"이게 조금 식었어요.", tip:"a bit을 넣으면 부드러워집니다." },
+    { en:"Could we get the bill, please?", ko:"계산서 주시겠어요?", tip:"미국식은 the check." },
+    { en:"Can we split the bill?", ko:"각자 계산할 수 있나요?", tip:"split the bill = 나눠 계산." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Could you check ___ our order?', answer:'on', options:['on','at','for'],
+      why:'진행 상황을 확인하는 것은 check on입니다.' },
+    { type:'order', words:['Can','we','split','the','bill'], answer:'Can we split the bill?',
+      why:'각자 계산하자는 표현입니다.' }
+  ]
+},
+/* ===================== 길 묻기·교통 ===================== */
+{
+  id:'t3', track:'situation', sit:'transit', title:'택시 타기 — 목적지와 요청', en:'Taking a taxi',
+  minutes:6,
+  formula:{ main:'To this address, please. / Could you take the fastest way? / Stop here, please.', note:'주소를 보여 주며 To this address, please. 한 마디면 출발합니다.' },
+  theory:[
+    '택시에 타면 목적지를 <b>To this address, please.</b>라며 화면을 보여 주는 것이 가장 확실합니다. 시간이 급하면 <b>Could you take the fastest way?</b>, 천천히 가고 싶으면 <b>No rush, please.</b>',
+    '내릴 곳은 <b>Stop here, please.</b> / <b>Could you stop at the corner?</b> 세워 달라는 말은 stop 하나면 됩니다. 짐이 있으면 <b>Could you open the trunk?</b>',
+    '요금은 <b>How much is it?</b>, 영수증은 <b>Could I get a receipt?</b>, 잔돈은 <b>Keep the change.</b>(잔돈은 가지세요)입니다. 카드가 되는지 미리 <b>Do you take cards?</b>로 확인하세요.'
+  ],
+  examples:[
+    { en:"To this address, please.", ko:"이 주소로 가 주세요.", tip:"주소를 보여 주며 말하면 확실합니다." },
+    { en:"Could you take the fastest way?", ko:"가장 빠른 길로 가 주시겠어요?", tip:"the fastest way = 가장 빠른 길." },
+    { en:"Could you stop at the corner?", ko:"모퉁이에서 세워 주시겠어요?", tip:"stop at + 장소." },
+    { en:"How much is it?", ko:"요금이 얼마예요?", tip:"택시 요금을 물을 때." },
+    { en:"Keep the change.", ko:"잔돈은 가지세요.", tip:"change = 잔돈." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'___ this address, please.', answer:'To', options:['To','At','For'],
+      why:'목적지는 To + 장소로 말합니다.' },
+    { type:'blank', prompt:'Could you stop ___ the corner?', answer:'at', options:['at','in','to'],
+      why:'특정 지점은 at the corner입니다.' }
+  ]
+},
+{
+  id:'t4', track:'situation', sit:'transit', title:'기차·버스 표 끊기', en:'Buying tickets',
+  minutes:7,
+  formula:{ main:'I\'d like a ticket to Busan. / One-way or round trip? / What time is the next train?', note:'목적지·편도/왕복·시간 세 가지를 순서대로 말하면 한 번에 끝납니다.' },
+  theory:[
+    '매표소에서 <b>I\'d like two tickets to Busan, please.</b>라고 합니다. 편도는 <b>one-way</b>, 왕복은 <b>round trip</b>입니다. 질문은 보통 <b>One-way or round trip?</b>로 옵니다.',
+    '시간은 <b>What time is the next train?</b> / <b>What time does the next bus leave?</b>로 묻습니다. 좌석은 <b>Window, please.</b> / <b>I\'d like an aisle seat.</b>',
+    '승강장은 <b>Which platform does it leave from?</b> 환승은 <b>Do I need to transfer?</b> 표를 잃어버렸다면 <b>I lost my ticket.</b>으로 바로 말하세요.'
+  ],
+  examples:[
+    { en:"Two tickets to Busan, please.", ko:"부산행 표 두 장 주세요.", tip:"숫자 + tickets to + 목적지." },
+    { en:"One-way or round trip?", ko:"편도인가요, 왕복인가요?", tip:"one-way = 편도, round trip = 왕복." },
+    { en:"What time is the next train?", ko:"다음 기차가 몇 시예요?", tip:"next train = 다음 열차." },
+    { en:"Which platform does it leave from?", ko:"몇 번 승강장에서 출발해요?", tip:"leave from + 장소." },
+    { en:"Do I need to transfer?", ko:"환승해야 하나요?", tip:"transfer는 '트랜스퍼'." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Two tickets ___ Busan, please.', answer:'to', options:['to','for','at'],
+      why:'목적지 행 표는 tickets to + 장소입니다.' },
+    { type:'blank', prompt:'What time is the ___ train?', answer:'next', options:['next','near','after'],
+      why:'다음 기차는 the next train입니다.' }
+  ]
+},
+{
+  id:'t5', track:'situation', sit:'transit', title:'길을 잃었을 때 — 확인과 도움', en:'When you get lost',
+  minutes:6,
+  formula:{ main:'I think I\'m lost. / Is this the right way to ~? / Could you show me on the map?', note:'모른다고 말하는 것이 가장 빠른 길입니다. 지도를 꺼내 보여 주세요.' },
+  theory:[
+    '길을 잃으면 <b>I think I\'m lost.</b>로 시작합니다. 목적지 근처인지 확인하려면 <b>Is this the right way to the station?</b>라고 묻습니다. 맞으면 <b>Yes, just go straight.</b>',
+    '말로 설명이 어려우면 <b>Could you show me on the map?</b>가 최고입니다. 손가락으로 짚어 주면 언어 문제가 사라집니다.',
+    '도와준 사람에게는 <b>Thank you so much for your help.</b>로 답합니다. 시간이 걸릴 것 같으면 <b>Is it far from here?</b> / <b>How long does it take?</b>를 잊지 마세요.'
+  ],
+  examples:[
+    { en:"I think I'm lost.", ko:"길을 잃은 것 같아요.", tip:"I think + 문장 = ~인 것 같다." },
+    { en:"Is this the right way to the station?", ko:"이 길로 가면 역에 갈 수 있나요?", tip:"the right way to + 장소." },
+    { en:"Could you show me on the map?", ko:"지도에서 알려 주시겠어요?", tip:"show + 사람 + on the map." },
+    { en:"Is it far from here?", ko:"여기서 먼가요?", tip:"far from = ~에서 먼." },
+    { en:"Thank you so much for your help.", ko:"도와주셔서 정말 감사합니다.", tip:"for your help를 붙이면 더 정중합니다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Is this the right way ___ the station?', answer:'to', options:['to','for','of'],
+      why:'the way to + 장소 = ~로 가는 길.' },
+    { type:'blank', prompt:'Could you show me ___ the map?', answer:'on', options:['on','in','at'],
+      why:'지도 위에서 알려 달라는 것은 on the map입니다.' }
+  ]
+},
+/* ===================== 공항·호텔 ===================== */
+{
+  id:'tr3', track:'situation', sit:'travel', title:'입국·세관 — 질문에 짧게 답하기', en:'Immigration & customs',
+  minutes:7,
+  formula:{ main:'I\'m here on business. / I\'ll stay for five days. / Nothing to declare.', note:'목적·기간·머무는 곳 세 가지를 준비해 두면 입국 심사는 1분입니다.' },
+  theory:[
+    '입국 심사에서 가장 많이 듣는 질문은 <b>What\'s the purpose of your visit?</b>입니다. <b>Tourism.</b> / <b>I\'m here on business.</b> / <b>I\'m visiting my family.</b>로 짧게 답합니다.',
+    '이어서 <b>How long will you stay?</b>(얼마나 머무르세요?)와 <b>Where will you stay?</b>(어디에 묵으세요?)가 옵니다. <b>For five days.</b> / <b>At the Grand Hotel.</b>처럼 간단히.',
+    '세관에서는 <b>Do you have anything to declare?</b>라고 묻습니다. 없으면 <b>Nothing to declare.</b> 음식·식물은 <b>I have some snacks for myself.</b>처럼 솔직하게 말하는 편이 안전합니다.'
+  ],
+  examples:[
+    { en:"I'm here on business.", ko:"업무차 왔습니다.", tip:"on business = 업무로." },
+    { en:"I'll stay for five days.", ko:"5일 머물 거예요.", tip:"for + 기간." },
+    { en:"I'm staying at the Grand Hotel.", ko:"그랜드 호텔에 묵어요.", tip:"머무는 곳은 현재진행으로 말해도 됩니다." },
+    { en:"Nothing to declare.", ko:"신고할 것은 없습니다.", tip:"declare = 신고하다." },
+    { en:"Here is my return ticket.", ko:"돌아가는 표는 여기 있습니다.", tip:"return ticket = 귀국 항공권." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"I'm here ___ business.", answer:'on', options:['on','for','in'],
+      why:'업무차는 on business입니다.' },
+    { type:'blank', prompt:'I will stay ___ five days.', answer:'for', options:['for','during','since'],
+      why:'기간 앞에는 for를 씁니다.' }
+  ]
+},
+{
+  id:'tr4', track:'situation', sit:'travel', title:'환승·수하물 — 짐이 안 나올 때', en:'Transfers & baggage',
+  minutes:7,
+  formula:{ main:'Where is the transfer desk? / My luggage didn\'t come out. / My flight was delayed.', note:'환승은 transfer, 수하물은 luggage(셀 수 없음)로 기억하세요.' },
+  theory:[
+    '환승편이 있으면 <b>Where is the transfer desk?</b> / <b>Do I need to go through security again?</b>를 확인합니다. 환승 시간이 짧으면 <b>My connection is in thirty minutes.</b>라고 말해 도움을 요청하세요.',
+    '짐이 안 나오면 <b>My luggage didn\'t come out.</b> / <b>My bag is missing.</b> 수하물 찾는 곳에서 <b>I\'d like to report a missing bag.</b>라고 합니다. <b>My bag is blue with a red tag.</b>처럼 특징을 말하면 찾기 쉽습니다.',
+    '비행기가 지연되면 <b>My flight was delayed.</b> / <b>I missed my connection.</b> 보상이나 재배정은 <b>Could you rebook me on the next flight?</b>로 요청합니다.'
+  ],
+  examples:[
+    { en:"Where is the transfer desk?", ko:"환승 데스크가 어디예요?", tip:"transfer desk = 환승 카운터." },
+    { en:"My luggage didn't come out.", ko:"제 짐이 안 나왔어요.", tip:"luggage는 셀 수 없는 명사라 a를 붙이지 않습니다." },
+    { en:"I'd like to report a missing bag.", ko:"분실 가방을 신고하고 싶어요.", tip:"report = 신고하다." },
+    { en:"I missed my connection.", ko:"환승편을 놓쳤어요.", tip:"miss a flight/connection = 놓치다." },
+    { en:"Could you rebook me on the next flight?", ko:"다음 편으로 다시 예약해 주시겠어요?", tip:"rebook = 다시 예약하다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"My luggage didn't come ___.", answer:'out', options:['out','up','on'],
+      why:'짐이 나오다는 come out입니다.' },
+    { type:'blank', prompt:'Could you rebook me ___ the next flight?', answer:'on', options:['on','at','to'],
+      why:'항공편에 태워 달라는 것은 on the flight입니다.' }
+  ]
+},
+{
+  id:'tr5', track:'situation', sit:'travel', title:'호텔 문제 해결 — 방에 문제가 있을 때', en:'Hotel problems',
+  minutes:7,
+  formula:{ main:'The air conditioner isn\'t working. / Could you send someone up? / Could I change rooms?', note:'문제 + 요청 두 문장으로 말하면 프런트가 바로 움직입니다.' },
+  theory:[
+    '방에 문제가 있으면 사실을 먼저 말합니다. <b>The air conditioner isn\'t working.</b> / <b>The hot water isn\'t coming out.</b> / <b>The room is too noisy.</b>',
+    '이어서 요청을 붙입니다. <b>Could you send someone up?</b>(사람을 올려 주시겠어요?) / <b>Could I change rooms?</b> / <b>Could you bring extra towels?</b>',
+    '밤에 급하면 <b>Sorry to bother you, but ~</b>로 시작하면 실례가 되지 않습니다. 해결이 안 되면 <b>Could I speak to the manager?</b>로 한 단계 올립니다.'
+  ],
+  examples:[
+    { en:"The air conditioner isn't working.", ko:"에어컨이 작동하지 않아요.", tip:"isn't working = 작동 중이 아니다." },
+    { en:"Could you send someone up?", ko:"사람을 올려 주시겠어요?", tip:"send someone up = 사람을 올려 보내다." },
+    { en:"Could I change rooms?", ko:"방을 바꿀 수 있을까요?", tip:"change rooms = 방을 바꾸다." },
+    { en:"The room is too noisy.", ko:"방이 너무 시끄러워요.", tip:"too + 형용사 = 너무 ~한." },
+    { en:"Sorry to bother you, but could you bring extra towels?", ko:"죄송한데 수건 더 가져다주실 수 있나요?", tip:"Sorry to bother you, but ~ = 실례지만." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"The air conditioner isn't ___.", answer:'working', options:['working','work','worked'],
+      why:'작동하지 않는다는 isn\'t working입니다.' },
+    { type:'order', words:['Could','I','change','rooms'], answer:'Could I change rooms?',
+      why:'방을 바꿔 달라는 정형 표현입니다.' }
+  ]
+},
+/* ===================== 병원·약국 ===================== */
+{
+  id:'h3', track:'situation', sit:'health', title:'병원 예약·접수 — 처음 방문', en:'Making an appointment',
+  minutes:6,
+  formula:{ main:'I\'d like to make an appointment. / I have an appointment at three. / Do I need insurance?', note:'예약 → 접수 → 보험 확인 순서로 말하면 접수대에서 막히지 않습니다.' },
+  theory:[
+    '전화나 방문으로 <b>I\'d like to make an appointment.</b>라고 합니다. 증상을 한 마디 붙이면 진료과를 정해 줍니다 — <b>I have a bad cough.</b> 시간은 <b>Is there anything available today?</b>로 묻습니다.',
+    '도착하면 접수대에서 <b>I have an appointment at three.</b> / <b>I\'m here to see Dr. Kim.</b> 이름은 <b>My name is Jun.</b>으로 말합니다.',
+    '보험과 비용은 <b>Do I need insurance?</b> / <b>Do you take international insurance?</b> / <b>How much will it cost?</b>로 확인합니다. 여행자라면 <b>I\'m a visitor from Korea.</b>라고 미리 말하세요.'
+  ],
+  examples:[
+    { en:"I'd like to make an appointment.", ko:"진료 예약하고 싶어요.", tip:"make an appointment = 예약하다." },
+    { en:"Is there anything available today?", ko:"오늘 가능한 시간이 있나요?", tip:"available = 가능한." },
+    { en:"I have an appointment at three.", ko:"3시에 예약했어요.", tip:"접수대에서 바로 쓰는 문장." },
+    { en:"I'm here to see Dr. Kim.", ko:"김 선생님 진료를 받으러 왔어요.", tip:"see a doctor = 진료를 받다." },
+    { en:"Do you take international insurance?", ko:"해외 보험도 받으시나요?", tip:"take insurance = 보험을 받다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"I'd like to make an ___ at three.", answer:'appointment', options:['appointment','appoint','meeting'],
+      why:'진료 예약은 make an appointment입니다.' },
+    { type:'blank', prompt:"I'm here to ___ Dr. Kim.", answer:'see', options:['see','look','meet up'],
+      why:'의사를 만나 진료받는 것은 see a doctor입니다.' }
+  ]
+},
+{
+  id:'h4', track:'situation', sit:'health', title:'증상 더 정확히 — 통증·어지럼·알레르기', en:'Describing symptoms in detail',
+  minutes:7,
+  formula:{ main:'It hurts when I ~. / I feel dizzy. / I\'m allergic to ~.', note:'아픈 곳 + 언제 아픈지 + 심한 정도를 말하면 진료가 정확해집니다.' },
+  theory:[
+    '통증은 <b>It hurts when I walk.</b> / <b>It hurts here.</b>처럼 when I + 동사로 상황을 붙입니다. 심한 정도는 <b>It\'s really bad.</b> / <b>It\'s not too bad.</b>로 말합니다.',
+    '어지럽고 메스꺼우면 <b>I feel dizzy.</b> / <b>I feel like throwing up.</b> 복통은 <b>I have a stomachache.</b>, 설사는 <b>I have diarrhea.</b>입니다.',
+    '약·음식 알레르기는 반드시 말해야 합니다. <b>I\'m allergic to penicillin.</b> / <b>I\'m allergic to seafood.</b> 임신 중이거나 약을 먹는 중이면 <b>I\'m taking this medicine.</b>도 알려 주세요.'
+  ],
+  examples:[
+    { en:"It hurts when I walk.", ko:"걸을 때 아파요.", tip:"when I + 동사 = ~할 때." },
+    { en:"I feel dizzy and tired.", ko:"어지럽고 피곤해요.", tip:"feel + 형용사." },
+    { en:"I have a stomachache.", ko:"배가 아파요.", tip:"ache는 '에이크'로 읽습니다." },
+    { en:"I'm allergic to seafood.", ko:"해산물에 알레르기가 있어요.", tip:"allergic to + 명사." },
+    { en:"I'm taking this medicine.", ko:"이 약을 먹고 있어요.", tip:"take medicine = 약을 먹다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'It hurts ___ I walk.', answer:'when', options:['when','what','where'],
+      why:'상황을 붙일 때 when I + 동사를 씁니다.' },
+    { type:'blank', prompt:"I'm allergic ___ seafood.", answer:'to', options:['to','for','with'],
+      why:'알레르기는 allergic to + 명사입니다.' }
+  ]
+},
+{
+  id:'h5', track:'situation', sit:'health', title:'응급 상황 — 급할 때의 한 문장', en:'Emergencies',
+  minutes:6,
+  formula:{ main:'I need help. / Call an ambulance. / Is there a doctor near here?', note:'급할수록 문장은 짧아야 합니다. Help! 한 마디도 훌륭한 영어입니다.' },
+  theory:[
+    '큰일이 났을 때 가장 먼저 나오는 말은 <b>Help!</b>입니다. 사람이 쓰러졌다면 <b>Call an ambulance!</b> / <b>Call 911!</b>이라고 소리쳐 주변에 알립니다.',
+    '다친 사람을 설명할 때는 <b>He fell down.</b> / <b>She can\'t breathe.</b> / <b>He is bleeding.</b>처럼 짧게 상태만 말합니다. <b>I twisted my ankle.</b>(발목을 삐었어요)도 자주 씁니다.',
+    '도움을 청할 때는 <b>Could you help me, please?</b> 의사가 필요하면 <b>Is there a doctor near here?</b> 병원까지 가야 하면 <b>Could you take me to the hospital?</b>'
+  ],
+  examples:[
+    { en:"Call an ambulance!", ko:"구급차를 불러 주세요!", tip:"ambulance는 '앰뷸런스'." },
+    { en:"He fell down and can't get up.", ko:"그가 넘어져서 일어나지 못해요.", tip:"fall down = 넘어지다." },
+    { en:"I twisted my ankle.", ko:"발목을 삐었어요.", tip:"twist = 삐다." },
+    { en:"Is there a doctor near here?", ko:"근처에 의사가 있나요?", tip:"near here = 여기 근처." },
+    { en:"Could you take me to the hospital?", ko:"병원에 데려다주실 수 있나요?", tip:"take + 사람 + to 장소." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'___ an ambulance!', answer:'Call', options:['Call','Make','Take'],
+      why:'구급차를 부르는 것은 call an ambulance입니다.' },
+    { type:'order', words:['I','twisted','my','ankle'], answer:'I twisted my ankle.',
+      why:'발목을 삐었다는 정형 표현입니다.' }
+  ]
+},
+/* ===================== 쇼핑·환불 ===================== */
+{
+  id:'sh3', track:'situation', sit:'shop', title:'할인·면세·결제 — 계산대에서', en:'Discounts & payment',
+  minutes:6,
+  formula:{ main:'Is this on sale? / Do you accept cards? / Can I get it tax-free?', note:'할인 여부·결제 수단·면세 세 가지를 계산 전에 확인하세요.' },
+  theory:[
+    '가격이 부담되면 <b>Is this on sale?</b> / <b>Is there any discount?</b>로 묻습니다. 세일 중이면 <b>It\'s 20 percent off.</b>라고 답합니다. <b>Could you give me a discount?</b>는 시장에서만 쓰는 편이 좋습니다.',
+    '결제 수단은 <b>Do you accept cards?</b> / <b>Can I pay with my phone?</b> 현금이 필요하면 <b>Can I pay in cash?</b> 여행자라면 <b>Can I get it tax-free?</b>(면세로 살 수 있나요?)를 꼭 물어보세요.',
+    '환율이 궁금하면 <b>How much is this in dollars?</b> 영수증은 <b>Could I get a receipt?</b> 봉투는 <b>Could I have a bag?</b>입니다.'
+  ],
+  examples:[
+    { en:"Is this on sale?", ko:"이거 세일 중인가요?", tip:"on sale = 할인 판매 중." },
+    { en:"Is there any discount?", ko:"할인되나요?", tip:"any discount = 어떤 할인이라도." },
+    { en:"Do you accept cards?", ko:"카드 받으세요?", tip:"accept cards = 카드를 받다." },
+    { en:"Can I get it tax-free?", ko:"면세로 살 수 있나요?", tip:"tax-free = 세금 없는." },
+    { en:"Could I get a receipt?", ko:"영수증 받을 수 있을까요?", tip:"receipt의 p는 발음하지 않습니다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Is this ___ sale?', answer:'on', options:['on','in','at'],
+      why:'할인 판매 중은 on sale입니다.' },
+    { type:'blank', prompt:'Do you ___ cards?', answer:'accept', options:['accept','receive','take in'],
+      why:'카드를 받는다는 accept cards입니다.' }
+  ]
+},
+{
+  id:'sh4', track:'situation', sit:'shop', title:'주문·배송 문의 — 언제 오나요', en:'Orders & delivery',
+  minutes:6,
+  formula:{ main:'I ordered this last week. / When will it arrive? / Could you track my order?', note:'주문 번호와 주문 날짜를 먼저 말하면 상담이 절반은 끝납니다.' },
+  theory:[
+    '주문한 물건이 안 오면 <b>I ordered this last week, but it hasn\'t arrived.</b>라고 말합니다. 주문 번호는 <b>My order number is 1234.</b>',
+    '도착 시점은 <b>When will it arrive?</b> / <b>When will it be delivered?</b> 배송 조회는 <b>Could you track my order?</b> / <b>Where is my package?</b>',
+    '주소를 잘못 적었다면 <b>I need to change my shipping address.</b> 취소는 <b>I\'d like to cancel my order.</b>입니다. 배송비는 <b>Is shipping free?</b>'
+  ],
+  examples:[
+    { en:"I ordered this last week, but it hasn't arrived.", ko:"지난주에 주문했는데 아직 안 왔어요.", tip:"hasn't arrived = 아직 도착하지 않았다." },
+    { en:"When will it arrive?", ko:"언제 도착하나요?", tip:"arrive는 자동사라 목적어가 필요 없습니다." },
+    { en:"Could you track my order?", ko:"제 주문 조회해 주시겠어요?", tip:"track an order = 주문을 추적하다." },
+    { en:"I'd like to cancel my order.", ko:"주문을 취소하고 싶어요.", tip:"cancel an order." },
+    { en:"Is shipping free?", ko:"배송비 무료인가요?", tip:"shipping = 배송." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'When will it ___?', answer:'arrive', options:['arrive','arrive at','reach'],
+      why:'도착하다는 자동사 arrive를 씁니다.' },
+    { type:'blank', prompt:'Could you ___ my order?', answer:'track', options:['track','follow up','chase'],
+      why:'주문 조회는 track an order입니다.' }
+  ]
+},
+{
+  id:'sh5', track:'situation', sit:'shop', title:'색·재고·배송 요청 — 없을 때 물어보기', en:'Colors, stock & shipping',
+  minutes:6,
+  formula:{ main:'Do you have this in black? / Could you order it for me? / Could you ship it to Korea?', note:'없다고 끝내지 말고 "주문해 줄 수 있나요?"를 붙이면 해결되는 경우가 많습니다.' },
+  theory:[
+    '색과 사이즈는 <b>in + 색/사이즈</b>로 묻습니다. <b>Do you have this in black?</b> / <b>Do you have this in a medium?</b> 여러 개면 <b>Do you have these in other colors?</b>',
+    '재고가 없으면 <b>Could you order it for me?</b>(주문해 주실 수 있나요?) / <b>When will it be back in stock?</b>라고 물어봅니다.',
+    '배송 요청은 <b>Could you ship it to Korea?</b> / <b>How much is international shipping?</b> / <b>Can you gift-wrap it?</b>(선물 포장해 주세요)입니다.'
+  ],
+  examples:[
+    { en:"Do you have this in black?", ko:"이거 검정색 있나요?", tip:"색은 in + 색으로 묻습니다." },
+    { en:"When will it be back in stock?", ko:"언제 재입고되나요?", tip:"be back in stock = 재입고되다." },
+    { en:"Could you order it for me?", ko:"주문해 주실 수 있나요?", tip:"order + 물건 + for + 사람." },
+    { en:"Could you ship it to Korea?", ko:"한국으로 배송해 주실 수 있나요?", tip:"ship A to B = A를 B로 보내다." },
+    { en:"Can you gift-wrap it?", ko:"선물 포장해 주시겠어요?", tip:"gift-wrap = 선물 포장." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Do you have this ___ black?', answer:'in', options:['in','on','at'],
+      why:'색상은 in + 색으로 표현합니다.' },
+    { type:'order', words:['Could','you','ship','it','to','Korea'], answer:'Could you ship it to Korea?',
+      why:'ship A to B = A를 B로 배송하다.' }
+  ]
+},
+/* ===================== 업무·전화 ===================== */
+{
+  id:'w3', track:'situation', sit:'work', title:'회의 진행 — 일정 바꾸기와 자료', en:'Meetings',
+  minutes:7,
+  formula:{ main:'Let\'s get started. / Could we move the meeting to Thursday? / Can you share your screen?', note:'시작·일정 변경·화면 공유 세 가지가 화상회의의 기본입니다.' },
+  theory:[
+    '회의를 시작할 때는 <b>Let\'s get started.</b> / <b>Shall we begin?</b> 안건은 <b>Today we\'ll talk about the budget.</b>처럼 먼저 알립니다.',
+    '일정을 바꿔야 하면 <b>Could we move the meeting to Thursday?</b> / <b>Can we push it back an hour?</b>라고 제안합니다. 확인은 <b>So we\'re meeting at three on Thursday, right?</b>',
+    '화상회의에서는 <b>Can you share your screen?</b> / <b>You\'re on mute.</b> / <b>Could you speak a little louder?</b>가 자주 쓰입니다.'
+  ],
+  examples:[
+    { en:"Let's get started.", ko:"시작하겠습니다.", tip:"회의 시작을 알리는 짧은 표현." },
+    { en:"Could we move the meeting to Thursday?", ko:"회의를 목요일로 옮길 수 있을까요?", tip:"move A to B = A를 B로 옮기다." },
+    { en:"Can you share your screen?", ko:"화면 공유해 주시겠어요?", tip:"share your screen = 화면 공유." },
+    { en:"You're on mute.", ko:"음소거 상태예요.", tip:"on mute = 음소거 중." },
+    { en:"Could you speak a little louder?", ko:"조금 크게 말씀해 주시겠어요?", tip:"a little + 비교급 = 조금 더." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Could we move the meeting ___ Thursday?', answer:'to', options:['to','at','on'],
+      why:'날짜로 옮기는 것은 move A to B입니다.' },
+    { type:'blank', prompt:"You're ___ mute.", answer:'on', options:['on','in','at'],
+      why:'음소거 상태는 on mute입니다.' }
+  ]
+},
+{
+  id:'w4', track:'situation', sit:'work', title:'업무 요청·확인 — 이메일로도 쓰는 문장', en:'Requests & follow-ups',
+  minutes:7,
+  formula:{ main:'Could you send me the file by Friday? / Just to confirm ~ / I\'ll follow up.', note:'by + 시점은 "그때까지", until은 "그때까지 계속"입니다.' },
+  theory:[
+    '업무 요청은 <b>Could you send me the file by Friday?</b>처럼 사람·물건·시점을 한 문장에 담습니다. 마감을 분명히 하려면 <b>by</b>를 씁니다. <b>by Friday</b>는 금요일까지, <b>until Friday</b>는 금요일까지 계속이라는 뜻입니다.',
+    '확인은 <b>Just to confirm, the deadline is Friday, right?</b>로 시작합니다. 이해했는지 물을 때는 <b>Does that make sense?</b> / <b>Am I clear?</b>',
+    '후속 조치는 <b>I\'ll follow up by email.</b> / <b>I\'ll get back to you tomorrow.</b> 모르는 것은 <b>Let me check and get back to you.</b>로 답합니다.'
+  ],
+  examples:[
+    { en:"Could you send me the file by Friday?", ko:"금요일까지 파일 보내 주시겠어요?", tip:"by + 시점 = 그때까지." },
+    { en:"Just to confirm, the deadline is Friday, right?", ko:"확인차 여쭙는데 마감이 금요일 맞나요?", tip:"Just to confirm = 확인차." },
+    { en:"I'll follow up by email.", ko:"이메일로 다시 연락드릴게요.", tip:"follow up = 후속 조치하다." },
+    { en:"I'll get back to you tomorrow.", ko:"내일 다시 말씀드릴게요.", tip:"get back to + 사람 = 회신하다." },
+    { en:"Does that make sense?", ko:"이해되시나요?", tip:"상대 이해를 확인하는 부드러운 표현." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Could you send me the file ___ Friday?', answer:'by', options:['by','until','in'],
+      why:'그때까지 끝내라는 마감은 by를 씁니다.' },
+    { type:'blank', prompt:"I'll get ___ to you tomorrow.", answer:'back', options:['back','up','on'],
+      why:'회신하다는 get back to + 사람입니다.' }
+  ]
+},
+{
+  id:'w5', track:'situation', sit:'work', title:'동의·조율 — 회의에서 의견 맞추기', en:'Agreeing & negotiating',
+  minutes:7,
+  formula:{ main:'That works for me. / I\'m afraid that\'s not possible. / Let\'s meet in the middle.', note:'반대할 때도 먼저 상대 의견을 인정하고 시작하면 회의가 부드러워집니다.' },
+  theory:[
+    '찬성은 <b>That works for me.</b> / <b>Sounds good.</b> / <b>I agree with you.</b> 부분 동의는 <b>I agree up to a point, but ~</b>로 말합니다.',
+    '반대는 <b>I\'m afraid that\'s not possible.</b> / <b>I see your point, but ~</b>처럼 인정한 뒤 말합니다. <b>I\'m not sure about that.</b>는 가장 부드러운 반대입니다.',
+    '타협은 <b>Let\'s meet in the middle.</b> / <b>How about we split the difference?</b> 결정은 <b>So we agreed on the budget, right?</b>로 마무리해 기록합니다.'
+  ],
+  examples:[
+    { en:"That works for me.", ko:"저는 괜찮습니다.", tip:"일정·제안을 받아들일 때." },
+    { en:"I'm afraid that's not possible.", ko:"죄송하지만 어렵습니다.", tip:"정중한 반대의 기본." },
+    { en:"I see your point, but the cost is too high.", ko:"무슨 말씀인지 알겠지만 비용이 너무 큽니다.", tip:"인정 + 반대 구조." },
+    { en:"Let's meet in the middle.", ko:"중간에서 만나죠.", tip:"타협을 제안하는 표현." },
+    { en:"So we agreed on the budget, right?", ko:"예산은 이렇게 정한 거죠?", tip:"합의 확인으로 회의를 닫습니다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'I see your ___, but the cost is too high.', answer:'point', options:['point','opinion','say'],
+      why:'I see your point = 무슨 말인지 알겠다.' },
+    { type:'order', words:["Let's",'meet','in','the','middle'], answer:"Let's meet in the middle.",
+      why:'중간에서 타협하자는 표현입니다.' }
+  ]
+}
+];
+/* ============================================================
+   CONTENT-SIT2B — 새 상황 4개 × 5레슨 (20레슨)
+   관광·사진·티켓 / 은행·우체국·편의점 / 친구·감정·일상 수다 / 긴급·분실·도움 요청
+   ============================================================ */
+var LESSONS_SIT2B = [
+/* ===================== 관광·사진·티켓 ===================== */
+{
+  id:'to1', track:'situation', sit:'tour', title:'관광지 입장 — 표 끊고 들어가기', en:'Tickets & admission',
+  minutes:6,
+  formula:{ main:'One adult, please. / Is this included? / What time does it close?', note:'인원과 종류를 먼저, 할인과 마감 시간을 그다음에 확인하세요.' },
+  theory:[
+    '입장권 창구에서 <b>Two adults and one child, please.</b>라고 인원을 말합니다. <b>How much is it?</b>로 가격을 묻고, <b>Is this included in the ticket?</b>로 특별 전시나 오디오 가이드가 포함되는지 확인합니다.',
+    '할인은 <b>Is there a discount for students?</b> / <b>Do you have a family ticket?</b> 한국인 여행자라면 <b>Is there a discount for foreigners?</b>도 물어볼 만합니다.',
+    '운영 시간은 <b>What time does it close?</b> / <b>What time is the last entry?</b> 마지막 입장 시간을 확인하지 않으면 헛걸음할 수 있습니다.'
+  ],
+  examples:[
+    { en:"Two adults and one child, please.", ko:"어른 둘, 아이 하나요.", tip:"adult는 '어덜트'보다 '어덜'에 가깝게." },
+    { en:"How much is it?", ko:"얼마예요?", tip:"가격을 묻는 기본 문장." },
+    { en:"Is this included in the ticket?", ko:"이게 표에 포함되나요?", tip:"be included in = ~에 포함되다." },
+    { en:"What time is the last entry?", ko:"마지막 입장이 몇 시예요?", tip:"last entry = 마지막 입장." },
+    { en:"Where can I get an audio guide?", ko:"오디오 가이드는 어디서 받나요?", tip:"audio guide = 음성 안내기." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Is this included ___ the ticket?', answer:'in', options:['in','on','at'],
+      why:'포함은 be included in + 명사입니다.' },
+    { type:'blank', prompt:'What time is the last ___?', answer:'entry', options:['entry','enter','entrance'],
+      why:'마지막 입장은 the last entry입니다.' }
+  ]
+},
+{
+  id:'to2', track:'situation', sit:'tour', title:'사진 찍어 주세요 — 부탁과 칭찬', en:'Taking photos',
+  minutes:5,
+  formula:{ main:'Could you take a picture of us? / Would you mind? / One more, please.', note:'카메라를 건네며 Could you take a picture? 하면 어디서나 통합니다.' },
+  theory:[
+    '사진 부탁은 <b>Could you take a picture of us?</b>입니다. 카메라나 폰을 함께 건네면 말이 필요 없습니다. 혼자면 <b>Could you take a photo for me?</b>',
+    '구도는 <b>Could you get the tower in the background?</b>처럼 말합니다. 더 찍고 싶으면 <b>One more, please.</b> 상대가 찍어 주면 <b>Thank you, that\'s perfect.</b>',
+    '찍어 달라는 부탁을 받았을 때는 <b>Sure, how do you want it?</b>라고 물어봅니다. 사진이 잘 나왔으면 <b>It looks great!</b>로 화답하세요.'
+  ],
+  examples:[
+    { en:"Could you take a picture of us?", ko:"저희 사진 좀 찍어 주시겠어요?", tip:"a picture of + 사람." },
+    { en:"Would you mind taking a photo?", ko:"사진 찍어 주실 수 있나요?", tip:"Would you mind + -ing 형태." },
+    { en:"Could you get the tower in the background?", ko:"탑이 배경에 나오게 찍어 주실 수 있나요?", tip:"in the background = 배경에." },
+    { en:"One more, please.", ko:"하나만 더 찍어 주세요.", tip:"원어민이 가장 자주 쓰는 재요청." },
+    { en:"It looks great!", ko:"잘 나왔네요!", tip:"사진·물건을 칭찬할 때 look + 형용사." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Could you take a picture ___ us?', answer:'of', options:['of','for','to'],
+      why:'우리 사진은 a picture of us입니다.' },
+    { type:'order', words:['One','more','please'], answer:'One more, please.',
+      why:'한 장 더 부탁하는 짧은 표현입니다.' }
+  ]
+},
+{
+  id:'to3', track:'situation', sit:'tour', title:'투어 예약 — 시간과 코스 확인', en:'Booking a tour',
+  minutes:7,
+  formula:{ main:'I\'d like to join the city tour. / How long does it take? / Where do we meet?', note:'시작 시간, 소요 시간, 만나는 장소 세 가지를 예약할 때 확인하세요.' },
+  theory:[
+    '투어 예약은 <b>I\'d like to join the city tour tomorrow.</b> 인원은 <b>for two people</b>, 시간은 <b>What time does it start?</b>로 확인합니다.',
+    '코스와 소요 시간은 <b>How long does it take?</b> / <b>What places do we visit?</b> 만나는 장소는 <b>Where do we meet?</b>이고, 픽업이 되면 <b>Do you pick up from hotels?</b>',
+    '날씨나 취소 규정도 확인하세요. <b>What happens if it rains?</b> / <b>Can I cancel for free?</b> 예약 확인은 <b>Do I need to book in advance?</b>'
+  ],
+  examples:[
+    { en:"I'd like to join the city tour tomorrow.", ko:"내일 시티 투어에 참가하고 싶어요.", tip:"join a tour = 투어에 참가하다." },
+    { en:"How long does it take?", ko:"얼마나 걸리나요?", tip:"소요 시간을 묻는 기본 문장." },
+    { en:"Where do we meet?", ko:"어디서 만나나요?", tip:"we를 써서 함께 움직이는 느낌." },
+    { en:"Do you pick up from hotels?", ko:"호텔로 픽업해 주시나요?", tip:"pick up = 데리러 가다." },
+    { en:"Can I cancel for free?", ko:"무료로 취소할 수 있나요?", tip:"for free = 무료로." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"I'd like to join the city tour ___.", answer:'tomorrow', options:['tomorrow','yesterday','last'],
+      why:'예약은 미래 시점으로 말합니다.' },
+    { type:'blank', prompt:'How long does it ___?', answer:'take', options:['take','spend','need'],
+      why:'시간이 걸리다는 take입니다.' }
+  ]
+},
+{
+  id:'to4', track:'situation', sit:'tour', title:'사진 명소·야경 — 어디가 좋을까', en:'Best spots & views',
+  minutes:6,
+  formula:{ main:'Is there a good spot for photos? / Where can I get a city view? / When is the best time?', note:'장소와 시간을 함께 물으면 훨씬 좋은 사진을 남길 수 있습니다.' },
+  theory:[
+    '사진 명소는 <b>Is there a good spot for photos around here?</b>입니다. 전망은 <b>Where can I get a good view of the city?</b> / <b>Is there a rooftop I can visit?</b>',
+    '시간대도 중요합니다. <b>When is the best time to visit?</b> / <b>Is sunset good for photos?</b> 야경은 <b>Where can I see the night view?</b>',
+    '추천을 받으면 <b>How do I get there?</b> / <b>Is it walking distance?</b>로 이어가고, 마지막에 <b>Thanks for the tip!</b>로 답합니다.'
+  ],
+  examples:[
+    { en:"Is there a good spot for photos around here?", ko:"이 근처에 사진 찍기 좋은 곳이 있나요?", tip:"a good spot for + 명사." },
+    { en:"Where can I get a good view of the city?", ko:"도시가 잘 보이는 곳이 어디예요?", tip:"a view of + 대상." },
+    { en:"When is the best time to visit?", ko:"언제 가는 게 가장 좋아요?", tip:"the best time to + 동사." },
+    { en:"Is it walking distance?", ko:"걸어갈 수 있는 거리예요?", tip:"walking distance = 걸어갈 거리." },
+    { en:"Thanks for the tip!", ko:"정보 고마워요!", tip:"tip은 여기서 '조언·정보'." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Is there a good spot ___ photos?', answer:'for', options:['for','to','of'],
+      why:'~을 위한 장소는 a spot for + 명사입니다.' },
+    { type:'blank', prompt:'When is the best time ___ visit?', answer:'to', options:['to','for','of'],
+      why:'the best time to + 동사원형.' }
+  ]
+},
+{
+  id:'to5', track:'situation', sit:'tour', title:'관광 안내소 — 패스·할인·교통', en:'Tourist information',
+  minutes:6,
+  formula:{ main:'Do you have a city pass? / Is there a discount for seniors? / Where does the bus tour start?', note:'안내소에서는 지도 한 장과 패스 정보를 받으면 하루가 편해집니다.' },
+  theory:[
+    '관광 안내소에서 <b>Do you have a city pass?</b>(시티 패스 있나요?) / <b>Is there a combined ticket?</b>를 물어보세요. 여러 곳을 볼 계획이면 패스가 훨씬 저렴합니다.',
+    '할인은 <b>Is there a discount for seniors?</b> / <b>for students</b> / <b>for groups</b>로 확인합니다. 지도는 <b>Could I get a map?</b>',
+    '투어 출발지와 교통은 <b>Where does the bus tour start?</b> / <b>Which subway line goes there?</b> / <b>Is there a shuttle?</b>로 확인합니다.'
+  ],
+  examples:[
+    { en:"Do you have a city pass?", ko:"시티 패스 있나요?", tip:"city pass = 여러 명소 이용권." },
+    { en:"Is there a discount for seniors?", ko:"경로 할인 있나요?", tip:"for + 대상 = ~을 위한." },
+    { en:"Could I get a map?", ko:"지도 하나 받을 수 있을까요?", tip:"Could I get ~? 은 가장 편한 부탁." },
+    { en:"Where does the bus tour start?", ko:"버스 투어는 어디서 출발해요?", tip:"start = 출발하다." },
+    { en:"Which subway line goes there?", ko:"거기 가려면 몇 호선이에요?", tip:"Which line = 몇 호선." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Is there a discount ___ students?', answer:'for', options:['for','of','to'],
+      why:'대상별 할인은 discount for + 대상입니다.' },
+    { type:'blank', prompt:'Which subway ___ goes there?', answer:'line', options:['line','road','way'],
+      why:'지하철 노선은 line입니다.' }
+  ]
+},
+/* ===================== 은행·우체국·편의점 ===================== */
+{
+  id:'bk1', track:'situation', sit:'bank', title:'은행 — 환전과 계좌', en:'Currency exchange',
+  minutes:7,
+  formula:{ main:'I\'d like to exchange dollars for won. / What\'s the rate today? / Could I have smaller bills?', note:'바꿀 통화 → 환율 → 잔돈 단위 순서로 말하면 5분이면 끝납니다.' },
+  theory:[
+    '환전은 <b>I\'d like to exchange dollars for won.</b>입니다. 금액은 <b>Three hundred dollars, please.</b> 여권이 필요하면 <b>Could I see your passport?</b>라고 먼저 묻습니다.',
+    '환율은 <b>What\'s the rate today?</b> 수수료는 <b>Is there a commission?</b> 잔돈 단위는 <b>Could I have smaller bills?</b>(작은 권종으로 주세요) / <b>Some coins, please.</b>',
+    '계좌 개설은 <b>I\'d like to open an account.</b> 송금은 <b>I\'d like to send money to Korea.</b> 시간이 걸리면 <b>How long will it take?</b>'
+  ],
+  examples:[
+    { en:"I'd like to exchange dollars for won.", ko:"달러를 원화로 바꾸고 싶어요.", tip:"exchange A for B = A를 B로 바꾸다." },
+    { en:"What's the rate today?", ko:"오늘 환율이 얼마예요?", tip:"rate = 환율." },
+    { en:"Is there a commission?", ko:"수수료가 있나요?", tip:"commission = 수수료." },
+    { en:"Could I have smaller bills?", ko:"작은 권종으로 주실 수 있나요?", tip:"bills = 지폐(미국식)." },
+    { en:"I'd like to open an account.", ko:"계좌를 개설하고 싶어요.", tip:"open an account = 계좌 개설." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"I'd like to exchange dollars ___ won.", answer:'for', options:['for','to','with'],
+      why:'환전은 exchange A for B입니다.' },
+    { type:'blank', prompt:"What's the ___ today?", answer:'rate', options:['rate','ratio','change'],
+      why:'환율은 the rate입니다.' }
+  ]
+},
+{
+  id:'bk2', track:'situation', sit:'bank', title:'ATM·카드 문제 — 기계가 삼켰을 때', en:'ATM problems',
+  minutes:6,
+  formula:{ main:'The machine kept my card. / It didn\'t give me any cash. / Could you help me?', note:'무슨 일이 있었는지 순서대로 말하면 은행에서 바로 처리해 줍니다.' },
+  theory:[
+    'ATM에 카드가 들어간 채 나오지 않으면 <b>The machine kept my card.</b> / <b>My card is stuck in the ATM.</b> 현금이 안 나왔으면 <b>It didn\'t give me any cash.</b>',
+    '비밀번호를 잊었다면 <b>I forgot my PIN.</b> 해외 카드가 안 될 때는 <b>Does this ATM accept foreign cards?</b> / <b>Could you try another card?</b>',
+    '도움은 <b>Could you help me with this machine?</b> 영수증·기록은 <b>Could I get a receipt?</b> 은행 직원에게 <b>I\'d like to report a problem with the ATM.</b>'
+  ],
+  examples:[
+    { en:"The machine kept my card.", ko:"기계가 제 카드를 삼켰어요.", tip:"keep은 여기서 '돌려주지 않다'." },
+    { en:"It didn't give me any cash.", ko:"현금이 나오지 않았어요.", tip:"any cash = 현금이 조금도." },
+    { en:"I forgot my PIN.", ko:"비밀번호를 잊어버렸어요.", tip:"PIN은 '핀'으로 읽습니다." },
+    { en:"Does this ATM accept foreign cards?", ko:"이 ATM 해외 카드 되나요?", tip:"ATM은 '에이티엠'." },
+    { en:"I'd like to report a problem with the ATM.", ko:"ATM 문제를 신고하고 싶어요.", tip:"report a problem = 문제를 신고하다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'The machine ___ my card.', answer:'kept', options:['kept','keep','keeping'],
+      why:'과거에 일어난 일이라 과거형 kept를 씁니다.' },
+    { type:'blank', prompt:"It didn't give me ___ cash.", answer:'any', options:['any','some','no'],
+      why:'부정문에서는 any를 씁니다.' }
+  ]
+},
+{
+  id:'bk3', track:'situation', sit:'bank', title:'우체국 — 편지·소포 보내기', en:'At the post office',
+  minutes:7,
+  formula:{ main:'I\'d like to send this to Korea. / By air or by sea? / How long does it take?', note:'목적지·방법(항공/선편)·소요 시간을 확인하면 끝입니다.' },
+  theory:[
+    '소포를 보낼 때는 <b>I\'d like to send this package to Korea.</b> 편지는 <b>I\'d like to send this letter by express mail.</b> 무게를 달면 <b>How much is it?</b>',
+    '방법은 <b>By air or by sea?</b>로 묻습니다. 빠르면 by air(항공), 싸면 by sea(선편)입니다. 소요 시간은 <b>How long does it take?</b>',
+    '배송 조회는 <b>Can I track it?</b> 보험은 <b>Can I insure the package?</b> 반송 주소는 <b>Could you write the return address?</b>'
+  ],
+  examples:[
+    { en:"I'd like to send this package to Korea.", ko:"이 소포를 한국으로 보내고 싶어요.", tip:"send + 물건 + to + 장소." },
+    { en:"By air or by sea?", ko:"항공편인가요, 선편인가요?", tip:"by air = 항공, by sea = 배." },
+    { en:"How long does it take?", ko:"얼마나 걸리나요?", tip:"우체국에서 가장 유용한 질문." },
+    { en:"Can I track it?", ko:"배송 조회할 수 있나요?", tip:"track = 추적하다." },
+    { en:"Can I insure the package?", ko:"소포 보험을 들 수 있나요?", tip:"insure = 보험에 들다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'By air or ___ sea?', answer:'by', options:['by','on','in'],
+      why:'선편은 by sea입니다.' },
+    { type:'blank', prompt:"I'd like to send this package ___ Korea.", answer:'to', options:['to','for','at'],
+      why:'보내는 목적지는 to + 장소입니다.' }
+  ]
+},
+{
+  id:'bk4', track:'situation', sit:'bank', title:'편의점 — 찾기·결제·요청', en:'Convenience store',
+  minutes:5,
+  formula:{ main:'Where can I find ~? / Can I pay here? / Could I get a bag?', note:'물건 위치는 Where can I find, 계산은 Can I pay here?로 해결됩니다.' },
+  theory:[
+    '편의점에서 물건이 안 보이면 <b>Where can I find bottled water?</b> / <b>Do you have umbrellas?</b>라고 묻습니다.',
+    '계산은 <b>Can I pay here?</b> / <b>Can I pay by card?</b> 봉투는 <b>Could I get a bag?</b> 데우기는 <b>Could you heat this up?</b>',
+    '화장실·택배 접수도 편의점에서 자주 묻습니다. <b>Is there a restroom?</b> / <b>Can I send a package here?</b>'
+  ],
+  examples:[
+    { en:"Where can I find bottled water?", ko:"생수는 어디에 있나요?", tip:"Where can I find + 물건?" },
+    { en:"Do you have umbrellas?", ko:"우산 있나요?", tip:"Do you have ~? = ~ 있나요?" },
+    { en:"Can I pay by card?", ko:"카드로 계산할 수 있나요?", tip:"by card = 카드로." },
+    { en:"Could you heat this up?", ko:"이거 데워 주실 수 있나요?", tip:"heat up = 데우다." },
+    { en:"Can I send a package here?", ko:"여기서 택배 보낼 수 있나요?", tip:"send a package = 소포를 보내다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Where can I ___ bottled water?', answer:'find', options:['find','look','search'],
+      why:'Where can I find + 물건? 이 정형 표현입니다.' },
+    { type:'blank', prompt:'Could you heat this ___?', answer:'up', options:['up','on','in'],
+      why:'데우다는 heat up입니다.' }
+  ]
+},
+{
+  id:'bk5', track:'situation', sit:'bank', title:'택배·반품 접수 — 돌려보내기', en:'Sending it back',
+  minutes:6,
+  formula:{ main:'I\'d like to return this package. / Can I send it back? / Cash on delivery, please.', note:'반품은 return, 착불은 cash on delivery로 기억하세요.' },
+  theory:[
+    '받은 물건을 돌려보낼 때는 <b>I\'d like to return this package.</b> / <b>I need to send it back.</b> 접수처에서는 <b>Can I send it back from here?</b>',
+    '배송비 부담은 <b>Who pays for shipping?</b> 착불은 <b>Cash on delivery, please.</b> 선불은 <b>I\'ll pay now.</b>',
+    '포장이 필요하면 <b>Could I buy a box?</b> 라벨은 <b>Where do I put the label?</b> 접수증은 <b>Could I get a receipt?</b>'
+  ],
+  examples:[
+    { en:"I'd like to return this package.", ko:"이 소포를 반품하고 싶어요.", tip:"return = 돌려주다." },
+    { en:"Can I send it back from here?", ko:"여기서 반품 접수할 수 있나요?", tip:"send back = 돌려보내다." },
+    { en:"Who pays for shipping?", ko:"배송비는 누가 내나요?", tip:"pay for + 비용." },
+    { en:"Cash on delivery, please.", ko:"착불로 해 주세요.", tip:"cash on delivery = 착불." },
+    { en:"Where do I put the label?", ko:"라벨은 어디에 붙이나요?", tip:"label = 주소 라벨." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"I'd like to ___ this package.", answer:'return', options:['return','give','back'],
+      why:'반품은 return입니다.' },
+    { type:'blank', prompt:'Who pays ___ shipping?', answer:'for', options:['for','to','at'],
+      why:'비용을 낸다는 pay for입니다.' }
+  ]
+},
+/* ===================== 친구·감정·일상 수다 ===================== */
+{
+  id:'fr1', track:'situation', sit:'friend', title:'안부와 근황 — 오랜만에 만났을 때', en:'Catching up',
+  minutes:5,
+  formula:{ main:'Long time no see. / How have you been? / What\'s new?', note:'근황은 현재완료 How have you been?으로 묻습니다.' },
+  theory:[
+    '오랜만에 만나면 <b>Long time no see!</b>로 시작합니다. 안부는 <b>How have you been?</b> — 지난 시간부터 지금까지를 묻는 현재완료입니다.',
+    '답은 <b>I\'ve been busy.</b> / <b>Not much, just working.</b> / <b>Pretty good, thanks.</b>로 짧게 하고 <b>How about you?</b>로 돌려줍니다.',
+    '근황을 더 물을 때는 <b>What\'s new?</b> / <b>Are you still working at the same place?</b> / <b>How\'s your family?</b>'
+  ],
+  examples:[
+    { en:"Long time no see!", ko:"오랜만이에요!", tip:"오랜만에 만났을 때의 관용 표현." },
+    { en:"How have you been?", ko:"그동안 어떻게 지냈어요?", tip:"현재완료로 지난 시간을 묻습니다." },
+    { en:"Not much, just working.", ko:"별일 없었어요, 그냥 일했어요.", tip:"Not much는 '별일 없음'." },
+    { en:"What's new?", ko:"새로 있었던 일 있어요?", tip:"가벼운 근황 질문." },
+    { en:"How's your family?", ko:"가족은 잘 지내요?", tip:"How's + 명사 = ~은 어때요?" }
+  ],
+  quiz:[
+    { type:'blank', prompt:'How have you ___?', answer:'been', options:['been','be','being'],
+      why:'How have you been? 이 안부를 묻는 정형 문장입니다.' },
+    { type:'blank', prompt:'Long time no ___!', answer:'see', options:['see','meet','look'],
+      why:'오랜만이라는 관용 표현은 Long time no see입니다.' }
+  ]
+},
+{
+  id:'fr2', track:'situation', sit:'friend', title:'기분·감정 말하기 — 지금 내 상태', en:'Talking about feelings',
+  minutes:6,
+  formula:{ main:'I\'m exhausted. / I\'m excited about ~ / I feel a bit down.', note:'감정은 I\'m + 형용사, 또는 I feel + 형용사로 말합니다.' },
+  theory:[
+    '피곤함은 <b>I\'m exhausted.</b> / <b>I\'m worn out.</b> 기쁨은 <b>I\'m excited about the trip.</b> / <b>I\'m so happy for you.</b>',
+    '기분이 가라앉을 때는 <b>I feel a bit down.</b> / <b>I\'m stressed out.</b> / <b>I\'m worried about the exam.</b> a bit을 넣으면 부드럽게 들립니다.',
+    '강조는 <b>really / so / kind of</b>로 합니다. <b>I\'m really tired today.</b> <b>I\'m kind of nervous.</b> kind of는 "좀"이라는 뜻입니다.'
+  ],
+  examples:[
+    { en:"I'm exhausted after work.", ko:"일 끝나고 완전 지쳤어요.", tip:"exhausted는 '이그조스티드'." },
+    { en:"I'm excited about the trip.", ko:"여행이 기대돼요.", tip:"be excited about + 명사." },
+    { en:"I feel a bit down today.", ko:"오늘 좀 기분이 가라앉아요.", tip:"feel down = 기분이 처지다." },
+    { en:"I'm worried about the exam.", ko:"시험 걱정이 돼요.", tip:"be worried about + 대상." },
+    { en:"I'm kind of nervous.", ko:"좀 긴장돼요.", tip:"kind of = 약간, 좀." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"I'm excited ___ the trip.", answer:'about', options:['about','to','for'],
+      why:'기대된다는 be excited about + 명사입니다.' },
+    { type:'blank', prompt:"I'm worried ___ the exam.", answer:'about', options:['about','of','on'],
+      why:'걱정은 be worried about입니다.' }
+  ]
+},
+{
+  id:'fr3', track:'situation', sit:'friend', title:'공감하고 위로하기 — 좋은 반응의 기술', en:'Showing empathy',
+  minutes:6,
+  formula:{ main:'That\'s too bad. / I know how you feel. / Let me know if you need anything.', note:'해결책보다 먼저 감정을 받아 주는 것이 영어 대화의 예절입니다.' },
+  theory:[
+    '안 좋은 소식에는 <b>That\'s too bad.</b> / <b>I\'m sorry to hear that.</b>로 먼저 반응합니다. 좋은 소식에는 <b>That\'s great news!</b> / <b>Congratulations!</b>',
+    '공감은 <b>I know how you feel.</b> / <b>That sounds tough.</b> / <b>I\'ve been there.</b> 조언은 상대가 원할 때 <b>Have you thought about ~?</b>로 부드럽게.',
+    '마무리는 <b>Let me know if you need anything.</b> / <b>Hang in there.</b> / <b>Cheer up!</b>입니다. Hang in there는 "조금만 더 힘내"라는 뜻입니다.'
+  ],
+  examples:[
+    { en:"I'm sorry to hear that.", ko:"안됐네요.", tip:"나쁜 소식에 대한 표준 반응." },
+    { en:"That sounds tough.", ko:"힘들었겠네요.", tip:"상대의 어려움에 공감하는 표현." },
+    { en:"I know how you feel.", ko:"기분이 어떤지 알아요.", tip:"how you feel = 네가 느끼는 방식." },
+    { en:"Let me know if you need anything.", ko:"필요한 것 있으면 알려 줘.", tip:"도움을 제안하는 따뜻한 문장." },
+    { en:"Hang in there.", ko:"조금만 힘내요.", tip:"힘든 상황을 견디라는 격려." }
+  ],
+  quiz:[
+    { type:'blank', prompt:"I'm sorry to ___ that.", answer:'hear', options:['hear','listen','know'],
+      why:'나쁜 소식에는 I\'m sorry to hear that.' },
+    { type:'order', words:['Let','me','know','if','you','need','anything'], answer:'Let me know if you need anything.',
+      why:'도움을 제안하는 정형 문장입니다.' }
+  ]
+},
+{
+  id:'fr4', track:'situation', sit:'friend', title:'약속 잡고 미루기 — 부담 없이', en:'Making & changing plans',
+  minutes:6,
+  formula:{ main:'Do you want to grab dinner? / Can we do next week? / I have to cancel.', note:'약속을 미룰 때는 사과 + 새 날짜를 함께 주면 관계가 상하지 않습니다.' },
+  theory:[
+    '가볍게 제안할 때는 <b>Do you want to grab dinner tonight?</b> / <b>Are you up for a walk?</b> / <b>How about coffee on Saturday?</b>',
+    '수락은 <b>Sounds good.</b> / <b>I\'m in.</b> 거절은 <b>I can\'t tonight, but how about tomorrow?</b>처럼 대안을 줍니다.',
+    '약속을 취소할 때는 <b>I\'m so sorry, but I have to cancel.</b> 이유는 짧게, 새 날짜는 구체적으로 — <b>Can we do next week instead?</b>'
+  ],
+  examples:[
+    { en:"Do you want to grab dinner tonight?", ko:"오늘 저녁 먹을래요?", tip:"grab dinner = 저녁을 간단히 먹다." },
+    { en:"Are you up for a walk?", ko:"산책할래요?", tip:"be up for ~ = ~할 생각이 있다." },
+    { en:"I'm in.", ko:"좋아요, 끼워 주세요.", tip:"수락의 캐주얼한 표현." },
+    { en:"I can't tonight, but how about tomorrow?", ko:"오늘은 안 되는데 내일 어때요?", tip:"거절 + 대안의 구조." },
+    { en:"Can we do next week instead?", ko:"다음 주로 미룰 수 있을까요?", tip:"instead = 대신에." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'Do you want to ___ dinner tonight?', answer:'grab', options:['grab','take','get'],
+      why:'간단히 먹다는 grab dinner입니다.' },
+    { type:'blank', prompt:'Can we do next week ___?', answer:'instead', options:['instead','yet','again'],
+      why:'대신에라는 뜻의 instead를 씁니다.' }
+  ]
+},
+{
+  id:'fr5', track:'situation', sit:'friend', title:'취향·추천 나누기 — 좋아하는 것 이야기', en:'Tastes & recommendations',
+  minutes:6,
+  formula:{ main:'You should try ~. / I\'m not really into ~. / What do you think of ~?', note:'추천은 should try, 취향이 아닌 것은 not really into로 부드럽게.' },
+  theory:[
+    '추천은 <b>You should try the pasta here.</b> / <b>You\'d love this place.</b> 강한 추천은 <b>You have to see it.</b>',
+    '취향이 아니면 <b>I\'m not really into horror movies.</b> / <b>It\'s not my thing.</b> 상대 취향을 물을 때는 <b>What do you think of this song?</b>',
+    '동의는 <b>Me too!</b> / <b>Same here.</b> 반대는 <b>Really? I\'m the opposite.</b> 이 짧은 말들이 대화를 이어 줍니다.'
+  ],
+  examples:[
+    { en:"You should try the pasta here.", ko:"여기 파스타 꼭 먹어 봐요.", tip:"추천은 should try." },
+    { en:"I'm not really into horror movies.", ko:"공포 영화는 별로 안 좋아해요.", tip:"not really into = 별로 좋아하지 않다." },
+    { en:"What do you think of this song?", ko:"이 노래 어때요?", tip:"think of + 대상 = ~에 대한 생각." },
+    { en:"Me too!", ko:"저도요!", tip:"같은 취향일 때의 짧은 반응." },
+    { en:"It's not my thing.", ko:"제 취향은 아니에요.", tip:"부드럽게 거절하는 취향 표현." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'You should ___ the pasta here.', answer:'try', options:['try','eat up','taste of'],
+      why:'추천은 should try입니다.' },
+    { type:'blank', prompt:'What do you think ___ this song?', answer:'of', options:['of','about','for'],
+      why:'의견을 물을 때는 think of + 대상입니다.' }
+  ]
+},
+/* ===================== 긴급·분실·도움 요청 ===================== */
+{
+  id:'em1', track:'situation', sit:'help', title:'분실 — 지갑·휴대폰을 잃어버렸을 때', en:'Lost items',
+  minutes:7,
+  formula:{ main:'I lost my wallet. / Has anyone turned in a phone? / Where is the lost and found?', note:'잃어버린 물건 + 어디서 + 언제 순서로 말하면 찾을 확률이 높아집니다.' },
+  theory:[
+    '분실의 기본 문장은 <b>I lost my wallet.</b> / <b>I can\'t find my phone.</b> 언제 어디서 잃었는지 붙입니다 — <b>I think I left it on the bus.</b>',
+    '습득물 문의는 <b>Has anyone turned in a phone?</b> / <b>Did anyone find a black bag?</b> 분실물 보관소는 <b>Where is the lost and found?</b>',
+    '특징을 말하면 찾기 쉽습니다. <b>It\'s a black wallet with my ID card.</b> 연락처는 <b>Here is my phone number.</b> 신고는 <b>I\'d like to report a lost item.</b>'
+  ],
+  examples:[
+    { en:"I lost my wallet.", ko:"지갑을 잃어버렸어요.", tip:"lost는 lose의 과거형." },
+    { en:"I think I left it on the bus.", ko:"버스에 두고 내린 것 같아요.", tip:"leave + 물건 + on + 장소 = 두고 가다." },
+    { en:"Has anyone turned in a phone?", ko:"누가 휴대폰을 맡겼나요?", tip:"turn in = 맡기다, 신고하다." },
+    { en:"Where is the lost and found?", ko:"분실물 보관소가 어디예요?", tip:"lost and found = 분실물 센터." },
+    { en:"It's a black wallet with my ID card.", ko:"신분증이 든 검정 지갑이에요.", tip:"with + 내용물 = ~이 들어 있는." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'I ___ my wallet.', answer:'lost', options:['lost','lose','losing'],
+      why:'이미 잃어버린 일이라 과거형 lost를 씁니다.' },
+    { type:'blank', prompt:'Where is the lost and ___?', answer:'found', options:['found','find','finding'],
+      why:'분실물 센터는 lost and found입니다.' }
+  ]
+},
+{
+  id:'em2', track:'situation', sit:'help', title:'도난·경찰 신고 — 차분하게 사실만', en:'Reporting a theft',
+  minutes:7,
+  formula:{ main:'My bag was stolen. / I\'d like to report a theft. / Where is the police station?', note:'도난은 stolen, 신고는 report. 사실과 시간만 차분히 말하면 됩니다.' },
+  theory:[
+    '도난을 당하면 <b>My bag was stolen.</b> / <b>Someone took my phone.</b>라고 말합니다. 신고는 <b>I\'d like to report a theft.</b> 경찰서는 <b>Where is the nearest police station?</b>',
+    '상황 설명은 시간과 장소부터. <b>It happened near the station about an hour ago.</b> 물건은 <b>It\'s a small backpack.</b>',
+    '보험 청구용 서류는 <b>Could I get a copy of the report?</b> 긴급하면 <b>Could you call the police?</b> 도움을 받으면 <b>Thank you for your help.</b>'
+  ],
+  examples:[
+    { en:"My bag was stolen.", ko:"가방을 도난당했어요.", tip:"수동태 was stolen = 도둑맞았다." },
+    { en:"I'd like to report a theft.", ko:"도난 신고를 하고 싶어요.", tip:"report a theft = 도난 신고." },
+    { en:"It happened near the station.", ko:"역 근처에서 일어났어요.", tip:"happen = 일어나다." },
+    { en:"Where is the nearest police station?", ko:"가장 가까운 경찰서가 어디예요?", tip:"the nearest = 가장 가까운." },
+    { en:"Could I get a copy of the report?", ko:"신고서 사본을 받을 수 있을까요?", tip:"a copy of = ~의 사본." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'My bag was ___.', answer:'stolen', options:['stolen','steal','stealing'],
+      why:'도둑맞은 상태는 수동태 was stolen입니다.' },
+    { type:'blank', prompt:"I'd like to ___ a theft.", answer:'report', options:['report','tell','say'],
+      why:'신고는 report a theft입니다.' }
+  ]
+},
+{
+  id:'em3', track:'situation', sit:'help', title:'다쳤을 때 — 통증과 상태 설명', en:'Injuries',
+  minutes:6,
+  formula:{ main:'I fell and hurt my knee. / It\'s bleeding. / Could you help me stand up?', note:'다친 부위 + 상태 + 부탁. 세 마디면 충분합니다.' },
+  theory:[
+    '넘어져 다쳤으면 <b>I fell and hurt my knee.</b> / <b>I hurt my ankle.</b> hurt는 과거형도 hurt로 같습니다. 피가 나면 <b>It\'s bleeding.</b>',
+    '부기는 <b>It\'s swollen.</b> 움직이기 어려우면 <b>I can\'t move my arm.</b> 도움 요청은 <b>Could you help me stand up?</b> / <b>Could you call a taxi for me?</b>',
+    '약이 필요하면 <b>Do you have a Band-Aid?</b> / <b>Is there a pharmacy nearby?</b> 병원은 <b>Could you take me to a clinic?</b>'
+  ],
+  examples:[
+    { en:"I fell and hurt my knee.", ko:"넘어져서 무릎을 다쳤어요.", tip:"hurt는 과거형도 hurt." },
+    { en:"It's bleeding a lot.", ko:"피가 많이 나요.", tip:"bleed → bleeding." },
+    { en:"My ankle is swollen.", ko:"발목이 부었어요.", tip:"swollen = 부은." },
+    { en:"Could you help me stand up?", ko:"일어서도록 도와주실 수 있나요?", tip:"help + 사람 + 동사원형." },
+    { en:"Is there a pharmacy nearby?", ko:"근처에 약국이 있나요?", tip:"nearby = 근처에." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'I ___ and hurt my knee.', answer:'fell', options:['fell','fall','fallen'],
+      why:'넘어졌다는 과거형 fell을 씁니다.' },
+    { type:'blank', prompt:'My ankle is ___.', answer:'swollen', options:['swollen','swell','swelling'],
+      why:'부은 상태는 형용사 swollen입니다.' }
+  ]
+},
+{
+  id:'em4', track:'situation', sit:'help', title:'길에서 도움 요청 — 모르는 사람에게', en:'Asking strangers for help',
+  minutes:5,
+  formula:{ main:'Excuse me, could you help me? / Do you speak English? / I can\'t find my hotel.', note:'Excuse me로 시작하면 어떤 부탁도 실례가 되지 않습니다.' },
+  theory:[
+    '낯선 사람에게는 <b>Excuse me, could you help me?</b>로 시작합니다. 영어가 어려우면 <b>Do you speak English?</b> / <b>Do you speak Korean?</b>',
+    '상황은 짧게. <b>I can\'t find my hotel.</b> / <b>I don\'t have a phone.</b> / <b>I need to make a call.</b>',
+    '부탁은 <b>Could you show me the way?</b> / <b>Could I use your phone for a minute?</b> 도움을 받으면 <b>Thank you so much. You saved me.</b>'
+  ],
+  examples:[
+    { en:"Excuse me, could you help me?", ko:"실례합니다, 도와주실 수 있나요?", tip:"Excuse me로 시작하는 것이 기본 예절." },
+    { en:"Do you speak English?", ko:"영어 하실 수 있어요?", tip:"speak + 언어." },
+    { en:"I can't find my hotel.", ko:"호텔을 찾지 못하겠어요.", tip:"can't find = 찾을 수 없다." },
+    { en:"Could I use your phone for a minute?", ko:"전화기 잠깐 써도 될까요?", tip:"for a minute = 잠깐." },
+    { en:"You saved me.", ko:"정말 큰 도움 받았어요.", tip:"큰 도움에 대한 자연스러운 감사." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'___ me, could you help me?', answer:'Excuse', options:['Excuse','Sorry','Please'],
+      why:'낯선 사람에게 말을 걸 때는 Excuse me를 씁니다.' },
+    { type:'blank', prompt:'Do you ___ English?', answer:'speak', options:['speak','say','talk'],
+      why:'언어를 말할 때는 speak를 씁니다.' }
+  ]
+},
+{
+  id:'em5', track:'situation', sit:'help', title:'마무리 — 보험·영수증·서류 챙기기', en:'After the trouble',
+  minutes:6,
+  formula:{ main:'I need a report for my insurance. / Could I get a copy? / Who should I contact?', note:'보험 청구에는 신고서·영수증·진단서 세 가지가 필요합니다.' },
+  theory:[
+    '여행자 보험을 청구하려면 서류가 필요합니다. <b>I need a police report for my insurance.</b> / <b>Could I get a medical certificate?</b>',
+    '사본과 영수증은 <b>Could I get a copy?</b> / <b>Could you write a receipt for me?</b> 담당자는 <b>Who should I contact?</b>',
+    '연락은 <b>Could you email it to me?</b> / <b>Here is my email address.</b> 마무리는 <b>Thank you for your help. I really appreciate it.</b>'
+  ],
+  examples:[
+    { en:"I need a police report for my insurance.", ko:"보험 청구용 경찰 신고서가 필요해요.", tip:"for my insurance = 보험용." },
+    { en:"Could I get a medical certificate?", ko:"진단서를 받을 수 있을까요?", tip:"medical certificate = 진단서." },
+    { en:"Could you write a receipt for me?", ko:"영수증을 써 주실 수 있나요?", tip:"write a receipt = 영수증을 발급하다." },
+    { en:"Who should I contact?", ko:"누구에게 연락해야 하나요?", tip:"should I contact = 연락해야 할 사람." },
+    { en:"I really appreciate it.", ko:"정말 감사합니다.", tip:"appreciate = 고마워하다." }
+  ],
+  quiz:[
+    { type:'blank', prompt:'I need a police report ___ my insurance.', answer:'for', options:['for','to','of'],
+      why:'보험용은 for my insurance입니다.' },
+    { type:'blank', prompt:'Who should I ___?', answer:'contact', options:['contact','call to','reach to'],
+      why:'연락할 사람은 contact를 씁니다. to를 붙이지 않습니다.' }
+  ]
+}
+];
+/* ============================================================
    CONTENT — 내장 학습 콘텐츠 (API 키 없이 100% 동작)
    ============================================================ */
 var STEPS = [
-  { n:1, cls:'s1', name:'완전 왕초보', sub:'영어 어순 · be동사 · 생존 3단어', tag:'Step 1' },
-  { n:2, cls:'s2', name:'기초 확장', sub:'과거·미래 · 부정·질문 · 공손한 부탁', tag:'Step 2' },
-  { n:3, cls:'s3', name:'실전 연결', sub:'이유·의견 · 되묻기 · 연결 표현', tag:'Step 3' }
+  { n:1, cls:'s1', name:'완전 왕초보', sub:'어순 · be동사 · 생존 3단어 · 지시/위치', tag:'Step 1' },
+  { n:2, cls:'s2', name:'기초 문형·시제', sub:'과거 · 현재진행 · 미래 · 빈도/시간', tag:'Step 2' },
+  { n:3, cls:'s3', name:'질문·부정·부탁', sub:'의문사 · Do/Did · Could/Would · 허락/거절', tag:'Step 3' },
+  { n:4, cls:'s4', name:'실전 연결·의견', sub:'이유 · 비교/선호 · 의견 · 맞장구', tag:'Step 4' },
+  { n:5, cls:'s5', name:'원어민 감각', sub:'구동사 · 전치사 · 숫자/날짜 · 전화 마무리', tag:'Step 5' }
 ];
 
 var SITUATIONS = [
-  { id:'greet',  emo:'👋', title:'인사·자기소개', sub:'첫 만남에서 3문장', lessons:['g1','g2'] },
-  { id:'cafe',   emo:'☕', title:'카페·식당',     sub:'주문하고 계산하기', lessons:['c1','c2'] },
-  { id:'transit',emo:'🚇', title:'길 묻기·교통',  sub:'목적지까지 물어보기', lessons:['t1','t2'] },
-  { id:'travel', emo:'✈️', title:'공항·호텔',     sub:'체크인과 예약', lessons:['tr1','tr2'] },
-  { id:'health', emo:'🏥', title:'병원·약국',     sub:'증상 설명하기', lessons:['h1','h2'] },
-  { id:'shop',   emo:'🛍️', title:'쇼핑·환불',     sub:'사고 바꾸고 돌려주기', lessons:['sh1','sh2'] },
-  { id:'work',   emo:'💼', title:'업무·전화',     sub:'스몰토크와 전화', lessons:['w1','w2'] }
+  { id:'greet',  emo:'👋', title:'인사·자기소개', sub:'첫 만남에서 취미·연락처까지', lessons:['g1','g2','g3','g4','g5'] },
+  { id:'cafe',   emo:'☕', title:'카페·식당',     sub:'주문·옵션·예약·계산', lessons:['c1','c2','c3','c4','c5'] },
+  { id:'transit',emo:'🚇', title:'길 묻기·교통',  sub:'길·노선·택시·표 끊기', lessons:['t1','t2','t3','t4','t5'] },
+  { id:'travel', emo:'✈️', title:'공항·호텔',     sub:'체크인·입국·환승·호텔 문제', lessons:['tr1','tr2','tr3','tr4','tr5'] },
+  { id:'health', emo:'🏥', title:'병원·약국',     sub:'증상·예약·응급까지', lessons:['h1','h2','h3','h4','h5'] },
+  { id:'shop',   emo:'🛍️', title:'쇼핑·환불',     sub:'사이즈·할인·배송·반품', lessons:['sh1','sh2','sh3','sh4','sh5'] },
+  { id:'work',   emo:'💼', title:'업무·전화',     sub:'전화·스몰토크·회의·요청', lessons:['w1','w2','w3','w4','w5'] },
+  { id:'tour',   emo:'📸', title:'관광·사진·티켓',sub:'입장권·사진·투어·안내소', lessons:['to1','to2','to3','to4','to5'] },
+  { id:'bank',   emo:'🏦', title:'은행·우체국·편의점', sub:'환전·ATM·소포·택배', lessons:['bk1','bk2','bk3','bk4','bk5'] },
+  { id:'friend', emo:'💬', title:'친구·감정·수다',sub:'안부·감정·공감·약속', lessons:['fr1','fr2','fr3','fr4','fr5'] },
+  { id:'help',   emo:'🆘', title:'긴급·분실·도움',sub:'분실·도난·부상·보험 서류', lessons:['em1','em2','em3','em4','em5'] }
 ];
 
 var LESSONS = [
@@ -780,19 +2066,19 @@ var LESSONS = [
 },
 /* ===================== STEP 2 ===================== */
 {
-  id:'b4', track:'basic', step:2, title:'과거와 미래 — 시간을 옮기는 방법', en:'Past & future',
+  id:'b4', track:'basic', step:2, title:'과거 — 있었던 일 말하기', en:'Simple past',
   minutes:8,
-  formula:{ main:'과거: 동사 + -ed (go→went) · 미래: will + 동사 / be going to + 동사', note:'이미 정한 계획은 be going to, 그 자리에서 정한 일은 will이 자연스럽습니다.' },
+  formula:{ main:'동사 + -ed (go→went) · 부정·질문은 didn\'t + 동사원형', note:'과거를 말할 때는 시간 표현(last week, yesterday)을 함께 붙이면 훨씬 분명해집니다.' },
   theory:[
     '과거를 말하려면 동사를 과거 모양으로 바꿉니다. 규칙동사는 <b>-ed</b>를 붙이고(<code>visit → visited</code>), 자주 쓰는 동사는 모양이 완전히 바뀝니다(<code>go → went, eat → ate, see → saw, buy → bought</code>). 이 불규칙 동사 20개만 외워도 일상 대화의 대부분이 해결됩니다.',
-    '미래는 두 가지입니다. <code>will + 동사원형</code>은 지금 결정한 일이나 예측, <code>be going to + 동사원형</code>은 이미 정해 둔 계획입니다. "I will meet him tomorrow"는 그 자리에서 정한 느낌, "I am going to meet him tomorrow"는 예정된 느낌입니다.',
-    '과거 부정문은 <code>didn\'t + 동사원형</code>입니다. <b>I didn\'t go.</b> — went가 아니라 go로 돌아갑니다. 이 부분이 시험에도, 실제 대화에도 자주 나옵니다.'
+    '시점을 알려 주는 말을 함께 씁니다. <b>yesterday, last week, last night, two days ago, this morning</b>처럼 과거를 가리키는 표현이 있으면 동사도 반드시 과거형입니다. <b>I went there yesterday.</b>',
+    '과거 부정문과 의문문은 <code>didn\'t + 동사원형</code>, <code>Did + 주어 + 동사원형?</code>입니다. <b>I didn\'t go.</b> / <b>Did you see him?</b> — went가 아니라 go로 돌아갑니다. 이 부분이 시험에도, 실제 대화에도 자주 나옵니다.'
   ],
   examples:[
     { en:"I visited my parents last weekend.", ko:"지난 주말에 부모님을 찾아뵀어요.", tip:"visited는 '비지티드'보다 '비지릿'에 가깝게." },
     { en:"I ate lunch at one.", ko:"1시에 점심을 먹었어요.", tip:"ate는 '에이트'. at one은 '앳 원'." },
-    { en:"We will meet at seven.", ko:"7시에 만날게요.", tip:"will은 '윌', meet at은 붙여 '미랫'." },
-    { en:"I'm going to study English tonight.", ko:"오늘 밤 영어를 공부할 거예요.", tip:"I'm going to는 '아임 고나'처럼 뭉개도 통합니다." },
+    { en:"We met at seven.", ko:"7시에 만났어요.", tip:"meet의 과거형은 met — '멧'으로 짧게." },
+    { en:"I studied English last night.", ko:"어제 밤에 영어를 공부했어요.", tip:"studied는 y를 i로 바꾸고 -ed." },
     { en:"She didn't come yesterday.", ko:"그녀는 어제 오지 않았어요.", tip:"didn't 뒤에는 came이 아니라 come." }
   ],
   quiz:[
@@ -803,7 +2089,7 @@ var LESSONS = [
   ]
 },
 {
-  id:'b5', track:'basic', step:2, title:'부정문과 질문 — do 하나면 됩니다', en:'Negatives & questions',
+  id:'b5', track:'basic', step:3, title:'부정문과 질문 — do 하나면 됩니다', en:'Negatives & questions',
   minutes:7,
   formula:{ main:"부정: don't/doesn't + 동사원형 · 질문: Do/Does + 주어 + 동사원형?", note:'be동사는 do 없이 스스로 뒤집습니다. Are you ~? / Is it ~?' },
   theory:[
@@ -826,7 +2112,7 @@ var LESSONS = [
   ]
 },
 {
-  id:'b6', track:'basic', step:2, title:'공손한 부탁 — could / would / please', en:'Polite requests',
+  id:'b6', track:'basic', step:3, title:'공손한 부탁 — could / would / please', en:'Polite requests',
   minutes:6,
   formula:{ main:"Could you ~? / Could I ~? / I'd like ~, please", note:'식당·호텔에서는 I\'d like(~을 주세요)가 가장 자연스럽고 공손합니다.' },
   theory:[
@@ -850,7 +2136,7 @@ var LESSONS = [
 },
 /* ===================== STEP 3 ===================== */
 {
-  id:'b7', track:'basic', step:3, title:'이유와 의견 붙이기 — because / I think', en:'Reasons & opinions',
+  id:'b7', track:'basic', step:4, title:'이유와 의견 붙이기 — because / I think', en:'Reasons & opinions',
   minutes:8,
   formula:{ main:'문장 + because + 이유 / I think (that) + 문장', note:'짧은 문장 두 개를 because로 이으면 바로 "이유 있는 문장"이 됩니다.' },
   theory:[
@@ -873,7 +2159,7 @@ var LESSONS = [
   ]
 },
 {
-  id:'b8', track:'basic', step:3, title:'되묻기·맞장구 — 대화를 이어가는 기술', en:'Clarifying & reacting',
+  id:'b8', track:'basic', step:4, title:'되묻기·맞장구 — 대화를 이어가는 기술', en:'Clarifying & reacting',
   minutes:6,
   formula:{ main:"Sorry? / Could you say that again? / Really? / That sounds great.", note:'못 들었을 때 되묻는 것은 실례가 아니라 대화를 지키는 예절입니다.' },
   theory:[
@@ -896,7 +2182,7 @@ var LESSONS = [
   ]
 },
 {
-  id:'b9', track:'basic', step:3, title:'연결 표현 — 말을 끊지 않고 잇기', en:'Linking words',
+  id:'b9', track:'basic', step:4, title:'연결 표현 — 말을 끊지 않고 잇기', en:'Linking words',
   minutes:7,
   formula:{ main:'and / but / so / then / actually / by the way', note:'생각을 정리하는 시간도 표현입니다. "Well…", "Let me think."로 시간을 벌 수 있습니다.' },
   theory:[
@@ -1250,6 +2536,14 @@ var LESSONS = [
 ];
 
 /* ============================================================
+   레슨 확장 — 기초 11 + 상황별 41 (content_basic2 / sit2a / sit2b)
+   75레슨 = 기존 23 + 신규 52. 기존 레슨 id는 그대로 유지합니다.
+   ============================================================ */
+if(typeof LESSONS_BASIC2 !== 'undefined'){ LESSONS = LESSONS.concat(LESSONS_BASIC2); }
+if(typeof LESSONS_SIT2A !== 'undefined'){ LESSONS = LESSONS.concat(LESSONS_SIT2A); }
+if(typeof LESSONS_SIT2B !== 'undefined'){ LESSONS = LESSONS.concat(LESSONS_SIT2B); }
+
+/* ============================================================
    AI 튜터 시나리오 — 내장 연습 모드 스크립트
    turn: 선생님이 하는 말(en/easy) · 뜻(ko) · 핵심단어(keys) · 답변 힌트(chips)
          good = 이 답이면 잘 통하는 키워드 · better = 더 자연스러운 표현
@@ -1498,6 +2792,122 @@ var SCENARIOS = [
       tip:"제안을 받으면 Sounds good. / I'd love to. 로 답합니다.",
       chips:["Sounds good. See you then.","I'd love to. See you after the meeting.","Sure, let's do that."],
       good:['sound','good','love','sure','see','yes'], better:"Sounds good. See you after the meeting." }
+  ]
+},
+{
+  id:'tour', emo:'📸', name:'관광·티켓', place:'미술관 매표소', who:'Emma (안내원)',
+  turns:[
+    { en:"Hi there! Welcome. Are you here for the museum?", easy:"Welcome. Are you here for the museum?",
+      ko:"안녕하세요! 어서 오세요. 미술관에 오신 건가요?",
+      keys:[{w:'welcome',k:'환영합니다'},{w:'museum',k:'미술관'}],
+      tip:"표를 살 때는 인원부터 말합니다. Two tickets, please.",
+      chips:["Yes, two tickets, please.","Yes, one adult and one child.","How much is the ticket?"],
+      good:['yes','ticket','adult','child','much','two'], better:"Yes, two tickets, please." },
+    { en:"Great. That's ten dollars each. Would you like an audio guide?", easy:"Ten dollars each. Audio guide?",
+      ko:"네, 한 장에 10달러예요. 오디오 가이드 필요하세요?",
+      keys:[{w:'each',k:'각각'},{w:'audio guide',k:'음성 안내기'}],
+      tip:"필요 없다는 말은 No, thanks. Just the tickets. 로 합니다.",
+      chips:["Yes, please. Is it in Korean?","No, thanks. Just the tickets.","How long is the audio guide?"],
+      good:['yes','no','korean','thanks','just'], better:"Yes, please. Is it available in Korean?" },
+    { en:"Yes, we have Korean. The special exhibit is on the second floor.", easy:"Korean is okay. Second floor.",
+      ko:"네, 한국어 있습니다. 특별전은 2층이에요.",
+      keys:[{w:'special exhibit',k:'특별전'},{w:'second floor',k:'2층'}],
+      tip:"마지막 입장 시간은 What time is the last entry? 로 묻습니다.",
+      chips:["What time is the last entry?","Thanks. Where is the elevator?","Great, thank you."],
+      good:['time','entry','elevator','thank','where'], better:"Thank you. What time is the last entry?" },
+    { en:"Last entry is at five. Enjoy your visit!", easy:"Last entry is five. Enjoy!",
+      ko:"마지막 입장은 5시예요. 즐겁게 관람하세요!",
+      keys:[{w:'last entry',k:'마지막 입장'}],
+      tip:"사진을 부탁할 때는 Could you take a picture of us? 를 씁니다.",
+      chips:["Thank you! Could you take a picture of us?","Thanks a lot. Have a good day!","Great, thank you very much."],
+      good:['thank','picture','photo','good','great'], better:"Thank you! Could you take a picture of us?" }
+  ]
+},
+{
+  id:'bank', emo:'🏦', name:'은행·환전', place:'은행 창구', who:'Emma (은행원)',
+  turns:[
+    { en:"Good morning. How can I help you today?", easy:"Good morning. How can I help?",
+      ko:"안녕하세요. 무엇을 도와드릴까요?",
+      keys:[{w:'how can I help',k:'무엇을 도와드릴까요'}],
+      tip:"환전은 I'd like to exchange dollars for won. 입니다.",
+      chips:["I'd like to exchange dollars for won.","I'd like to change some money.","Can I exchange money here?"],
+      good:['exchange','change','money','dollars','won'], better:"I'd like to exchange dollars for won." },
+    { en:"Of course. How much would you like to exchange?", easy:"How much do you want to exchange?",
+      ko:"물론입니다. 얼마를 바꾸시겠어요?",
+      keys:[{w:'how much',k:'얼마'}],
+      tip:"금액은 숫자로 짧게 말합니다. Three hundred dollars, please.",
+      chips:["Three hundred dollars, please.","Two hundred dollars.","How much is the rate today?"],
+      good:['hundred','dollars','rate','much'], better:"Three hundred dollars, please. What's the rate today?" },
+    { en:"The rate is thirteen hundred won per dollar. Is that okay?", easy:"Thirteen hundred won per dollar. Okay?",
+      ko:"환율은 1달러에 1,300원입니다. 괜찮으세요?",
+      keys:[{w:'rate',k:'환율'},{w:'per dollar',k:'달러당'}],
+      tip:"수수료가 궁금하면 Is there a commission? 이라고 묻습니다.",
+      chips:["Yes, that's fine. Is there a commission?","Okay. Could I have smaller bills?","That's fine, thank you."],
+      good:['yes','fine','commission','bills','okay'], better:"Yes, that's fine. Is there a commission?" },
+    { en:"No commission. Here you go. Have a nice day!", easy:"No commission. Have a nice day!",
+      ko:"수수료는 없습니다. 여기 있습니다. 좋은 하루 보내세요!",
+      keys:[{w:'commission',k:'수수료'}],
+      tip:"영수증은 Could I get a receipt? 로 부탁합니다.",
+      chips:["Thank you. Could I get a receipt?","Thanks a lot!","Thank you, you too!"],
+      good:['thank','receipt','too'], better:"Thank you. Could I get a receipt, please?" }
+  ]
+},
+{
+  id:'friend', emo:'💬', name:'친구·수다', place:'동네 카페, 오랜만에 만난 친구', who:'Emma (친구)',
+  turns:[
+    { en:"Hey! Long time no see. How have you been?", easy:"Hey! How have you been?",
+      ko:"야! 오랜만이야. 그동안 어떻게 지냈어?",
+      keys:[{w:'long time no see',k:'오랜만이야'},{w:'how have you been',k:'어떻게 지냈어'}],
+      tip:"근황은 I've been busy. / Not much, just working. 으로 답합니다.",
+      chips:["I've been busy with work. How about you?","Not much, just working.","Pretty good, thanks. How about you?"],
+      good:['busy','work','good','thanks','not','much'], better:"I've been busy with work. How about you?" },
+    { en:"Same here. Are you still working at the same place?", easy:"Still at the same place?",
+      ko:"나도 그래. 아직 같은 데서 일해?",
+      keys:[{w:'same place',k:'같은 곳'}],
+      tip:"맞으면 Yes, still there. 바뀌었으면 I moved to a new team. 입니다.",
+      chips:["Yes, still there. I moved to a new team.","Yes, same place. It's busy these days.","No, I changed jobs last month."],
+      good:['yes','still','moved','team','changed','busy'], better:"Yes, still there. I moved to a new team this year." },
+    { en:"Nice. Do you want to grab dinner this weekend?", easy:"Dinner this weekend?",
+      ko:"좋네. 이번 주말에 저녁 먹을래?",
+      keys:[{w:'grab dinner',k:'저녁 먹다'},{w:'this weekend',k:'이번 주말'}],
+      tip:"수락은 Sounds good. / I'm in. 거절은 대안과 함께 말합니다.",
+      chips:["Sounds good. How about Saturday?","I'm in. Let's meet at seven.","I can't this weekend. How about next week?"],
+      good:['good','saturday','seven','next','week','in'], better:"Sounds good. How about Saturday evening?" },
+    { en:"Saturday works for me. See you then!", easy:"Saturday is good. See you!",
+      ko:"토요일 좋아. 그때 보자!",
+      keys:[{w:'works for me',k:'나는 괜찮아'}],
+      tip:"헤어질 때는 It was good seeing you. / Take care! 를 씁니다.",
+      chips:["See you Saturday! Take care.","It was good seeing you. Bye!","See you then. Have a good week!"],
+      good:['see','care','good','bye','week'], better:"See you Saturday! Take care." }
+  ]
+},
+{
+  id:'help', emo:'🆘', name:'긴급·도움 요청', place:'낯선 거리', who:'Emma (지나가는 사람)',
+  turns:[
+    { en:"Excuse me, are you okay? You look a little lost.", easy:"Are you okay? You look lost.",
+      ko:"실례합니다, 괜찮으세요? 조금 길을 잃은 것 같아 보여요.",
+      keys:[{w:'lost',k:'길을 잃은'},{w:'okay',k:'괜찮은'}],
+      tip:"도움을 청할 때는 Could you help me? 로 시작합니다.",
+      chips:["Yes, could you help me? I lost my wallet.","I'm okay, but I can't find my hotel.","Yes, please. I need some help."],
+      good:['yes','help','lost','hotel','wallet','need'], better:"Yes, could you help me? I lost my wallet." },
+    { en:"Oh no. Where did you last see it?", easy:"Where did you see it last?",
+      ko:"이런. 마지막으로 어디서 봤어요?",
+      keys:[{w:'last see',k:'마지막으로 보다'}],
+      tip:"I think I left it on the bus. 처럼 장소를 붙여 말합니다.",
+      chips:["I think I left it on the bus.","At the station, about an hour ago.","I'm not sure. Maybe near the cafe."],
+      good:['bus','station','ago','cafe','think','left'], better:"I think I left it on the bus." },
+    { en:"The police station is two blocks away. Do you have a phone?", easy:"Police station is near. Do you have a phone?",
+      ko:"경찰서는 두 블록 떨어져 있어요. 전화기 있으세요?",
+      keys:[{w:'police station',k:'경찰서'},{w:'blocks away',k:'블록 떨어진'}],
+      tip:"전화가 없으면 Could I use your phone? 으로 부탁합니다.",
+      chips:["No, I don't. Could I use your phone?","Yes, but my battery is dead.","No. Could you show me the way?"],
+      good:['no','phone','use','show','way','battery'], better:"No, I don't. Could I use your phone for a minute?" },
+    { en:"Sure, here you go. I'll wait with you until they come.", easy:"Here you go. I'll wait with you.",
+      ko:"그럼요, 여기요. 사람들이 올 때까지 같이 있어 줄게요.",
+      keys:[{w:'wait with you',k:'같이 기다리다'}],
+      tip:"큰 도움에는 Thank you so much. You saved me. 로 답합니다.",
+      chips:["Thank you so much. You saved me.","I really appreciate your help.","Thanks a lot. I'll call the police."],
+      good:['thank','appreciate','saved','help'], better:"Thank you so much. You really saved me." }
   ]
 }
 ];
@@ -3762,7 +5172,7 @@ var TOKEN_KEY = 'picklePc.token.v1';
 var GH_OWNER = 'sogic8-web', GH_REPO = 'pickle-workspace', GH_BRANCH = 'main';
 var GH_PATH = 'english-study/state.json';
 var SCHEMA = 'pickle.english.state.v1';
-var APP_VER = '1.1.0';
+var APP_VER = '1.2.0';
 
 var LEVELS = [
   { n:1, emo:'🌱', name:'완전 왕초보', short:'Lv.1 왕초보',
@@ -3780,7 +5190,7 @@ var S = {
   learnSeg:'basic',
   dayShift:0,
   openLesson:null,
-  stepOpen:{1:true,2:false,3:false},
+  stepOpen:{1:true,2:false,3:false,4:false,5:false},
   data:{ progress:{}, phrases:[], level:1, scenario:'cafe', lastLesson:'', chatTurns:0, days:[] },
   cfg:{ engine:'builtin', keys:{groq:'',gemini:'',openai:''}, models:{groq:'',gemini:'',openai:''},
         token:'', sync:true, rate:1, autoSpeak:false, showKo:true },
@@ -3941,6 +5351,7 @@ function nav(hash){ if(location.hash === hash){ route(); } else { location.hash 
 function route(){
   var h = String(location.hash || '').replace(/^#\/?/, '');
   var parts = h.split('/');
+  if(typeof REC !== 'undefined' && REC.on && parts[0] !== 'chat'){ stopRec(); }
   if(parts[0] === 'lesson' && parts[1]){
     S.tab = 'learn'; S.openLesson = parts[1];
   } else if(['learn','chat','phrases','settings'].indexOf(parts[0]) >= 0){
@@ -4028,7 +5439,8 @@ function viewLearn(){
     '<div class="eyebrow">My progress</div>' +
     '<h2>' + (p >= 100 ? '모든 레슨을 끝냈어요! 🎉' : p >= 50 ? '절반을 넘었어요. 좋은 페이스예요' : '오늘도 한 문장씩, 천천히') + '</h2>' +
     '<p class="sub">' + (doneCount() ? '레슨 ' + doneCount() + '개 완료 · 표현 ' + S.data.phrases.length + '개 저장'
-      : '기초 이론 9 · 상황별 14레슨 + AI 튜터') + '</p>' +
+      : '기초 이론 ' + LESSONS.filter(function(l){ return l.track === 'basic'; }).length + ' · 상황별 ' +
+        LESSONS.filter(function(l){ return l.track === 'situation'; }).length + '레슨 + AI 튜터') + '</p>' +
     '<div class="hero-stats">' +
       '<div class="hero-stat"><b>' + doneCount() + '/' + LESSONS.length + '</b><span>완료 레슨</span></div>' +
       '<div class="hero-stat"><b>' + S.data.phrases.length + '</b><span>내 표현장</span></div>' +
@@ -4078,7 +5490,7 @@ function viewLearn(){
     '</div>';
 
   if(S.learnSeg === 'basic'){
-    out += '<div class="sec-head"><h3>단계별 기초 이론</h3><span class="cap">3단계 · 9레슨</span></div>';
+    out += '<div class="sec-head"><h3>단계별 기초 이론</h3><span class="cap">' + STEPS.length + '단계 · ' + LESSONS.filter(function(l){ return l.track === 'basic'; }).length + '레슨</span></div>';
     STEPS.forEach(function(st){
       var ls = lessonsOfStep(st.n);
       var dn = ls.filter(function(l){ return isDone(l.id); }).length;
@@ -4097,7 +5509,7 @@ function viewLearn(){
     out += '<div class="note" style="margin-top:2px">' + ic('info','') +
       ' 레슨마다 <b>핵심 공식 → 원리 설명 → 원어민 예문 → 퀴즈</b> 순서입니다. 예문의 🔊·🐢 버튼으로 원어민 발음을 들으며 따라 말해 보세요.</div>';
   } else {
-    out += '<div class="sec-head"><h3>상황별 회화</h3><span class="cap">7개 상황 · 14레슨</span></div>';
+    out += '<div class="sec-head"><h3>상황별 회화</h3><span class="cap">' + SITUATIONS.length + '개 상황 · ' + LESSONS.filter(function(l){ return l.track === 'situation'; }).length + '레슨</span></div>';
     out += '<div class="sit-grid">' + SITUATIONS.map(function(s){
       var ls = lessonsOfSit(s.id);
       var dn = ls.filter(function(l){ return isDone(l.id); }).length;
@@ -4523,8 +5935,12 @@ function viewChat(){
         ? ic('info') + '<span>내장 연습 모드로 대화 중이에요. 엔진을 연결하면 어떤 말에도 답합니다.</span><button data-act="chat-cfg">엔진 연결</button>'
         : ic('spark') + '<span>' + engineName(S.cfg.engine) + ' 연결됨 · 자유롭게 말을 걸어 보세요.</span><button data-act="chat-cfg">설정</button>') +
     '</div>' +
-    '<div class="composer"><div class="composer-in">' +
-      '<button class="mic" id="micBtn" aria-label="음성으로 말하기">' + ic('mic') + '</button>' +
+    '<div class="composer">' +
+      '<button class="mic-big" id="micBtn" type="button" aria-label="음성으로 말하기">' +
+        '<span class="mb-ico" aria-hidden="true">🎙️</span>' +
+        '<span class="mb-txt"><b class="mt">말하기</b><i class="mb-sub">누르고 영어로 말하면 자동으로 전송됩니다</i></span>' +
+      '</button>' +
+      '<div class="composer-in">' +
       '<textarea id="chatInput" rows="1" placeholder="영어로 답해 보세요" autocomplete="off" spellcheck="false"></textarea>' +
       '<button class="send" id="sendBtn" aria-label="보내기">' + ic('send') + '</button>' +
     '</div><div class="composer-hint">' + ic('info') + '<span>추천 답변을 눌러도 됩니다 · 한국어로 물어도 괜찮아요</span>' + '<span class="kbd-hint" style="display:inline-flex;gap:6px;margin-left:auto"><span class="kbd">Enter</span>전송</span></div></div>' +
@@ -4537,20 +5953,34 @@ function ensureChat(){
   var sc = currentScenario();
   var script = scriptOf(sc);
   S.turnIdx = 0; S.chatDone = false;
-  S.msgs.push(tutorMsg(script[0], null));
+  S.msgs.push(openingMsg(script[0]));
 }
-function tutorMsg(turn, coach){
+/* 마지막 질문 문장을 잘라 💬 답변과 ❓ 질문을 나눠 줍니다 */
+function splitAsk(text){
+  var s = String(text || '').trim();
+  var q = s.lastIndexOf('?');
+  if(q < 0) return { say:s, ask:'' };
+  var start = 0;
+  for(var i = 0; i < q; i++){ if(/[.!?]/.test(s.charAt(i))) start = i + 1; }
+  var ask = s.slice(start).trim(), say = s.slice(0, start).trim();
+  if(!say) return { say:'', ask:s };
+  return { say:say, ask:ask };
+}
+function openingMsg(turn){
   var lv = S.data.level;
+  var en = (lv <= 2 ? (turn.easy || turn.en) : turn.en);
+  var sp = splitAsk(en);
   return {
     role:'tutor',
-    en: (lv <= 2 ? (turn.easy || turn.en) : turn.en),
+    say: sp.say || en,
+    en: sp.say || en,
     enFull: turn.en,
     ko: turn.ko || '',
     keys: (lv <= 2 ? (turn.keys || []) : []),
     tip: (lv === 1 ? (turn.tip || '') : ''),
+    question: sp.ask ? { en: sp.ask, ko: '' } : null,
     chips: (turn.chips || []).slice(0, 3),
-    better: turn.better || '',
-    coach: coach || null
+    check: null
   };
 }
 function startChat(){
@@ -4574,14 +6004,34 @@ function msgHTML(m, idx){
       '<div class="b-row"><button class="mini" data-act="chat-cfg">설정 열기</button></div></div></div>';
   }
   var showKo = S.data.level <= 2 ? true : S.cfg.showKo;
-  var out = '<div class="msg msg-tutor"><div class="av">🧑‍🏫</div><div class="bubble">' +
-    '<div class="b-en">' + esc(m.en) + '</div>' +
+  var qEn = (m.question && m.question.en) ? m.question.en : '';
+  var sayEn = m.say || m.en || '';
+  var out = '<div class="msg msg-tutor"><div class="av">🧑‍🏫</div><div class="bubble t3">';
+
+  /* ① ✅ 원어민 표현 체크 */
+  if(m.check && (m.check.better || m.check.coach || m.check.eval)){
+    var v = m.check.eval || 'good';
+    var badge = v === 'great' ? '원어민처럼 자연스러워요' : v === 'good' ? '잘 통했어요' : '조금 더 다듬어 볼까요';
+    out += '<section class="t-sec t-check ' + v + '">' +
+      '<div class="t-lab"><span class="t-emo">✅</span>원어민 표현 체크<span class="t-badge">' + badge + '</span></div>' +
+      (m.check.better ? '<div class="t-better"><span>쉬운 단어로 이렇게 말해 보세요</span><b>' + esc(m.check.better) + '</b></div>' +
+        '<div class="b-row"><button class="mini" data-act="say" data-text="' + esc(m.check.better) + '">' + ic('speaker') + ' 듣기</button>' +
+        '<button class="mini" data-act="say-slow" data-text="' + esc(m.check.better) + '">🐢 느리게</button>' +
+        '<button class="mini" data-act="star" data-en="' + esc(m.check.better) + '" data-ko="">' + ic('star') + '</button></div>' : '') +
+      (m.check.coach ? '<div class="t-coach">' + m.check.coach + '</div>' : '') +
+      '</section>';
+  }
+
+  /* ② 💬 튜터의 쉬운 답변 */
+  out += '<section class="t-sec t-reply">' +
+    '<div class="t-lab"><span class="t-emo">💬</span>튜터의 쉬운 답변</div>' +
+    '<div class="b-en">' + esc(sayEn) + '</div>' +
     (m.ko && showKo ? '<div class="b-ko">' + esc(m.ko) + '</div>' : '') +
     '<div class="b-row">' +
-      '<button class="mini" data-act="say" data-text="' + esc(m.enFull || m.en) + '">' + ic('speaker') + ' 듣기</button>' +
-      '<button class="mini" data-act="say-slow" data-text="' + esc(m.enFull || m.en) + '">🐢 느리게</button>' +
+      '<button class="mini" data-act="say" data-text="' + esc(m.enFull || sayEn) + '">' + ic('speaker') + ' 듣기</button>' +
+      '<button class="mini" data-act="say-slow" data-text="' + esc(m.enFull || sayEn) + '">🐢 느리게</button>' +
       (m.ko && S.data.level >= 3 ? '<button class="mini" data-act="hint-ko">' + ic('info') + ' 한국어</button>' : '') +
-      '<button class="mini" data-act="star" data-en="' + esc(m.enFull || m.en) + '" data-ko="' + esc(m.ko) + '">' + ic('star') + '</button>' +
+      '<button class="mini" data-act="star" data-en="' + esc(m.enFull || sayEn) + '" data-ko="' + esc(m.ko) + '">' + ic('star') + '</button>' +
     '</div>';
   if(m.keys && m.keys.length){
     out += '<div class="words">' + m.keys.map(function(k){ return '<span class="word">' + esc(k.w) + '<i>' + esc(k.k) + '</i></span>'; }).join('') + '</div>';
@@ -4589,16 +6039,29 @@ function msgHTML(m, idx){
   if(m.tip && S.data.level === 1){
     out += '<div class="words" style="margin-top:6px"><span class="word" style="background:#fffdf5;border-color:#f0e2bd">💡 ' + esc(m.tip) + '</span></div>';
   }
-  if(m.coach){
-    out += '<div class="coach' + (m.coach.kind === 'fix' ? ' fix' : '') + '">' +
-      '<div class="c-t">' + (m.coach.kind === 'fix' ? '튜터 코칭' : '잘했어요') + '</div>' + m.coach.text + '</div>';
-  }
-  var isLast = (idx === S.msgs.length - 1);
-  if(m.chips && m.chips.length && !(S.chatDone && isLast)){
-    out += '<div class="hint-chips"><div class="hc-lab">이렇게 말해보세요</div>' +
-      m.chips.map(function(c){
-        return '<button class="hc" data-act="chip" data-send="' + esc(c) + '">' + esc(c) + '</button>';
-      }).join('') + '</div>';
+  out += '</section>';
+
+  /* ③ ❓ 이어지는 질문 + 추천 답변 */
+  if(qEn){
+    out += '<section class="t-sec t-q">' +
+      '<div class="t-lab"><span class="t-emo">❓</span>이어지는 질문</div>' +
+      '<div class="b-en">' + esc(qEn) + '</div>' +
+      (m.question.ko && showKo ? '<div class="b-ko">' + esc(m.question.ko) + '</div>' : '') +
+      '<div class="b-row">' +
+        '<button class="mini" data-act="say" data-text="' + esc(qEn) + '">' + ic('speaker') + ' 듣기</button>' +
+        '<button class="mini" data-act="say-slow" data-text="' + esc(qEn) + '">🐢 느리게</button>' +
+        '<button class="mini" data-act="star" data-en="' + esc(qEn) + '" data-ko="' + esc(m.question.ko || '') + '">' + ic('star') + '</button>' +
+      '</div>';
+    if(m.chips && m.chips.length && !S.chatDone){
+      out += '<div class="hint-chips"><div class="hc-lab">이렇게 답해 보세요</div>' +
+        m.chips.map(function(c){
+          return '<button class="hc" data-act="chip" data-send="' + esc(c) + '">' + esc(c) + '</button>';
+        }).join('') + '</div>';
+    }
+    out += '</section>';
+  } else if(m.chips && m.chips.length && !S.chatDone){
+    out += '<div class="hint-chips"><div class="hc-lab">이렇게 답해 보세요</div>' +
+      m.chips.map(function(c){ return '<button class="hc" data-act="chip" data-send="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>';
   }
   out += '</div></div>';
   return out;
@@ -4610,12 +6073,14 @@ function paintMsgs(){
   var last = box.lastElementChild;
   if(!last){ return; }
   if(S.chatBusy){ box.scrollTop = box.scrollHeight; return; }
-  // 새 메시지의 '맨 위'가 보이도록 — 코칭·추천 답변이 아래에 이어집니다
-  box.scrollTop += Math.round(last.getBoundingClientRect().top - box.getBoundingClientRect().top) - 4;
+  // 새 메시지가 화면보다 크면 '✅ 원어민 표현 체크'부터 보이도록 맨 위에 맞춥니다
+  var lh = last.getBoundingClientRect().height, bh = box.getBoundingClientRect().height;
+  if(lh <= bh - 10){ box.scrollTop = box.scrollHeight; return; }
+  box.scrollTop = box.scrollTop + (last.getBoundingClientRect().top - box.getBoundingClientRect().top) - 6;
 }
 
-/* ---------------- 내장 연습 엔진 ---------------- */
-function evaluateReply(text, turn){
+/* ---------------- 내장 연습 엔진 — 3단 피드백 ---------------- */
+function checkReply(text, turn){
   var lv = S.data.level;
   var raw = String(text || '').trim();
   var t = raw.toLowerCase();
@@ -4625,53 +6090,84 @@ function evaluateReply(text, turn){
   var chip = (turn.chips || [])[0] || '';
   var better = turn.better || chip;
   if(korean){
-    return { kind:'fix', text:'한국어로 물으셨어요. 영어로는 이렇게 말해 보세요: <b>' + esc(chip) + '</b><br>그대로 한 번 따라 읽으면 그게 회화 연습입니다.' };
+    return { eval:'fix', better: chip, coach:'한국어로 물으셨네요. 영어로는 <b>' + esc(chip) + '</b>라고 말해 보세요.<br>그대로 한 번 따라 읽으면 그게 회화 연습입니다.' };
   }
   if(!words.length){
-    return { kind:'fix', text:'한 단어라도 좋으니 영어로 말해 보세요. <b>' + esc(chip) + '</b> 부터 시작하면 됩니다.' };
+    return { eval:'fix', better: chip, coach:'한 단어라도 좋으니 영어로 말해 보세요. <b>' + esc(chip) + '</b>부터 시작하면 됩니다.' };
+  }
+  if(normalize(better) === normalize(raw) || normalize(chip) === normalize(raw)){
+    return { eval:'great', better:'', coach:'원어민이 쓰는 표현 그대로예요. 이 문장을 입에 붙여 두세요.' };
   }
   if(hit > 0 && words.length >= 2){
-    var head = lv === 1 ? '좋아요! 아주 잘 통했어요. ' : lv === 2 ? '좋아요, 잘 통했습니다. ' : lv === 3 ? '좋아요. 자연스러워요. ' : '좋아요. ';
-    if(normalize(better) === normalize(raw) || normalize(chip) === normalize(raw)){
-      return { kind:'good', text: head + '원어민이 쓰는 표현 그대로예요. 이 문장을 입에 붙여 두세요.' };
-    }
-    var tail = lv >= 4 ? ' 원어민은 <b>' + esc(better) + '</b> 처럼 말합니다.' : ' 조금 더 원어민답게는 <b>' + esc(better) + '</b> 라고 합니다.';
-    return { kind:'good', text: head + tail };
+    var head = lv === 1 ? '아주 잘 통했어요! ' : '잘 통했어요. ';
+    return { eval:'good', better: better, coach: head + '조금 더 자연스럽고 쉬운 단어로는 <b>' + esc(better) + '</b>라고 말합니다.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
   }
   if(words.length < 2){
-    return { kind:'fix', text:'조금만 더 길게 말해 볼까요? <b>' + esc(chip) + '</b> 처럼 한 문장으로 말해 보세요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
+    return { eval:'fix', better: chip, coach:'조금만 더 길게 말해 볼까요? <b>' + esc(chip) + '</b>처럼 한 문장으로 말해 보세요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
   }
-  return { kind:'fix', text:'조금 다르게 들렸어요. ' + (turn.tip ? esc(turn.tip) + '<br>' : '') + '이럴 때는 <b>' + esc(chip) + '</b> 라고 말합니다.' };
+  return { eval:'fix', better: better, coach:'이 상황에서는 <b>' + esc(better) + '</b>라고 말해요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
+}
+
+/* 튜터의 짧은 반응(쉬운 단어) — 평가 결과에 따라 고릅니다 */
+var REACTIONS = {
+  great: [ { en:"Nice, that's perfect!", ko:'좋아요, 완벽해요!' },
+           { en:'That sounds great!', ko:'아주 좋아요!' },
+           { en:'Great answer, thank you!', ko:'좋은 답이에요, 고마워요!' } ],
+  good:  [ { en:'I see, thank you!', ko:'그렇군요, 고마워요!' },
+           { en:'Good, I understand.', ko:'좋아요, 이해했어요.' },
+           { en:'Okay, that works!', ko:'오케이, 통했어요!' } ],
+  fix:   [ { en:'Okay, I understand.', ko:'네, 알겠어요.' },
+           { en:'Sure, no problem.', ko:'그럼요, 괜찮아요.' },
+           { en:'I see, thanks for trying.', ko:'그렇군요, 말해 줘서 고마워요.' } ]
+};
+function reactionFor(v){
+  var arr = REACTIONS[v] || REACTIONS.good;
+  return arr[(S.data.chatTurns || 0) % arr.length];
 }
 
 function builtinReply(text){
   var sc = currentScenario();
   if(S.chatDone){
-    S.msgs.push({ role:'tutor', en:'We finished this conversation. Tap the restart button to practice again, or choose another situation above.',
-      enFull:'We finished this conversation. Tap the restart button to practice again.',
+    S.msgs.push({
+      role:'tutor', say:"We finished this conversation. Tap the restart button to practice again, or choose another situation above.",
+      en:"We finished this conversation. Tap restart to practice again.",
+      enFull:"We finished this conversation. Tap the restart button to practice again.",
       ko:'이 상황 연습은 끝났어요. 새로고침 버튼을 누르면 처음부터 다시 시작합니다.',
-      chips:[], coach:{ kind:'good', text:'다른 상황도 골라서 연습해 보세요. 같은 상황을 두 번 반복하면 표현이 입에 붙습니다.' } });
+      question:null, chips:[], check:null
+    });
     return;
   }
   var script = scriptOf(sc);
   var i = S.turnIdx;
   var turn = script[i] || script[0];
-  var coach = evaluateReply(text, turn);
+  var chk = checkReply(text, turn);
 
   if(sc.id !== 'free' && i >= script.length - 1){
     S.chatDone = true;
     S.msgs.push({
       role:'tutor',
-      en:"Great job today! You did really well. See you next time!",
+      say:"Great job today! You did really well.",
+      en:"Great job today! You did really well.",
       enFull:"Great job today! You did really well. See you next time!",
       ko:'오늘 정말 잘했어요! 다음에 또 만나요.',
-      chips:[],
-      coach:{ kind:'good', text:'상황 하나를 끝까지 해냈습니다. <b>다시 시작</b>을 눌러 같은 상황을 한 번 더, 또는 다른 상황으로 넘어가 보세요.' }
+      question:null, chips:[], check: chk
     });
   } else {
     var next = sc.id === 'free' ? (i + 1) % FREE_TALK.length : i + 1;
     S.turnIdx = next;
-    S.msgs.push(tutorMsg(script[next], coach));
+    var nt = script[next];
+    var lv = S.data.level;
+    var qen = (lv <= 2 ? (nt.easy || nt.en) : nt.en);
+    var react = reactionFor(chk.eval);
+    S.msgs.push({
+      role:'tutor',
+      say: react.en, en: react.en, enFull: react.en, ko: react.ko,
+      check: chk,
+      question: { en: qen, ko: nt.ko || '' },
+      chips: (nt.chips || []).slice(0, 3),
+      keys: (lv <= 2 ? (nt.keys || []) : []),
+      tip: (lv === 1 ? (nt.tip || '') : '')
+    });
   }
   S.data.chatTurns = (S.data.chatTurns || 0) + 1;
   saveData(); markStudy();
@@ -4875,15 +6371,16 @@ function aiSystem(){
   var lv = S.data.level;
   var sc = currentScenario();
   var lvRule = {
-    1:'The learner is a TOTAL beginner Korean speaker. Use very short, simple English (maximum 10 words, present tense, no idioms). In "ko", translate your English into easy Korean. In "coach", teach in Korean: the meaning of 1-2 key words, word order, and a pronunciation tip. In "chips", give 3 very short English replies the learner can copy (max 8 words each).',
-    2:'The learner knows basic English. Use short simple English (maximum 18 words). "ko" is a short Korean translation. "coach" is one concise Korean tip about grammar or word choice. "chips" are 3 short natural replies (max 12 words).',
-    3:'Converse naturally in English (maximum 28 words) and ask a natural follow-up question. "ko" is a Korean translation. "coach" gently corrects the learner\'s last English sentence in Korean and suggests one more natural expression. "chips" are 2-3 natural replies.',
-    4:'Speak like a friendly native speaker at natural pace (up to 35 words) with a natural follow-up question or reaction. "ko" is a brief Korean translation. "coach" suggests one advanced or idiomatic expression in Korean. "chips" are 2-3 advanced replies.'
+    1:'The learner is a TOTAL beginner Korean speaker. Judge the learner\'s last English sentence for naturalness. "better" = a natural version using very easy words (max 8 words), or "" if it was already natural. "coach" = 1-2 short Korean sentences in very easy words: why it sounds awkward and how to fix it (mention word order or a word meaning if useful). "en" = your own short easy reply (max 10 words, present tense, no idioms). "ko" = easy Korean translation of "en". "question_en" = one easy follow-up question (max 8 words). "question_ko" = easy Korean translation. "chips" = 3 very short English answers the learner can copy (max 6 words each).',
+    2:'The learner knows basic English. Judge the learner\'s last English sentence. "better" = a more natural version in simple words (max 12 words) or "". "coach" = one concise Korean tip about grammar, word choice or a more natural phrase. "en" = short simple English reply (max 16 words). "ko" = short Korean translation. "question_en" = a natural follow-up question (max 12 words). "question_ko" = Korean translation. "chips" = 3 short natural replies (max 10 words).',
+    3:'Converse naturally in English. Judge the learner\'s last sentence: "eval" great/good/fix, "better" = a natural rewrite in plain words, "coach" = gentle Korean correction with the reason. "en" = natural reply (max 26 words). "ko" = Korean translation. "question_en" = natural follow-up question. "question_ko" = Korean translation. "chips" = 2-3 natural replies.',
+    4:'Speak like a friendly native speaker. Judge the learner\'s last sentence: "eval" great/good/fix, "better" = a more idiomatic rewrite, "coach" = brief Korean note on the nuance. "en" = natural reply (max 34 words). "ko" = brief Korean translation. "question_en" = natural follow-up question. "question_ko" = Korean translation. "chips" = 2-3 replies.'
   }[lv];
   return 'You are Emma, a warm, encouraging native English tutor and conversation partner for a Korean learner of English. ' +
     'Current situation: ' + sc.name + (sc.id === 'free' ? ' (free conversation)' : ' — ' + sc.place) + '. Stay in this situation and keep the conversation going naturally. ' +
-    'Never switch to Korean in "en". ' + lvRule + ' ' +
-    'Reply with JSON only, no markdown: {"en":"your English line","ko":"한국어 해석","coach":"한국어 코칭","chips":["reply1","reply2","reply3"]}';
+    'Always first check how natural the learner\'s last English sentence was, then reply, then ask the next question. ' +
+    'Never write Korean inside "en", "better", "question_en" or "chips". ' + lvRule + ' ' +
+    'Reply with JSON only, no markdown: {"eval":"great|good|fix","better":"natural easier English or empty","coach":"한국어 설명","en":"your easy English reply","ko":"한국어 해석","question_en":"next easy question","question_ko":"한국어 해석","chips":["answer1","answer2","answer3"]}';
 }
 function parseAI(text){
   var raw = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
@@ -4893,20 +6390,27 @@ function parseAI(text){
     if(m){ try{ obj = JSON.parse(m[0]); }catch(e2){} }
   }
   if(obj && typeof obj === 'object'){
+    var ev = String(obj.eval || obj.evaluation || '').toLowerCase().trim();
+    if(['great','good','fix'].indexOf(ev) < 0) ev = (obj.better || obj.coach) ? 'good' : '';
+    var qen = typeof obj.question_en === 'string' ? obj.question_en : (typeof obj.question === 'string' ? obj.question : '');
     return {
+      eval: ev,
+      better: String(obj.better || obj.correction || '').trim(),
+      coach: String(obj.coach || obj.why || '').trim(),
       en: String(obj.en || obj.reply || '').trim(),
       ko: String(obj.ko || obj.korean || '').trim(),
-      coach: String(obj.coach || obj.correction || '').trim(),
+      question_en: String(qen || '').trim(),
+      question_ko: String(obj.question_ko || '').trim(),
       chips: Array.isArray(obj.chips) ? obj.chips.map(String).slice(0,3) : []
     };
   }
-  return { en: raw, ko:'', coach:'', chips:[] };
+  return { eval:'', better:'', coach:'', en:raw, ko:'', question_en:'', question_ko:'', chips:[] };
 }
 function aiHistory(){
   var hist = [];
   S.msgs.filter(function(m){ return m.role === 'user' || m.role === 'tutor'; }).slice(-10).forEach(function(m){
     if(m.role === 'user') hist.push({ role:'user', content: m.text });
-    else hist.push({ role:'assistant', content: m.en || '' });
+    else hist.push({ role:'assistant', content: [m.say || m.en || '', (m.question && m.question.en) || ''].join(' ').trim() });
   });
   return hist;
 }
@@ -4922,12 +6426,12 @@ function callAI(){
 }
 
 /* ---------------- 전송 ---------------- */
-function sendMsg(){
+function sendMsg(textOverride, keepFocus){
   var ta = $('#chatInput');
-  if(!ta || S.chatBusy) return;
-  var text = String(ta.value || '').trim();
+  if(S.chatBusy) return;
+  var text = (textOverride != null ? String(textOverride) : (ta ? ta.value : '')).trim();
   if(!text) return;
-  ta.value = ''; ta.style.height = 'auto'; ta.focus();
+  if(ta){ ta.value = ''; ta.style.height = 'auto'; if(keepFocus !== false){ try{ ta.focus(); }catch(e){} } }
   S.msgs.push({ role:'user', text: text });
   S.chatBusy = true;
   paintMsgs();
@@ -4938,7 +6442,8 @@ function sendMsg(){
       builtinReply(text);
       paintMsgs();
       var last = S.msgs[S.msgs.length - 1];
-      if(S.cfg.autoSpeak && last && last.en) speak(last.en, S.data.level === 1, null);
+      var sp = last && last.question && last.question.en ? last.question.en : (last && last.en) || '';
+      if(S.cfg.autoSpeak && sp) speak(sp, S.data.level === 1, null);
     }, 480 + Math.random() * 380);
     return;
   }
@@ -4948,14 +6453,19 @@ function sendMsg(){
       S.msgs.push({ role:'sys', text:'AI가 빈 응답을 보냈습니다. 다시 한 번 말해 주세요.' });
     } else {
       S.msgs.push({
-        role:'tutor', en:data.en, enFull:data.en, ko:data.ko,
-        chips:data.chips, coach: data.coach ? { kind:'good', text: esc(data.coach) } : null
+        role:'tutor', say: data.en, en: data.en, enFull: data.en, ko: data.ko,
+        check: (data.coach || data.better || data.eval) ? { eval: data.eval || 'good', better: data.better || '', coach: data.coach ? esc(data.coach) : '' } : null,
+        question: data.question_en ? { en: data.question_en, ko: data.question_ko || '' } : null,
+        chips: data.chips || []
       });
       S.data.chatTurns = (S.data.chatTurns || 0) + 1;
       saveData(); markStudy();
     }
     paintMsgs();
-    if(S.cfg.autoSpeak && data.en) speak(data.en, S.data.level === 1, null);
+    if(S.cfg.autoSpeak){
+      var sp = data.question_en || data.en;
+      if(sp) speak(sp, S.data.level === 1, null);
+    }
   }).catch(function(e){
     S.chatBusy = false;
     S.msgs.push({ role:'sys', text: errText(e) });
@@ -4963,51 +6473,168 @@ function sendMsg(){
   });
 }
 
-/* ---------------- 음성 인식 ---------------- */
+/* ---------------- 음성 인식 (단발 세션 이어붙이기 · 중복 0) ---------------- */
+/* 안드로이드 크롬·삼성 인터넷에서 continuous=true는 같은 말을 계속 중복 누적하므로,
+   한 세션은 문장 하나만 받고(continuous=false) onend마다 다음 세션을 열어 이어 듣습니다.
+   세션 사이에 겹치거나 포함된 말은 mergeText로 한 번만 남깁니다. */
+var SR_CTOR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+var REC = { on:false, recog:null, segments:[], session:'', sessionFinal:'', timer:null, restartT:null,
+            stopping:false, hadError:false, empties:0, lastSent:'', lastAt:0 };
+var REC_SILENCE_MS = 2200;
+
+function recWords(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean); }
+function recClean(s){ return String(s || '').replace(/\s+/g, ' ').trim(); }
+function overlapLen(a, b){
+  var aw = recWords(a), bw = recWords(b), max = Math.min(aw.length, bw.length), k = 0;
+  for(var n = max; n > 0; n--){ if(aw.slice(aw.length - n).join(' ') === bw.slice(0, n).join(' ')){ k = n; break; } }
+  return k;
+}
+/* a 뒤에 b를 붙이되, 겹치거나 포함된 부분은 한 번만 남깁니다 */
+function mergeText(a, b){
+  a = recClean(a); b = recClean(b);
+  if(!b) return a;
+  if(!a) return b;
+  var aw = recWords(a), bw = recWords(b);
+  if(aw.join(' ').indexOf(bw.join(' ')) > -1) return a;      /* b가 이미 들어 있음 */
+  if(bw.join(' ').indexOf(aw.join(' ')) > -1) return b;      /* a가 b에 포함됨 */
+  var k = overlapLen(a, b);
+  var tail = k ? b.split(/\s+/).slice(k).join(' ') : b;
+  return tail ? a + ' ' + tail : a;
+}
+/* 한 세션이 끝나면 그 세션의 최종 문장 1개만 segments[]에 넣습니다 */
+function addSegment(seg){
+  seg = recClean(seg);
+  if(!seg) return false;
+  var joined = recClean(REC.segments.join(' '));
+  if(!joined){ REC.segments.push(seg); return true; }
+  if(mergeText(joined, seg) === joined) return false;        /* 세션 간 중복 */
+  var last = REC.segments[REC.segments.length - 1] || '';
+  if(overlapLen(last, seg) > 0 || recWords(seg).join(' ').indexOf(recWords(last).join(' ')) > -1){
+    REC.segments[REC.segments.length - 1] = mergeText(last, seg);   /* 겹친 부분은 지우고 이어 붙임 */
+  } else {
+    REC.segments.push(seg);
+  }
+  return true;
+}
+function recText(){ return recClean(REC.segments.join(' ')); }
+function previewText(){ return mergeText(recText(), REC.session); }
+
+function setRecUI(on){
+  var b = $('#micBtn');
+  if(b){
+    b.classList.toggle('rec', !!on);
+    var lab = b.querySelector('.mt'); if(lab) lab.textContent = on ? '듣는 중…' : '말하기';
+    var sub = b.querySelector('.mb-sub'); if(sub) sub.textContent = on ? '탭하면 바로 전송합니다' : '누르고 영어로 말하면 자동으로 전송됩니다';
+  }
+  var ta = $('#chatInput');
+  if(ta) ta.placeholder = on ? '듣고 있어요… 천천히 말해도 됩니다' : '영어로 답해 보세요';
+}
+function paintRec(){
+  var ta = $('#chatInput'); if(!ta) return;
+  ta.value = previewText();
+}
+function armSilence(){
+  clearTimeout(REC.timer);
+  REC.timer = setTimeout(function(){
+    if(!REC.on) return;
+    REC.stopping = true;
+    try{ REC.recog.stop(); }catch(e){ finishRec(); }
+  }, REC_SILENCE_MS);
+}
+function finishRec(){
+  clearTimeout(REC.timer); clearTimeout(REC.restartT);
+  REC.on = false; REC.stopping = false; REC.hadError = false;
+  var text = recText();
+  REC.segments = []; REC.session = ''; REC.sessionFinal = ''; REC.empties = 0;
+  try{ if(REC.recog) REC.recog.abort(); }catch(e){}
+  REC.recog = null;
+  setRecUI(false);
+  if(!text){ toast('말소리가 들리지 않았어요. 다시 시도해 주세요.'); return; }
+  if(text === REC.lastSent && Date.now() - REC.lastAt < 3000) return;
+  REC.lastSent = text; REC.lastAt = Date.now();
+  var ta = $('#chatInput');
+  if(ta) ta.value = text;
+  if(S.chatBusy){ toast('들은 문장을 입력창에 넣어 두었어요. 잠시 뒤 보내 주세요.'); return; }
+  sendMsg(text, false);
+}
+function startRec(){
+  if(!SR_CTOR){ toast('음성 인식은 안드로이드 크롬 또는 키보드 마이크를 이용해 주세요.', 'err'); return; }
+  if(REC.on) return;
+  REC.on = true; REC.segments = []; REC.session = ''; REC.sessionFinal = '';
+  REC.stopping = false; REC.hadError = false; REC.empties = 0;
+  var ta = $('#chatInput'); if(ta){ ta.value = ''; ta.style.height = 'auto'; }
+  setRecUI(true);
+  launchRec();
+}
+function launchRec(){
+  var r;
+  try{ r = new SR_CTOR(); }
+  catch(e){ REC.on = false; setRecUI(false); toast('음성 인식을 시작하지 못했습니다. 키보드로 입력해 주세요.', 'err'); return; }
+  REC.recog = r;
+  r.lang = 'en-US';
+  r.continuous = false;        /* 한 세션에 한 문장 — 실기기 중복 누적 방지 */
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+  r.onresult = function(ev){
+    var fin = '', itm = '';
+    for(var i = 0; i < ev.results.length; i++){
+      var res = ev.results[i];
+      var tx = (res && res[0] && res[0].transcript) || '';
+      if(res && res.isFinal) fin += tx + ' '; else itm += tx + ' ';
+    }
+    if(recClean(fin)) REC.sessionFinal = recClean(fin);
+    REC.session = recClean(fin + ' ' + itm);
+    REC.empties = 0;
+    paintRec();
+    armSilence();              /* 말이 들어올 때마다 무음 2.2초 타이머를 새로 시작 */
+  };
+  r.onerror = function(ev){
+    if(ev.error === 'no-speech' || ev.error === 'aborted') return;   /* onend가 이어서 처리합니다 */
+    REC.hadError = true;
+    if(ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){
+      REC.on = false; setRecUI(false);
+      toast('마이크 권한이 거부되었습니다. 브라우저 설정에서 마이크를 허용해 주세요.', 'err');
+    } else if(ev.error === 'network'){
+      REC.on = false; setRecUI(false);
+      toast('음성 인식 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', 'err');
+    } else {
+      REC.on = false; setRecUI(false);
+      toast('음성 인식을 사용할 수 없습니다(' + ev.error + '). 키보드로 입력해 주세요.', 'err');
+    }
+  };
+  r.onend = function(){
+    if(!REC.on) return;
+    var seg = recClean(REC.sessionFinal || REC.session);
+    REC.session = ''; REC.sessionFinal = '';
+    var added = seg ? addSegment(seg) : false;
+    if(seg) paintRec();
+    if(REC.stopping || REC.hadError){ finishRec(); return; }
+    if(!seg){ REC.empties++; }
+    if(REC.empties > 8){ finishRec(); return; }        /* 무음이 이어지면 그만 듣습니다 */
+    armSilence();                                       /* 이어 들을 시간을 줍니다 */
+    clearTimeout(REC.restartT);
+    REC.restartT = setTimeout(function(){
+      if(REC.on && !REC.stopping){ launchRec(); }       /* 무음 2.2초 안에 다음 세션을 열어 이어 듣기 */
+    }, added || seg ? 60 : 180);
+  };
+  try{ r.start(); }
+  catch(e){ REC.on = false; setRecUI(false); toast('음성 인식을 시작하지 못했습니다. 키보드로 입력해 주세요.', 'err'); }
+}
+function stopRec(){
+  clearTimeout(REC.timer); clearTimeout(REC.restartT);
+  REC.on = false; REC.stopping = false;
+  try{ if(REC.recog) REC.recog.abort(); }catch(e){}
+  REC.recog = null;
+  REC.segments = []; REC.session = ''; REC.sessionFinal = '';
+  setRecUI(false);
+}
 function toggleMic(){
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ toast('음성 인식은 안드로이드 크롬·PC 크롬·엣지에서 동작합니다. 키보드로 입력해 주세요.', 'err'); return; }
-  var btn = $('#micBtn'), ta = $('#chatInput');
-  if(S.rec && S.recog){
-    try{ S.recog.stop(); }catch(e){}
-    return;
-  }
-  try{
-    var r = new SR();
-    r.lang = 'en-US'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-    S.recog = r; S.rec = true;
-    if(btn) btn.classList.add('rec');
-    if(ta) ta.placeholder = '듣고 있어요…';
-    var finalText = '';
-    r.onresult = function(ev){
-      var interim = '';
-      for(var i = ev.resultIndex; i < ev.results.length; i++){
-        var t = ev.results[i][0].transcript;
-        if(ev.results[i].isFinal) finalText += t;
-        else interim += t;
-      }
-      if(ta) ta.value = (finalText + interim).trim();
-    };
-    r.onerror = function(ev){
-      S.rec = false; if(btn) btn.classList.remove('rec');
-      if(ta) ta.placeholder = '영어로 답해 보세요';
-      var m = ev.error === 'not-allowed' ? '마이크 권한이 거부되었습니다. 브라우저 설정에서 허용해 주세요.'
-        : ev.error === 'no-speech' ? '말소리가 들리지 않았어요. 다시 시도해 주세요.'
-        : '음성 인식을 사용할 수 없습니다(' + ev.error + '). 키보드로 입력해 주세요.';
-      toast(m, 'err');
-    };
-    r.onend = function(){
-      S.rec = false; if(btn) btn.classList.remove('rec');
-      if(ta){
-        ta.placeholder = '영어로 답해 보세요';
-        if(finalText.trim()) sendMsg();
-      }
-    };
-    r.start();
-  }catch(e){
-    S.rec = false; if(btn) btn.classList.remove('rec');
-    toast('음성 인식을 시작하지 못했습니다. 키보드로 입력해 주세요.', 'err');
-  }
+  if(!SR_CTOR){ toast('음성 인식은 안드로이드 크롬 또는 키보드 마이크를 이용해 주세요.', 'err'); return; }
+  if(!REC.on){ startRec(); return; }
+  /* 듣는 중에 다시 탭 → 기다리지 않고 바로 전송 */
+  REC.stopping = true;
+  clearTimeout(REC.timer); clearTimeout(REC.restartT);
+  try{ REC.recog.stop(); }catch(e){ finishRec(); }
 }
 
 function bindSettings(){}
@@ -5023,7 +6650,7 @@ function bindChat(){
       if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); }
     });
   }
-  if(send) send.addEventListener('click', sendMsg);
+  if(send) send.addEventListener('click', function(){ sendMsg(); });
   if(mic) mic.addEventListener('click', toggleMic);
   paintMsgs();
 }
@@ -5044,7 +6671,7 @@ function viewSettings(){
   out += '<section class="card set-card span2">' +
     '<div class="set-title">' + ic('spark') + 'AI 원어민 튜터 엔진</div>' +
     '<div class="engines">' +
-      [['builtin','내장 연습','키 없이 바로 · 상황별 5턴 대화'],
+      [['builtin','내장 연습','키 없이 바로 · 상황별 4~5턴 대화'],
        ['groq','Groq','무료 추천 · 하루 1,000회'],
        ['gemini','Gemini','구글 무료 한도'],
        ['openai','OpenAI','유료 크레딧 · gpt-4o-mini']].map(function(p){
@@ -5054,7 +6681,7 @@ function viewSettings(){
     '</div>';
 
   if(eng === 'builtin'){
-    out += '<div class="note">' + '<b>내장 연습 모드</b>는 API 키 없이 7개 상황 × 5턴 대화를 단계별 코칭과 함께 연습합니다. 실제 AI와 자유롭게 대화하려면 Groq(무료) 키를 넣어 보세요.</div>';
+    out += '<div class="note">' + '<b>내장 연습 모드</b>는 API 키 없이 ' + SITUATIONS.length + '개 상황 × 4~5턴 대화를 단계별 코칭과 함께 연습합니다. 실제 AI와 자유롭게 대화하려면 Groq(무료) 키를 넣어 보세요.</div>';
   } else {
     out += '<div class="field"><label for="aiKey">' + engineName(eng) + ' API 키</label>' +
       '<div class="input-wrap"><input class="input" id="aiKey" type="password" data-cfg="keys.' + eng + '" value="' + esc(key) + '" placeholder="' + (eng === 'groq' ? 'gsk_...' : eng === 'gemini' ? 'AIza...' : 'sk-...') + '" autocomplete="off" spellcheck="false">' +
@@ -5132,7 +6759,7 @@ function setSyncStatus(kind, text){
 
 function testEngine(){
   var eng = S.cfg.engine;
-  if(eng === 'builtin'){ setEngineTest('ok', '내장 연습 모드는 API 키 없이 바로 동작합니다. 지금 대화 탭에서 7개 상황을 연습할 수 있어요.'); return; }
+  if(eng === 'builtin'){ setEngineTest('ok', '내장 연습 모드는 API 키 없이 바로 동작합니다. 지금 대화 탭에서 ' + SITUATIONS.length + '개 상황을 연습할 수 있어요.'); return; }
   var key = (S.cfg.keys[eng] || '').trim();
   if(!key){ setEngineTest('err', 'API 키를 먼저 입력해 주세요.'); toast('API 키를 입력해 주세요.', 'err'); return; }
   if(/^(ghp_|github_pat_)/i.test(key)){
