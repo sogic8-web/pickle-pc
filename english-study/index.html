@@ -2297,9 +2297,9 @@ function evaluateReply(text, turn){
     return { kind:'good', text: head + tail };
   }
   if(words.length < 2){
-    return { kind:'fix', text:'조금만 더 길게 말해 볼까요? <b>' + esc(chip) + '</b> 처럼 한 문장으로 말해 보세요.' };
+    return { kind:'fix', text:'조금만 더 길게 말해 볼까요? <b>' + esc(chip) + '</b> 처럼 한 문장으로 말해 보세요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
   }
-  return { kind:'fix', text:'거의 다 왔어요. 여기서는 <b>' + esc(chip) + '</b> 가 가장 자연스럽습니다.' + (turn.tip ? ' ' + esc(turn.tip) : '') };
+  return { kind:'fix', text:'조금 다르게 들렸어요. ' + (turn.tip ? esc(turn.tip) + '<br>' : '') + '이럴 때는 <b>' + esc(chip) + '</b> 라고 말합니다.' };
 }
 
 function builtinReply(text){
