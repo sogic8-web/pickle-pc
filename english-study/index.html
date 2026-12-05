@@ -734,12 +734,24 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
    목표: 390×844에서 💬 튜터의 쉬운 답변 + ❓ 이어지는 질문이 한눈에.
    ============================================================ */
 @media (max-width:599px){
+  /* 짧은 화면에서도 입력창이 잘리지 않도록 대화창은 남는 높이를 그대로 씁니다 */
+  .chat-panel .msgs{flex:1;min-height:0;max-height:none}
   /* 대화 영역을 조금 더 — 간격·난이도 줄·입력창을 살짝 조입니다 */
   .chat-shell{gap:9px}
   .chat-shell .seg{padding:3px}
   .chat-shell .seg.seg-4 button{padding:7px 2px}
   .composer{padding:8px 10px 7px}
   .composer textarea{min-height:40px;padding:9px 12px}
+  /* 대화 탭은 상단바·상황 줄·난이도 줄을 조여 대화 영역을 최대한 확보합니다 */
+  .chat-view .topbar{padding:8px 16px 6px}
+  .chat-view .brand-mark{width:36px;height:36px;flex:0 0 36px;border-radius:12px;font-size:13px}
+  .chat-view .streak{height:28px;padding:0 9px;font-size:11px}
+  .chat-view .icon-btn{width:28px;height:28px;border-radius:9px}
+  .chat-view .chat-shell{height:calc(100dvh - 118px)}
+  .chat-shell .chips{padding:1px 2px 4px}
+  .chat-shell .chip{padding:6px 12px;font-size:12px}
+  .chat-panel .mode-note{display:none}
+  .composer textarea{min-height:38px;padding:8px 12px}
   .chat-panel .mode-note{padding:6px 10px;font-size:10.5px;gap:6px;white-space:nowrap;overflow:hidden}
   .chat-panel .mode-note span{overflow:hidden;text-overflow:ellipsis;min-width:0}
   .chat-panel .mode-note button{font-size:10px}
@@ -5594,6 +5606,7 @@ function render(){
   if(vv) vv.textContent = 'v' + APP_VER;
   var v = $('#view');
   v.classList.toggle('chat-mode', S.tab === 'chat');
+  document.body.classList.toggle('chat-view', S.tab === 'chat');
   if(S.tab === 'learn'){
     v.innerHTML = S.openLesson ? viewLesson(S.openLesson) : viewLearn();
     if(S.openLesson) bindLesson();
@@ -6149,7 +6162,7 @@ function viewChat(){
 
   out += '<section class="chat-panel">' +
     '<div class="chat-head"><div class="tutor-face">🧑‍🏫</div>' +
-      '<div class="grow"><div class="ch-t">Emma · 원어민 튜터</div><div class="ch-s">' + esc(sc.id === 'free' ? '자유 대화' : sc.place) + '</div></div>' +
+      '<div class="grow"><div class="ch-t">Emma · 원어민 튜터</div><div class="ch-s">' + esc(sc.id === 'free' ? '자유 대화' : sc.place) + ' · ' + engineName(S.cfg.engine) + '</div></div>' +
       '<span class="pill">' + esc(lv.short) + '</span>' +
       '<button class="icon-btn" data-act="chat-restart" aria-label="대화 다시 시작">' + ic('refresh') + '</button>' +
     '</div>' +
