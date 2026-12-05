@@ -109,17 +109,6 @@ svg{display:block}
 .hint svg{width:16px;height:16px;flex:none;color:#ff9a63}
 body.editing .hint{display:flex}
 
-/* ---------- recent ---------- */
-.recent{margin:0 0 20px}
-.recent-head{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--ink-3);text-transform:uppercase}
-.recent-head svg{width:13px;height:13px}
-.recent-list{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
-.recent-list::-webkit-scrollbar{display:none}
-.recent-item{flex:none;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 8px;border-radius:999px;background:rgba(255,255,255,.045);border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--ink-2);transition:.16s}
-.recent-item:hover{background:rgba(255,255,255,.085);color:var(--ink);border-color:var(--line-2)}
-.recent-icon{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:linear-gradient(140deg,var(--c1),var(--c2));flex:none}
-.recent-icon svg{width:13px;height:13px;color:#fff}
-
 /* ---------- 피클 AI 실행 (퀵 런치) ---------- */
 .pk-hero{margin:0 0 16px}
 .pk-card{position:relative;display:flex;align-items:center;gap:13px;width:100%;padding:14px 15px;border-radius:var(--r-lg);text-align:left;overflow:hidden;border:1px solid rgba(16,185,129,.34);
@@ -622,14 +611,6 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
       <span>카드를 <strong>끌어서</strong> 옮기거나 <strong>◀ ▶</strong>로 순서를 바꾸세요. <strong>✎</strong> 로 이름·아이콘을 고칠 수 있고, 바뀐 순서는 이 기기에 자동 저장됩니다.</span>
     </div>
 
-    <section class="recent" id="recent" hidden>
-      <div class="recent-head">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.6V12l3.1 1.9"/></svg>
-        최근 실행
-      </div>
-      <div class="recent-list" id="recentList"></div>
-    </section>
-
     <div class="grid" id="grid" aria-label="피클 사이트 목록"></div>
 
     <footer class="foot">
@@ -661,10 +642,6 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
   <div class="pop-row">
     <div><span class="lbl">새 탭에서 열기</span><span class="sub">끄면 지금 창에서 이동합니다</span></div>
     <button type="button" class="switch on" id="newTabSwitch" role="switch" aria-checked="true" aria-label="새 탭에서 열기"></button>
-  </div>
-  <div class="pop-row">
-    <div><span class="lbl">최근 실행 표시</span><span class="sub">최근 연 사이트 5개를 위에 모아 보기</span></div>
-    <button type="button" class="switch on" id="recentSwitch" role="switch" aria-checked="true" aria-label="최근 실행 표시"></button>
   </div>
   <div class="pop-foot">
     <span class="pop-note" id="storageNote">저장된 사이트 0개</span>
@@ -906,7 +883,8 @@ body.sheet-open .toast.show{transform:translate(-50%,0)}
    ============================================================ */
 var GH_USER = 'sogic8-web';
 var HUB_URL = 'https://sogic8-web.github.io/pickle-pc/hub/';
-var K = { apps:'pickleHub.apps.v1', prefs:'pickleHub.prefs.v1', recent:'pickleHub.recent.v1' };
+var K = { apps:'pickleHub.apps.v1', prefs:'pickleHub.prefs.v1' };
+var LEGACY_RECENT_KEY = 'pickleHub.recent.v1';
 
 var GLYPHS = {
   terminal:'<path d="M4 5.6h16a1.6 1.6 0 0 1 1.6 1.6v9.6a1.6 1.6 0 0 1-1.6 1.6H4a1.6 1.6 0 0 1-1.6-1.6V7.2A1.6 1.6 0 0 1 4 5.6Z"/><path d="m6.8 9.8 2.6 2.4-2.6 2.4"/><path d="M12.6 14.6h4.6"/>',
@@ -944,8 +922,7 @@ var DEFAULT_APPS = [
    1. 상태
    ============================================================ */
 var apps = [];
-var prefs = { newTab:true, showRecent:true };
-var recent = [];
+var prefs = { newTab:true };
 var query = '';
 var activeCat = 'all';
 var editing = false;
@@ -1020,14 +997,12 @@ function loadState(){
   var p = read(K.prefs);
   if(p && typeof p === 'object'){
     prefs.newTab = p.newTab !== false;
-    prefs.showRecent = p.showRecent !== false;
   }
-  var r = read(K.recent);
-  if(Array.isArray(r)) recent = r.filter(function(x){ return typeof x === 'string'; }).slice(0,8);
+  // 「최근 실행」 기능을 없애면서 남은 예전 저장값을 정리한다(없어도 무해)
+  try{ localStorage.removeItem(LEGACY_RECENT_KEY); }catch(e){}
 }
 function saveApps(){ store(K.apps, apps); localChange(); }
 function savePrefs(){ store(K.prefs, prefs); }
-function saveRecent(){ store(K.recent, recent); }
 
 /* ============================================================
    2. 뷰
@@ -1055,7 +1030,6 @@ function render(){
   var n = visibleApps().length;
   $('#countLabel').textContent = n + '개';
   $('#storageNote').textContent = '저장된 사이트 ' + n + '개';
-  renderRecent();
   renderChips();
   renderGrid();
 }
@@ -1069,18 +1043,6 @@ function renderChips(){
     html += '<button type="button" class="chip' + (activeCat === c ? ' is-on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + ' <em>' + count + '</em></button>';
   });
   $('#chips').innerHTML = html;
-}
-
-function renderRecent(){
-  var wrap = $('#recent');
-  var items = recent.map(function(id){ return apps.find(function(a){ return a.id === id; }); })
-                    .filter(function(a){ return a && !a.hidden; }).slice(0,5);
-  if(!prefs.showRecent || !items.length){ wrap.hidden = true; return; }
-  wrap.hidden = false;
-  $('#recentList').innerHTML = items.map(function(a){
-    return '<a class="recent-item" href="' + esc(a.url) + '" data-id="' + esc(a.id) + '" style="--c1:' + a.c1 + ';--c2:' + a.c2 + '" title="' + esc(a.name) + '">' +
-      '<span class="recent-icon">' + glyphSvg(a.glyph) + '</span>' + esc(a.name) + '</a>';
-  }).join('');
 }
 
 function tileHTML(a, i){
@@ -1138,17 +1100,11 @@ function updateMoveButtons(){
 }
 
 /* ============================================================
-   3. 동작: 열기 / 최근
+   3. 동작: 열기
    ============================================================ */
-function recordRecent(id){
-  recent = [id].concat(recent.filter(function(x){ return x !== id; })).slice(0,8);
-  saveRecent();
-  renderRecent();
-}
 function openApp(id, ev){
   var a = apps.find(function(x){ return x.id === id; });
   if(!a) return;
-  recordRecent(a.id);
   if(ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey)) return; // 브라우저 기본 동작 유지
   if(prefs.newTab){ window.open(a.url, '_blank', 'noopener'); }
   else { window.location.href = a.url; }
@@ -1688,8 +1644,6 @@ function closeSettings(){ toggleSettings(false); }
 function syncPrefsUI(){
   $('#newTabSwitch').classList.toggle('on', prefs.newTab);
   $('#newTabSwitch').setAttribute('aria-checked', String(prefs.newTab));
-  $('#recentSwitch').classList.toggle('on', prefs.showRecent);
-  $('#recentSwitch').setAttribute('aria-checked', String(prefs.showRecent));
 }
 
 /* ============================================================
@@ -3049,13 +3003,6 @@ function bind(){
     if(e.key === 'ArrowRight'){ e.preventDefault(); moveApp(tile.dataset.id, 1); focusTile(tile.dataset.id); }
   });
 
-  $('#recentList').addEventListener('click', function(e){
-    var item = e.target.closest('.recent-item');
-    if(!item) return;
-    e.preventDefault();
-    openApp(item.dataset.id, e);
-  });
-
   $('#editBtn').addEventListener('click', function(){ setEditing(!editing); });
   $('#addBtn').addEventListener('click', openAddSheet);
   $('#pkLaunchBtn').addEventListener('click', pkLaunch);
@@ -3065,14 +3012,10 @@ function bind(){
     prefs.newTab = !prefs.newTab; savePrefs(); syncPrefsUI();
     toast(prefs.newTab ? '새 탭에서 엽니다' : '지금 창에서 엽니다');
   });
-  $('#recentSwitch').addEventListener('click', function(){
-    prefs.showRecent = !prefs.showRecent; savePrefs(); syncPrefsUI(); renderRecent();
-  });
   $('#resetBtn').addEventListener('click', function(){
     if(!window.confirm('목록을 처음 6개 상태로 되돌릴까요? 추가·편집한 내용은 사라집니다.')) return;
     try{ localStorage.removeItem(K.apps); }catch(e){}
     apps = DEFAULT_APPS.map(function(a){ return Object.assign({}, a); });
-    recent = []; saveRecent();
     saveApps(); render(); closeSettings();
     toast('기본 목록으로 되돌렸습니다');
   });
