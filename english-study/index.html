@@ -2310,7 +2310,12 @@ function msgHTML(m, idx){
 function paintMsgs(){
   var box = $('#msgs'); if(!box) return;
   box.innerHTML = S.msgs.map(msgHTML).join('') + (S.chatBusy ? typingHTML() : '');
-  box.scrollTop = (S.msgs.length > 1 || S.chatBusy) ? box.scrollHeight + 200 : 0;
+  if(S.msgs.length <= 1 && !S.chatBusy){ box.scrollTop = 0; return; }
+  var last = box.lastElementChild;
+  if(!last){ return; }
+  if(S.chatBusy){ box.scrollTop = box.scrollHeight; return; }
+  // 새 메시지의 '맨 위'가 보이도록 — 코칭·추천 답변이 아래에 이어집니다
+  box.scrollTop += Math.round(last.getBoundingClientRect().top - box.getBoundingClientRect().top) - 4;
 }
 
 /* ---------------- 내장 연습 엔진 ---------------- */
@@ -2331,6 +2336,9 @@ function evaluateReply(text, turn){
   }
   if(hit > 0 && words.length >= 2){
     var head = lv === 1 ? '좋아요! 아주 잘 통했어요. ' : lv === 2 ? '좋아요, 잘 통했습니다. ' : lv === 3 ? '좋아요. 자연스러워요. ' : '좋아요. ';
+    if(normalize(better) === normalize(raw) || normalize(chip) === normalize(raw)){
+      return { kind:'good', text: head + '원어민이 쓰는 표현 그대로예요. 이 문장을 입에 붙여 두세요.' };
+    }
     var tail = lv >= 4 ? ' 원어민은 <b>' + esc(better) + '</b> 처럼 말합니다.' : ' 조금 더 원어민답게는 <b>' + esc(better) + '</b> 라고 합니다.';
     return { kind:'good', text: head + tail };
   }
