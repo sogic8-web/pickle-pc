@@ -2399,6 +2399,7 @@ function errText(e){
   if(e.name === 'AbortError' || /aborted/i.test(e.message || '')) return 'AI 응답이 너무 늦어 연결을 끊었습니다. 잠시 후 다시 시도해 주세요.';
   if(e.status === 401 || e.status === 403) return 'API 키가 올바르지 않거나 권한이 없습니다(' + e.status + '). 설정에서 키를 다시 확인해 주세요.';
   if(e.status === 404) return '모델을 찾지 못했습니다(404). 모델 칸을 비우고 다시 시도하면 쓸 수 있는 모델을 자동으로 찾습니다.';
+  if(e.status === 204) return '모델이 빈 응답을 보냈습니다(204). 모델 칸을 비우고 다시 시도해 주세요.';
   if(e.status === 400) return '요청을 처리하지 못했습니다(400). 모델 이름을 확인해 주세요.';
   if(e.status === 429){
     if(e.eng === 'groq') return /per day|daily|rpd/i.test(e.detail) ? 'Groq 무료 하루 한도(1,000회)를 다 썼습니다(429). 내일 다시 쓰거나 다른 엔진 키를 넣어 주세요.' : 'Groq 분당 요청 한도에 걸렸습니다(429). 10~20초 뒤 다시 시도해 주세요.';
@@ -2444,18 +2445,42 @@ function groqOnce(key, model, messages, opt){
     });
   });
 }
+function groqTry(key, model, messages, opt){
+  return groqOnce(key, model, messages, opt).catch(function(err){
+    if(err && err.status === 400 && opt.json) return groqOnce(key, model, messages, Object.assign({}, opt, { json:false }));
+    throw err;
+  });
+}
+/* 폴백 순서: 204(빈 응답)면 추론 모델을 뒤로 미루고 llama 계열 일반 대화 모델을 앞에 둡니다 */
+function groqFallbackOrder(list, model, preferChat){
+  var seen = {};
+  var all = [];
+  (list || []).concat(GROQ_CANDIDATES).forEach(function(m){
+    if(!m || seen[m]) return;
+    seen[m] = 1; all.push(m);
+  });
+  var reasoning = /gpt-oss|qwen|thinking|reason/i;
+  var pool;
+  if(preferChat){
+    pool = all.filter(function(m){ return !reasoning.test(m); }).concat(all.filter(function(m){ return reasoning.test(m); }));
+  } else {
+    pool = GROQ_CANDIDATES.filter(function(m){ return all.indexOf(m) >= 0; })
+      .concat(all.filter(function(m){ return GROQ_CANDIDATES.indexOf(m) < 0; }));
+  }
+  return pool.filter(function(m){ return m !== model; });
+}
 function runGroq(key, messages, opt){
   opt = opt || {};
   var model = (S.cfg.models.groq || '').trim() || GROQ_DEFAULT;
-  return groqOnce(key, model, messages, opt).catch(function(e){
-    if(e.status === 400 && opt.json){ return groqOnce(key, model, messages, Object.assign({}, opt, { json:false })); }
-    if(e.status !== 404) throw e;
-    return listGroqModels(key).then(function(list){
-      var tries = list.concat(GROQ_CANDIDATES).filter(function(m, i, a){ return m && m !== model && a.indexOf(m) === i; });
+  return groqTry(key, model, messages, opt).catch(function(e){
+    if(e.status !== 404 && e.status !== 204) throw e;
+    var preferChat = e.status === 204;
+    return listGroqModels(key).catch(function(){ return []; }).then(function(list){
+      var tries = groqFallbackOrder(list, model, preferChat);
       var chain = Promise.reject(e);
       tries.slice(0, 4).forEach(function(m){
         chain = chain.catch(function(){
-          return groqOnce(key, m, messages, opt).then(function(out){
+          return groqTry(key, m, messages, opt).then(function(out){
             S.cfg.models.groq = m; saveCfg();
             return out;
           });
@@ -2594,9 +2619,9 @@ function callAI(){
   var key = (S.cfg.keys[eng] || '').trim();
   if(!key) return Promise.reject(apiErr(0, 'no key', eng));
   var messages = [ { role:'system', content: aiSystem() } ].concat(aiHistory());
-  var p = eng === 'groq' ? runGroq(key, messages, { json:true, maxTokens:700 })
-        : eng === 'gemini' ? runGemini(key, messages, { maxTokens:900 })
-        : runOpenAI(key, messages, { json:true, maxTokens:700 });
+  var p = eng === 'groq' ? runGroq(key, messages, { json:true, maxTokens:1400 })
+        : eng === 'gemini' ? runGemini(key, messages, { maxTokens:1400 })
+        : runOpenAI(key, messages, { json:true, maxTokens:1400 });
   return p.then(function(out){ return parseAI(out.text); });
 }
 
@@ -2741,7 +2766,7 @@ function viewSettings(){
       '<div class="hint">' + (eng === 'groq' ? 'console.groq.com/keys 에서 무료 발급 (카드 불필요)' : eng === 'gemini' ? 'aistudio.google.com/apikey 에서 발급' : 'platform.openai.com/api-keys 에서 발급 · ChatGPT 구독과 별도 과금') + '</div></div>';
     out += '<div class="field"><label for="aiModel">모델 (비워두면 자동)</label>' +
       '<input class="input" id="aiModel" type="text" data-cfg="models.' + eng + '" value="' + esc(model) + '" placeholder="' + (eng === 'groq' ? GROQ_DEFAULT : eng === 'gemini' ? GEMINI_DEFAULT : OPENAI_DEFAULT) + '" autocomplete="off" spellcheck="false">' +
-      '<div class="hint">모델이 없거나 지원이 끝났으면(404) 쓸 수 있는 모델을 자동으로 찾아 다시 시도합니다.</div></div>';
+      '<div class="hint">모델이 없거나(404) 빈 응답이 오면(204) 쓸 수 있는 다른 모델을 자동으로 찾아 다시 시도합니다.</div></div>';
     out += '<div class="row" style="gap:8px"><button class="btn btn-primary btn-sm" data-act="test">' + ic('link') + '연결 테스트</button>' +
       '<span class="tiny muted">키는 이 기기(localStorage)에만 저장됩니다.</span></div>';
   }
@@ -2814,24 +2839,28 @@ function testEngine(){
   if(eng === 'builtin'){ setEngineTest('ok', '내장 연습 모드는 API 키 없이 바로 동작합니다. 지금 대화 탭에서 7개 상황을 연습할 수 있어요.'); return; }
   var key = (S.cfg.keys[eng] || '').trim();
   if(!key){ setEngineTest('err', 'API 키를 먼저 입력해 주세요.'); toast('API 키를 입력해 주세요.', 'err'); return; }
+  if(/^(ghp_|github_pat_)/i.test(key)){
+    setEngineTest('err', "입력하신 키는 GitHub 토큰입니다. 아래 '폰·태블릿 동기화' 칸에 넣어 주세요.");
+    toast('GitHub 토큰은 동기화 칸에 넣어 주세요.', 'err'); return;
+  }
   setEngineTest('load', engineName(eng) + ' 연결을 확인하는 중…');
   var probe = [ { role:'system', content:'You are a connection test. Reply with the single word: OK' },
                 { role:'user', content:'ping' } ];
   var p;
   if(eng === 'groq'){
     p = listGroqModels(key).then(function(list){
-      return runGroq(key, probe, { temperature:0, maxTokens:12 }).then(function(out){
+      return runGroq(key, probe, { temperature:0, maxTokens:256 }).then(function(out){
         return { model: out.model, n: list.length, reply: out.text.trim().slice(0,20) };
       });
     });
   } else if(eng === 'gemini'){
     p = listGeminiModels(key).then(function(list){
-      return runGemini(key, probe, { temperature:0, maxTokens:16 }).then(function(out){
+      return runGemini(key, probe, { temperature:0, maxTokens:256 }).then(function(out){
         return { model: out.model, n: list.length, reply: out.text.trim().slice(0,20) };
       });
     });
   } else {
-    p = runOpenAI(key, probe, { temperature:0, maxTokens:12 }).then(function(out){
+    p = runOpenAI(key, probe, { temperature:0, maxTokens:256 }).then(function(out){
       return { model: out.model, n: 0, reply: out.text.trim().slice(0,20) };
     });
   }
