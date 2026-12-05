@@ -372,6 +372,28 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .chat-head .ch-t{font-size:13px;font-weight:800;letter-spacing:-.02em;line-height:1.3}
 .chat-head .ch-s{font-size:10.5px;color:var(--muted);font-weight:700}
 .chat-head .pill{margin-left:auto}
+/* 음성 모드 컨트롤 — 🔊 자동 읽기 · 🔄 연속 회화 · ⏹️ 멈춤 */
+.chat-ctrl{
+  display:flex;align-items:center;gap:6px;padding:7px 11px;background:#fff;border-bottom:1px solid var(--line-2);
+}
+.ctog{
+  display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;
+  background:#f5f6fc;border:1px solid var(--line);font-size:11px;font-weight:800;color:#7c829a;
+  letter-spacing:-.01em;transition:.15s ease;white-space:nowrap;
+}
+.ctog .ctg-emo{font-size:12.5px;line-height:1;filter:grayscale(1);opacity:.7}
+.ctog.on{background:linear-gradient(135deg,#efeaff,#e2dbff);border-color:#cfc4ff;color:#3f36bd}
+.ctog.on .ctg-emo{filter:none;opacity:1}
+.ctog:active{transform:scale(.97)}
+.cstop{
+  margin-left:auto;display:none;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:999px;
+  background:#fff0ee;border:1px solid #f6cfc7;color:#c8381f;font-size:11px;font-weight:900;white-space:nowrap;
+}
+.cstop.show{display:inline-flex;animation:pop .2s ease both}
+.cstop:active{transform:scale(.97)}
+body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
+@keyframes talkGlow{0%,100%{box-shadow:0 0 0 0 rgba(93,80,240,.22)}50%{box-shadow:0 0 0 7px rgba(93,80,240,0)}}
+.mic-big.wait{opacity:.62}
 .icon-btn{
   width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#f5f6fc;border:1px solid var(--line);
 }
@@ -5179,7 +5201,8 @@ var TOKEN_KEY = 'picklePc.token.v1';
 var GH_OWNER = 'sogic8-web', GH_REPO = 'pickle-workspace', GH_BRANCH = 'main';
 var GH_PATH = 'english-study/state.json';
 var SCHEMA = 'pickle.english.state.v1';
-var APP_VER = '1.2.0';
+var APP_VER = '1.3.0';
+var CFG_VER = 2;          /* 2: 자동 읽기·연속 회화 기본 ON (이전 설정은 켜진 것으로 옮깁니다) */
 
 var LEVELS = [
   { n:1, emo:'🌱', name:'완전 왕초보', short:'Lv.1 왕초보',
@@ -5200,7 +5223,8 @@ var S = {
   stepOpen:{1:true,2:false,3:false,4:false,5:false},
   data:{ progress:{}, phrases:[], level:1, scenario:'cafe', lastLesson:'', chatTurns:0, days:[] },
   cfg:{ engine:'builtin', keys:{groq:'',gemini:'',openai:''}, models:{groq:'',gemini:'',openai:''},
-        token:'', sync:true, rate:1, autoSpeak:false, showKo:true },
+        token:'', sync:true, rate:1, autoSpeak:true, continuousTalk:true, showKo:true, cfgVer:CFG_VER },
+  speaking:false,
   msgs:[], chatBusy:false, turnIdx:0, chatDone:false,
   quiz:{}, orderWords:{},
   recog:null, rec:false, recBase:'',
@@ -5278,6 +5302,7 @@ function loadAll(){
     days: Array.isArray(d.days) ? d.days : [],
     updatedAt: d.updatedAt || ''
   };
+  var legacyCfg = !c.cfgVer;      /* 이전 버전 설정: 사용자가 직접 끈 적이 없으므로 자동 읽기·연속 회화를 켭니다 */
   S.cfg = {
     engine: ['builtin','groq','gemini','openai'].indexOf(c.engine) >= 0 ? c.engine : 'builtin',
     keys: Object.assign({ groq:'', gemini:'', openai:'' }, c.keys || {}),
@@ -5285,9 +5310,12 @@ function loadAll(){
     token: c.token || '',
     sync: c.sync !== false,
     rate: c.rate === 0.75 ? 0.75 : 1,
-    autoSpeak: !!c.autoSpeak,
-    showKo: c.showKo !== false
+    autoSpeak: legacyCfg ? true : c.autoSpeak !== false,
+    continuousTalk: legacyCfg ? true : c.continuousTalk !== false,
+    showKo: c.showKo !== false,
+    cfgVer: CFG_VER
   };
+  if(legacyCfg) store(LS_CFG, S.cfg);
   if(!S.cfg.token){
     try{ var t = localStorage.getItem(TOKEN_KEY); if(t) S.cfg.token = String(t).trim(); }catch(e){}
   }
@@ -5332,12 +5360,100 @@ function pickVoice(rate){
     return en[0];
   }catch(e){ return null; }
 }
+/* ---- 자동 읽기: 여러 문장을 순서대로(답변 → 잠깐 쉼 → 질문) ---- */
+var SPK = { id:0, gapT:null, safetyT:null, active:false, done:null };
+var SPK_GAP_MS = 280;            /* 답변과 질문 사이 잠깐 쉼 */
+function ssSynth(){ try{ return window.speechSynthesis || null; }catch(e){ return null; } }
+function isSpeaking(){
+  if(SPK.active) return true;
+  var ss = ssSynth();
+  try{ return !!(ss && ss.speaking); }catch(e){ return false; }
+}
+function spkClear(){ clearTimeout(SPK.gapT); clearTimeout(SPK.safetyT); SPK.gapT = null; SPK.safetyT = null; }
+/* Lv.1은 0.85배속으로 천천히, Lv.2~4는 설정 속도 */
+function spkRate(){
+  if(clamp(S.data.level, 1, 4) === 1) return 0.85;
+  return S.cfg.rate === 0.75 ? 0.8 : 1;
+}
+function paintSpeakUI(){
+  var listening = false;
+  try{ listening = !!(typeof REC !== 'undefined' && REC && REC.on); }catch(e){}
+  var on = isSpeaking();
+  S.speaking = on;
+  document.body.classList.toggle('tts-on', on);
+  var stop = $('#stopSpeakBtn');
+  if(stop) stop.classList.toggle('show', on || listening);
+  var mic = $('#micBtn');
+  if(mic) mic.classList.toggle('wait', on && !listening);
+}
+function stopSpeak(){
+  SPK.id++; spkClear(); SPK.active = false; SPK.done = null;
+  var ss = ssSynth();
+  try{ if(ss) ss.cancel(); }catch(e){}
+  paintSpeakUI();
+}
+/* 문장 배열을 차례로 읽고, 모두 끝나면 onDone(ok)을 한 번 부릅니다. */
+function speakSeq(list, onDone){
+  var ss = ssSynth();
+  var parts = (list || []).map(function(t){ return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  if(!ss){
+    toast('이 브라우저는 음성 읽기를 지원하지 않습니다. 크롬이나 엣지를 사용해 주세요.', 'err');
+    if(onDone) onDone(false);
+    return;
+  }
+  if(!parts.length){ if(onDone) onDone(false); return; }
+  var my = ++SPK.id;
+  spkClear();
+  SPK.active = true; SPK.done = onDone || null;
+  var rate = spkRate(), idx = 0;
+  var v = voiceCache || (voiceCache = pickVoice());
+  function finish(ok){
+    if(my !== SPK.id) return;
+    var cb = SPK.done;
+    SPK.id++;                       /* 늦게 도착하는 onend 무시 */
+    spkClear(); SPK.active = false; SPK.done = null;
+    paintSpeakUI();
+    if(cb) cb(ok !== false);
+  }
+  function step(){
+    if(my !== SPK.id) return;
+    if(idx >= parts.length){ finish(true); return; }
+    var text = parts[idx++];
+    var u;
+    try{ u = new SpeechSynthesisUtterance(text); }catch(e){ finish(false); return; }
+    u.lang = 'en-US';
+    u.rate = rate;
+    if(v) u.voice = v;
+    var moved = false;
+    function next(){
+      if(moved || my !== SPK.id) return;
+      moved = true;
+      clearTimeout(SPK.safetyT); SPK.safetyT = null;
+      if(idx >= parts.length){ finish(true); return; }
+      SPK.gapT = setTimeout(step, SPK_GAP_MS);
+    }
+    u.onend = next;
+    u.onerror = next;
+    /* 모바일에서 utterance.onend가 누락되는 경우를 대비한 안전 타이머 */
+    var est = Math.max(1500, Math.round(text.length * 105 / Math.max(0.5, rate)) + 1100);
+    SPK.safetyT = setTimeout(function(){
+      if(my !== SPK.id) return;
+      try{ ss.cancel(); }catch(e){}
+      next();
+    }, est);
+    try{ ss.speak(u); }catch(e){ next(); }
+  }
+  try{ ss.cancel(); }catch(e){}
+  paintSpeakUI();
+  step();
+}
 function speak(text, slow, btn){
-  if(!('speechSynthesis' in window)){
+  var ss = ssSynth();
+  if(!ss){
     toast('이 브라우저는 음성 읽기를 지원하지 않습니다. 크롬이나 엣지를 사용해 주세요.', 'err'); return;
   }
+  stopSpeak();                     /* 자동 읽기 중이면 먼저 멈춥니다 */
   try{
-    window.speechSynthesis.cancel();
     var u = new SpeechSynthesisUtterance(String(text || ''));
     u.lang = 'en-US';
     u.rate = slow ? 0.75 : (S.cfg.rate === 0.75 ? 0.8 : 1);
@@ -5346,7 +5462,7 @@ function speak(text, slow, btn){
     var card = btn ? btn.closest('.ex, .bubble, .ph-card, .card') : null;
     if(card) card.classList.add('playing');
     u.onend = u.onerror = function(){ if(card) card.classList.remove('playing'); };
-    window.speechSynthesis.speak(u);
+    ss.speak(u);
   }catch(e){ toast('음성을 재생하지 못했습니다.', 'err'); }
 }
 if('speechSynthesis' in window){
@@ -5359,6 +5475,10 @@ function route(){
   var h = String(location.hash || '').replace(/^#\/?/, '');
   var parts = h.split('/');
   if(typeof REC !== 'undefined' && REC.on && parts[0] !== 'chat'){ stopRec(); }
+  if(parts[0] !== 'chat'){
+    if(typeof CONT !== 'undefined' && CONT) clearTimeout(CONT.startT);
+    stopSpeak();
+  }
   if(parts[0] === 'lesson' && parts[1]){
     S.tab = 'learn'; S.openLesson = parts[1];
   } else if(['learn','chat','phrases','settings'].indexOf(parts[0]) >= 0){
@@ -5805,7 +5925,7 @@ document.addEventListener('click', function(e){
   if(act === 'all-say'){
     var l = lessonById(el.getAttribute('data-id'));
     if(l && 'speechSynthesis' in window){
-      window.speechSynthesis.cancel();
+      stopSpeak();
       l.examples.forEach(function(ex){
         var u = new SpeechSynthesisUtterance(stripTags(ex.en));
         u.lang = 'en-US'; u.rate = S.cfg.rate === 0.75 ? 0.8 : 0.95;
@@ -5936,6 +6056,11 @@ function viewChat(){
       '<span class="pill">' + esc(lv.short) + '</span>' +
       '<button class="icon-btn" data-act="chat-restart" aria-label="대화 다시 시작">' + ic('refresh') + '</button>' +
     '</div>' +
+    '<div class="chat-ctrl" role="group" aria-label="음성 모드">' +
+      '<button class="ctog' + (S.cfg.autoSpeak ? ' on' : '') + '" data-act="vtog" data-k="autoSpeak" aria-pressed="' + (S.cfg.autoSpeak ? 'true' : 'false') + '" title="AI 답변을 영어로 자동 읽기"><span class="ctg-emo" aria-hidden="true">🔊</span><span class="ctg-tx">자동 읽기</span></button>' +
+      '<button class="ctog' + (S.cfg.continuousTalk ? ' on' : '') + '" data-act="vtog" data-k="continuousTalk" aria-pressed="' + (S.cfg.continuousTalk ? 'true' : 'false') + '" title="AI 말이 끝나면 마이크 자동 켜짐"><span class="ctg-emo" aria-hidden="true">🔄</span><span class="ctg-tx">연속 회화</span></button>' +
+      '<button class="cstop" id="stopSpeakBtn" data-act="voice-stop" aria-label="음성 재생과 연속 대화 멈춤"><span aria-hidden="true">⏹️</span>멈춤</button>' +
+    '</div>' +
     '<div class="msgs" id="msgs"></div>' +
     '<div class="mode-note">' +
       (S.cfg.engine === 'builtin'
@@ -5945,7 +6070,7 @@ function viewChat(){
     '<div class="composer">' +
       '<button class="mic-big" id="micBtn" type="button" aria-label="음성으로 말하기">' +
         '<span class="mb-ico" aria-hidden="true">🎙️</span>' +
-        '<span class="mb-txt"><b class="mt">말하기</b><i class="mb-sub">누르고 영어로 말하면 자동으로 전송됩니다</i></span>' +
+        '<span class="mb-txt"><b class="mt">말하기</b><i class="mb-sub">' + (S.cfg.continuousTalk ? '누르면 마이크가 켜지고, AI와 영어로 계속 대화합니다' : '누르고 영어로 말하면 자동으로 전송됩니다') + '</i></span>' +
       '</button>' +
       '<div class="composer-in">' +
       '<textarea id="chatInput" rows="1" placeholder="영어로 답해 보세요" autocomplete="off" spellcheck="false"></textarea>' +
@@ -5991,6 +6116,9 @@ function openingMsg(turn){
   };
 }
 function startChat(){
+  stopSpeak();
+  clearTimeout(CONT.startT); CONT.tries = 0;
+  if(typeof REC !== 'undefined' && REC.on) stopRec();
   S.msgs = []; S.chatDone = false; S.chatBusy = false;
   ensureChat();
   render();
@@ -6433,11 +6561,57 @@ function callAI(){
 }
 
 /* ---------------- 전송 ---------------- */
+var CONT = { startT:null, tries:0 };   /* 연속 회화 재개 타이머 */
+
+/* 읽어 줄 문장: ② 튜터의 답변 → ③ 이어지는 질문 */
+function replyParts(m){
+  if(!m || m.role !== 'tutor') return [];
+  var say = String(m.say || m.en || '').trim();
+  var q = (m.question && m.question.en) ? String(m.question.en).trim() : '';
+  var out = [];
+  if(say) out.push(say);
+  if(q && normalize(q) !== normalize(say)) out.push(q);
+  return out;
+}
+/* AI 응답을 영어 음성으로 이어서 읽고, 다 읽으면 연속 회화를 이어 갑니다 */
+function autoSpeakMsg(m){
+  var parts = replyParts(m);
+  if(!parts.length) return;
+  if(!S.cfg.autoSpeak){
+    clearTimeout(CONT.startT);
+    CONT.startT = setTimeout(function(){ afterReplySpoken(m); }, 700);
+    return;
+  }
+  speakSeq(parts, function(){ afterReplySpoken(m); });
+}
+/* AI 음성이 완전히 끝난 직후(약 350ms) 마이크를 다시 켭니다 — AI가 말하는 동안은 절대 켜지 않습니다 */
+function afterReplySpoken(m){
+  if(!S.cfg.continuousTalk) return;
+  if(S.tab !== 'chat' || S.chatDone) return;
+  if(!m || !(m.question && m.question.en)) return;   /* 다음 질문이 없으면 이어 갈 대화가 없습니다 */
+  if(!SR_CTOR) return;
+  clearTimeout(CONT.startT);
+  CONT.startT = setTimeout(function(){
+    if(!S.cfg.continuousTalk || S.tab !== 'chat' || REC.on) return;
+    if(isSpeaking()){
+      if((CONT.tries = (CONT.tries || 0) + 1) > 30) return;
+      afterReplySpoken(m);
+      return;
+    }
+    CONT.tries = 0;
+    startRec(true);
+  }, 350);
+}
+
 function sendMsg(textOverride, keepFocus){
   var ta = $('#chatInput');
   if(S.chatBusy) return;
   var text = (textOverride != null ? String(textOverride) : (ta ? ta.value : '')).trim();
   if(!text) return;
+  /* 새로 보내면 진행 중인 음성·듣기를 먼저 멈춥니다(추천 답변을 눌러도 중복 전송이 없도록) */
+  if(typeof REC !== 'undefined' && REC.on) stopRec();
+  stopSpeak();
+  clearTimeout(CONT.startT); CONT.tries = 0;
   if(ta){ ta.value = ''; ta.style.height = 'auto'; if(keepFocus !== false){ try{ ta.focus(); }catch(e){} } }
   S.msgs.push({ role:'user', text: text });
   S.chatBusy = true;
@@ -6448,9 +6622,7 @@ function sendMsg(textOverride, keepFocus){
       S.chatBusy = false;
       builtinReply(text);
       paintMsgs();
-      var last = S.msgs[S.msgs.length - 1];
-      var sp = last && last.question && last.question.en ? last.question.en : (last && last.en) || '';
-      if(S.cfg.autoSpeak && sp) speak(sp, S.data.level === 1, null);
+      autoSpeakMsg(S.msgs[S.msgs.length - 1]);
     }, 480 + Math.random() * 380);
     return;
   }
@@ -6469,9 +6641,8 @@ function sendMsg(textOverride, keepFocus){
       saveData(); markStudy();
     }
     paintMsgs();
-    if(S.cfg.autoSpeak){
-      var sp = data.question_en || data.en;
-      if(sp) speak(sp, S.data.level === 1, null);
+    if(data.en){
+      autoSpeakMsg(S.msgs[S.msgs.length - 1]);
     }
   }).catch(function(e){
     S.chatBusy = false;
@@ -6486,7 +6657,7 @@ function sendMsg(textOverride, keepFocus){
    세션 사이에 겹치거나 포함된 말은 mergeText로 한 번만 남깁니다. */
 var SR_CTOR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 var REC = { on:false, recog:null, segments:[], session:'', sessionFinal:'', timer:null, restartT:null,
-            stopping:false, hadError:false, empties:0, lastSent:'', lastAt:0 };
+            stopping:false, hadError:false, empties:0, lastSent:'', lastAt:0, auto:false, waitN:0 };
 var REC_SILENCE_MS = 2200;
 
 function recWords(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean); }
@@ -6530,11 +6701,15 @@ function setRecUI(on){
   var b = $('#micBtn');
   if(b){
     b.classList.toggle('rec', !!on);
-    var lab = b.querySelector('.mt'); if(lab) lab.textContent = on ? '듣는 중…' : '말하기';
-    var sub = b.querySelector('.mb-sub'); if(sub) sub.textContent = on ? '탭하면 바로 전송합니다' : '누르고 영어로 말하면 자동으로 전송됩니다';
+    var lab = b.querySelector('.mt'); if(lab) lab.textContent = on ? '듣는 중 · 멈추기' : '말하기';
+    var sub = b.querySelector('.mb-sub');
+    if(sub) sub.textContent = on
+      ? '탭하면 지금까지 말한 문장을 바로 보냅니다'
+      : (S.cfg.continuousTalk ? '누르면 마이크가 켜지고, AI와 영어로 계속 대화합니다' : '누르고 영어로 말하면 자동으로 전송됩니다');
   }
   var ta = $('#chatInput');
   if(ta) ta.placeholder = on ? '듣고 있어요… 천천히 말해도 됩니다' : '영어로 답해 보세요';
+  paintSpeakUI();
 }
 function paintRec(){
   var ta = $('#chatInput'); if(!ta) return;
@@ -6550,13 +6725,17 @@ function armSilence(){
 }
 function finishRec(){
   clearTimeout(REC.timer); clearTimeout(REC.restartT);
-  REC.on = false; REC.stopping = false; REC.hadError = false;
+  var wasAuto = REC.auto;
+  REC.on = false; REC.stopping = false; REC.hadError = false; REC.auto = false;
   var text = recText();
   REC.segments = []; REC.session = ''; REC.sessionFinal = ''; REC.empties = 0;
   try{ if(REC.recog) REC.recog.abort(); }catch(e){}
   REC.recog = null;
   setRecUI(false);
-  if(!text){ toast('말소리가 들리지 않았어요. 다시 시도해 주세요.'); return; }
+  if(!text){
+    toast(wasAuto ? '다음 말을 듣지 못했어요. 🎙️ 를 누르면 다시 시작합니다.' : '말소리가 들리지 않았어요. 다시 시도해 주세요.');
+    return;
+  }
   if(text === REC.lastSent && Date.now() - REC.lastAt < 3000) return;
   REC.lastSent = text; REC.lastAt = Date.now();
   var ta = $('#chatInput');
@@ -6564,9 +6743,21 @@ function finishRec(){
   if(S.chatBusy){ toast('들은 문장을 입력창에 넣어 두었어요. 잠시 뒤 보내 주세요.'); return; }
   sendMsg(text, false);
 }
-function startRec(){
-  if(!SR_CTOR){ toast('음성 인식은 안드로이드 크롬 또는 키보드 마이크를 이용해 주세요.', 'err'); return; }
+function startRec(auto){
+  if(!SR_CTOR){ if(!auto) toast('음성 인식은 안드로이드 크롬 또는 키보드 마이크를 이용해 주세요.', 'err'); return; }
   if(REC.on) return;
+  if(isSpeaking()){        /* 에코 차단: AI가 영어로 말하는 동안 마이크를 켜지 않습니다 */
+    if(!auto){
+      toast(S.cfg.continuousTalk ? '튜터가 말을 마치면 자동으로 마이크가 켜집니다.' : '튜터가 영어로 말하는 중이에요. 말을 마치면 다시 눌러 주세요.');
+      return;
+    }
+    if((REC.waitN = (REC.waitN || 0) + 1) > 40) return;
+    clearTimeout(REC.restartT);
+    REC.restartT = setTimeout(function(){ if(!REC.on && !REC.stopping) startRec(true); }, 300);
+    return;
+  }
+  REC.waitN = 0;
+  REC.auto = !!auto;
   REC.on = true; REC.segments = []; REC.session = ''; REC.sessionFinal = '';
   REC.stopping = false; REC.hadError = false; REC.empties = 0;
   var ta = $('#chatInput'); if(ta){ ta.value = ''; ta.style.height = 'auto'; }
@@ -6574,6 +6765,11 @@ function startRec(){
   launchRec();
 }
 function launchRec(){
+  if(isSpeaking()){        /* 아직 재생 중이면 들리지 않도록 잠시 미룹니다 */
+    clearTimeout(REC.restartT);
+    REC.restartT = setTimeout(function(){ if(REC.on && !REC.stopping) launchRec(); }, 300);
+    return;
+  }
   var r;
   try{ r = new SR_CTOR(); }
   catch(e){ REC.on = false; setRecUI(false); toast('음성 인식을 시작하지 못했습니다. 키보드로 입력해 주세요.', 'err'); return; }
@@ -6617,7 +6813,7 @@ function launchRec(){
     if(seg) paintRec();
     if(REC.stopping || REC.hadError){ finishRec(); return; }
     if(!seg){ REC.empties++; }
-    if(REC.empties > 8){ finishRec(); return; }        /* 무음이 이어지면 그만 듣습니다 */
+    if(REC.empties > (REC.auto ? 4 : 8)){ finishRec(); return; }   /* 무음이 이어지면 그만 듣습니다 */
     armSilence();                                       /* 이어 들을 시간을 줍니다 */
     clearTimeout(REC.restartT);
     REC.restartT = setTimeout(function(){
@@ -6629,7 +6825,7 @@ function launchRec(){
 }
 function stopRec(){
   clearTimeout(REC.timer); clearTimeout(REC.restartT);
-  REC.on = false; REC.stopping = false;
+  REC.on = false; REC.stopping = false; REC.auto = false; REC.waitN = 0;
   try{ if(REC.recog) REC.recog.abort(); }catch(e){}
   REC.recog = null;
   REC.segments = []; REC.session = ''; REC.sessionFinal = '';
@@ -6637,7 +6833,13 @@ function stopRec(){
 }
 function toggleMic(){
   if(!SR_CTOR){ toast('음성 인식은 안드로이드 크롬 또는 키보드 마이크를 이용해 주세요.', 'err'); return; }
-  if(!REC.on){ startRec(); return; }
+  if(!REC.on){
+    if(isSpeaking()){      /* AI 음성 중에는 마이크를 켜지 않습니다 (에코 차단) */
+      toast(S.cfg.continuousTalk ? '튜터가 말을 마치면 자동으로 마이크가 켜집니다.' : '튜터가 영어로 말하는 중이에요. 말을 마치면 다시 눌러 주세요.');
+      return;
+    }
+    startRec(false); return;
+  }
   /* 듣는 중에 다시 탭 → 기다리지 않고 바로 전송 */
   REC.stopping = true;
   clearTimeout(REC.timer); clearTimeout(REC.restartT);
@@ -6660,6 +6862,7 @@ function bindChat(){
   if(send) send.addEventListener('click', function(){ sendMsg(); });
   if(mic) mic.addEventListener('click', toggleMic);
   paintMsgs();
+  paintSpeakUI();
 }
 
 /* ============================================================
@@ -6727,8 +6930,10 @@ function viewSettings(){
       '<button class="' + (S.cfg.rate === 1 ? 'on' : '') + '" data-act="rate" data-v="1">보통 (1.0x)</button>' +
       '<button class="' + (S.cfg.rate === 0.75 ? 'on' : '') + '" data-act="rate" data-v="0.75">느리게 (0.75x)</button>' +
     '</div><div class="hint">🐢 버튼은 언제나 0.75배속으로 읽습니다.</div></div>' +
-    '<div class="switch"><div class="sw-txt"><b>AI 답변 자동 읽기</b><span>대화 탭에서 튜터의 영어를 바로 읽어 줍니다</span></div>' +
+    '<div class="switch"><div class="sw-txt"><b>AI 답변 자동 읽기</b><span>튜터의 쉬운 답변 → 이어지는 질문을 영어 음성으로 읽어 줍니다</span></div>' +
       '<button class="sw' + (S.cfg.autoSpeak ? ' on' : '') + '" data-act="toggle" data-k="autoSpeak" aria-label="자동 읽기"></button></div>' +
+    '<div class="switch"><div class="sw-txt"><b>연속 회화</b><span>AI가 영어로 말을 마치면 마이크가 자동으로 다시 켜집니다</span></div>' +
+      '<button class="sw' + (S.cfg.continuousTalk ? ' on' : '') + '" data-act="toggle" data-k="continuousTalk" aria-label="연속 회화"></button></div>' +
     '<div class="switch"><div class="sw-txt"><b>Lv.3·4에서도 한국어 해석 보기</b><span>끄면 영어만 보고 실전처럼 연습합니다</span></div>' +
       '<button class="sw' + (S.cfg.showKo ? ' on' : '') + '" data-act="toggle" data-k="showKo" aria-label="한국어 해석"></button></div>' +
   '</section>';
@@ -6972,11 +7177,35 @@ document.addEventListener('click', function(e){
   if(act === 'sync-push'){ syncPush(false); return; }
   if(act === 'sync-pull'){ syncPull(false); return; }
   if(act === 'sync-check'){ syncCheck(); return; }
+  if(act === 'vtog'){
+    var vk = el.getAttribute('data-k');
+    S.cfg[vk] = !S.cfg[vk];
+    saveCfg();
+    el.classList.toggle('on', !!S.cfg[vk]);
+    el.setAttribute('aria-pressed', S.cfg[vk] ? 'true' : 'false');
+    if(vk === 'autoSpeak' && !S.cfg.autoSpeak) stopSpeak();
+    if(vk === 'continuousTalk' && !S.cfg.continuousTalk) clearTimeout(CONT.startT);
+    paintSpeakUI();
+    toast(vk === 'autoSpeak'
+      ? (S.cfg.autoSpeak ? 'AI 답변과 다음 질문을 영어로 이어서 읽어 줍니다.' : '자동 읽기를 껐습니다.')
+      : (S.cfg.continuousTalk ? '연속 회화를 켰습니다. AI가 말을 마치면 마이크가 다시 켜집니다.' : '연속 회화를 껐습니다. 대화는 말하기 버튼으로 이어 갑니다.'));
+    return;
+  }
+  if(act === 'voice-stop'){
+    clearTimeout(CONT.startT); CONT.tries = 0;
+    stopSpeak();
+    if(typeof REC !== 'undefined' && REC.on) stopRec();
+    paintSpeakUI();
+    toast('음성 재생과 연속 대화를 멈췄습니다.');
+    return;
+  }
   if(act === 'toggle'){
     var k = el.getAttribute('data-k');
     S.cfg[k] = !S.cfg[k];
     el.classList.toggle('on', !!S.cfg[k]);
     saveCfg();
+    if(k === 'autoSpeak' && !S.cfg.autoSpeak) stopSpeak();
+    if(k === 'continuousTalk' && !S.cfg.continuousTalk) clearTimeout(CONT.startT);
     return;
   }
   if(act === 'rate'){
