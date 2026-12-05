@@ -620,6 +620,13 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
   .settings-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   .page{max-width:960px}
   .chat-shell{height:calc(100vh - 104px);overflow:hidden;grid-template-rows:auto auto auto auto minmax(0,1fr)}
+  /* 데스크톱에서는 🎙️ 말하기를 입력창 옆으로 붙여 대화 영역을 넓힙니다 */
+  .composer{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+  .mic-big{width:auto;flex:0 0 auto;height:44px;margin:0;padding:0 14px;gap:8px;border-radius:12px}
+  .mic-big .mb-sub{display:none}
+  .mic-big .mt{font-size:13.5px}
+  .composer-in{flex:1 1 320px}
+  .composer-hint{flex:1 1 100%}
   .chat-panel{flex:1;min-height:0;display:flex;flex-direction:column}
   .msgs{flex:1;min-height:0;max-height:none}
   .msg-tutor .bubble{max-width:min(620px,calc(100% - 40px))}
