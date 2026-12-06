@@ -400,6 +400,7 @@ svg.chart{display:block;width:100%;height:210px;overflow:visible}
   .main{padding:12px 11px 96px}
   .mode-toggle{grid-template-columns:1fr}
   .chips button{flex:1 1 27%}
+  #live-capChips button{flex:1 1 0;min-width:0;padding:7px 5px;font-size:11.5px}
   .status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .amount-input{padding:6px 12px}
   .amount-input input{font-size:22px}
@@ -426,6 +427,14 @@ svg.chart{display:block;width:100%;height:210px;overflow:visible}
 .cap-input.readonly input{color:var(--text)}
 .cap-input input[type=number]::-webkit-outer-spin-button,.cap-input input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .cap-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--muted);font-weight:700}
+.cap-info{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.cap-info .cp-sep{color:var(--muted2)}
+.cap-info .cap-lock{margin-left:auto;color:var(--warn);font-weight:800}
+.cap-meta .cap-run{color:var(--warn)}
+.cap-meta .cap-warn{flex:1 1 100%;color:var(--warn);font-weight:800}
+.cap-input.locked{opacity:.72;border-color:var(--line)}
+.cap-input.locked input{color:var(--muted)}
+.chips button:disabled{opacity:.45;cursor:not-allowed}
 .ctrl-actions{display:flex;flex-direction:column;gap:8px;justify-content:space-between}
 .btn-main{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;padding:16px 14px;border-radius:14px;font-size:16.5px;font-weight:900;color:#fff;background:linear-gradient(140deg,#ff9a45,#ff5a1f 70%);box-shadow:0 16px 32px -16px rgba(255,106,43,.9),inset 0 1px 0 rgba(255,255,255,.22);transition:filter .15s,transform .1s}
 .btn-main:hover{filter:brightness(1.06)}
@@ -817,9 +826,9 @@ details.relay-code[open]{padding-bottom:12px}
                   <div class="help">이 브라우저(localStorage)에만 저장되고 외부 서버로 전송되지 않습니다.</div>
                 </div>
                 <div class="field">
-                  <label for="inpLiveCapital">실전 운영금액</label>
+                  <label for="inpLiveCapital">실전 운영금액 <span class="opt" id="inpLiveCapProf">🛡️ 안전형</span></label>
                   <div class="input-wrap"><input id="inpLiveCapital" type="number" inputmode="numeric" min="0" step="100000" value="3000000"><span class="unit">원</span></div>
-                  <div class="help">계좌 예수금 중 자동매매에 쓸 금액</div>
+                  <div class="help" id="liveCapHelp">지금 실전매매 성향의 금액입니다 — 실전매매 화면에서 🛡️/🔥를 바꾸면 그 성향 금액으로 바뀝니다.</div>
                 </div>
                 <div class="field">
                   <label for="inpDart">OpenDART API 키 <span class="opt">선택</span></label>
@@ -933,7 +942,7 @@ python trader.py --serve</div>
               </div>
               <div class="kv" style="margin-top:10px"><span class="l">저장 위치</span><span class="v" id="syncPath" style="font-size:11.5px;font-weight:700">sogic8-web/pickle-workspace</span></div>
               <div class="kv"><span class="l">마지막 동기화</span><span class="v" id="syncLast">아직</span></div>
-              <div class="kv"><span class="l">동기화 대상</span><span class="v" style="max-width:64%;white-space:normal;font-weight:700">가상매매 잔고·보유·거래내역·오늘의 AI 선정·성향별 설정</span></div>
+              <div class="kv"><span class="l">동기화 대상</span><span class="v" style="max-width:64%;white-space:normal;font-weight:700">가상매매 잔고·보유·거래내역·오늘의 AI 선정·성향별 설정 · 실전 성향별 운영금액</span></div>
               <div class="notice warn" style="margin-top:11px"><div><b>안전</b> — 한국투자증권 App Key·App Secret·계좌번호는 저장소에 올리지 않습니다. 이 기기 브라우저에만 남습니다.</div></div>
             </div>
           </div>
@@ -1549,6 +1558,57 @@ python trader.py --serve</div>
   function profCriteria(p) { return (S.profiles && S.profiles[p] ? S.profiles[p] : defaultProfiles()[p] || PROFILES[p]).criteria; }
   function profEntry(p) { return (S.profiles && S.profiles[p] ? S.profiles[p] : defaultProfiles()[p] || PROFILES[p]).entry; }
 
+  /* ---------------- 실전 운영금액 (성향별) ----------------
+     실전매매 운영금액은 🛡️ 안전형·🔥 위험형 각각 따로 저장한다(S.account.liveCapitals).
+     예전 버전은 S.account.capital 하나만 썼으므로, 그 값이 있으면 두 성향의 초기값으로 삼아
+     쓰던 금액이 사라지지 않게 이어받는다. */
+  var DEFAULT_LIVE_CAPITAL = 3000000;
+  function ensureLiveCapitals() {
+    var lc = (S.account && S.account.liveCapitals && typeof S.account.liveCapitals === 'object') ? S.account.liveCapitals : null;
+    var legacy = Math.round(Number(S.account && S.account.capital) || 0);
+    var base = legacy > 0 ? legacy : DEFAULT_LIVE_CAPITAL;
+    var out = {};
+    PROFILE_ORDER.forEach(function (k) {
+      var v = lc ? Number(lc[k]) : NaN;
+      out[k] = (isFinite(v) && v > 0) ? Math.round(v) : base;
+    });
+    S.account.liveCapitals = out;
+    S.account.capital = out[S.liveProfile] || base;
+    return out;
+  }
+  function liveCapOf(profile) {
+    var p = PROFILE_ORDER.indexOf(profile) >= 0 ? profile : S.liveProfile;
+    var lc = S.account && S.account.liveCapitals;
+    var v = (lc && typeof lc === 'object') ? Number(lc[p]) : NaN;
+    if (isFinite(v) && v > 0) return Math.round(v);
+    return ensureLiveCapitals()[p];
+  }
+  function setLiveCap(profile, value, opts) {
+    opts = opts || {};
+    var p = PROFILE_ORDER.indexOf(profile) >= 0 ? profile : S.liveProfile;
+    var v = Math.round(Number(value) || 0);
+    if (!opts.pending) v = Math.max(100000, Math.min(v, 10000000000));
+    var lc = ensureLiveCapitals();
+    lc[p] = v;
+    S.account.liveCapitals = lc;
+    if (p === S.liveProfile) S.account.capital = v;
+    if (!opts.pending) {
+      if (!opts.silent) saveSettings();
+      markDirty();
+    }
+    return v;
+  }
+  /* 실전 자동매매가 돌고 있는지(브리지·클라우드 공통) — 실행 중에는 금액을 잠근다. */
+  function liveRunningNow() {
+    if (CLOUD && CLOUD.running) return true;
+    return !!(S.bridge && S.bridge.status && S.bridge.status.running);
+  }
+  function liveCapChipsHTML() {
+    return [1000000, 2000000, 3000000, 5000000].map(function (c) {
+      return '<button type="button" data-cap="' + c + '">' + (c / 10000).toLocaleString('ko-KR') + '만</button>';
+    }).join('');
+  }
+
   function newAccount(mode, profile) {
     profile = profile || 'safe';
     var st = profSettings(profile);
@@ -1557,7 +1617,7 @@ python trader.py --serve</div>
       mode: mode,
       profile: profile,
       phase: 'idle',           // idle | running | paused
-      capital: mode === 'paper' ? cap : S.account.capital,
+      capital: mode === 'paper' ? cap : liveCapOf(profile),
       cash: mode === 'paper' ? cap : 0,
       positions: [],
       trades: [],
@@ -1604,6 +1664,7 @@ python trader.py --serve</div>
       }
       var a = JSON.parse(localStorage.getItem(LS_ACC) || 'null');
       if (a && typeof a === 'object') S.account = Object.assign(S.account, a);
+      ensureLiveCapitals();
       var rl = JSON.parse(localStorage.getItem(LS_RELAY) || 'null');
       if (rl && typeof rl === 'object') {
         if (rl.mode === 'cloud' || rl.mode === 'bridge') S.relay.mode = rl.mode;
@@ -2157,7 +2218,11 @@ python trader.py --serve</div>
     $('#inpAcct2').value = a.acct2 || '';
     $('#inpAppKey').value = a.appKey || '';
     $('#inpAppSecret').value = a.appSecret || '';
-    $('#inpLiveCapital').value = a.capital || 3000000;
+    $('#inpLiveCapital').value = liveCapOf(S.liveProfile);
+    var lpChip = $('#inpLiveCapProf');
+    if (lpChip) lpChip.textContent = profOf(S.liveProfile).emoji + ' ' + profOf(S.liveProfile).label;
+    var lcHelp = $('#liveCapHelp');
+    if (lcHelp) lcHelp.innerHTML = '지금 선택된 실전 성향(' + profOf(S.liveProfile).label + ')의 금액입니다 — 실전매매 화면에서 🛡️/🔥를 바꾸면 그 성향 금액으로 바뀝니다.<br>🛡️ 안전형 ' + fmt(liveCapOf('safe')) + '원 · 🔥 위험형 ' + fmt(liveCapOf('aggressive')) + '원';
     $('#inpDart').value = a.dart || '';
     $$('#modeToggle .mode-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.acmode === (a.mode || 'paper')); });
     $('#acctHelp').textContent = (a.mode === 'live')
@@ -2173,9 +2238,18 @@ python trader.py --serve</div>
     S.account.acct2 = digitsOf($('#inpAcct2').value).slice(0, 2);
     S.account.appKey = $('#inpAppKey').value.trim();
     S.account.appSecret = $('#inpAppSecret').value.trim();
-    S.account.capital = Math.max(0, Math.round(num($('#inpLiveCapital').value, S.account.capital)));
+    var capNow = liveCapOf(S.liveProfile);
+    var capNext = num($('#inpLiveCapital').value, capNow);
+    /* 설정 창의 금액은 지금 선택된 실전 성향에만 반영한다. */
+    if (Math.round(capNext) !== capNow) setLiveCap(S.liveProfile, capNext, { silent: true });
     S.account.dart = $('#inpDart').value.trim();
     saveSettings();
+    var lpChip2 = $('#inpLiveCapProf');
+    if (lpChip2) lpChip2.textContent = profOf(S.liveProfile).emoji + ' ' + profOf(S.liveProfile).label;
+    var lcHelp2 = $('#liveCapHelp');
+    if (lcHelp2) lcHelp2.innerHTML = '지금 선택된 실전 성향(' + profOf(S.liveProfile).label + ')의 금액입니다 — 실전매매 화면에서 🛡️/🔥를 바꾸면 그 성향 금액으로 바뀝니다.<br>🛡️ 안전형 ' + fmt(liveCapOf('safe')) + '원 · 🔥 위험형 ' + fmt(liveCapOf('aggressive')) + '원';
+    syncLiveCapChips();
+    renderDesk('live');
   }
   ['inpAcct1', 'inpAcct2', 'inpAppKey', 'inpAppSecret', 'inpLiveCapital', 'inpDart'].forEach(function (id) {
     var el = $('#' + id); if (!el) return;
@@ -2967,10 +3041,13 @@ python trader.py --serve</div>
     h += profBarHTML(mode);
     h += '    <div class="ctrl-grid">';
     h += '      <div class="cap-block">';
-    h += '        <div class="cap-label">' + (live ? '실전 운영금액 <span class="chip bad">실제 돈</span>' : '투자금액 <span class="chip neutral">가상 시드</span>') + '</div>';
-    h += '        <div class="cap-input' + (live ? ' readonly' : '') + '"><input id="' + m + '-capital" type="text" inputmode="numeric" value="' + fmt(live ? S.account.capital : profSettings(S.paperProfile).capital) + '"' + (live ? ' readonly' : '') + ' aria-label="투자금액"><span class="unit">원</span></div>';
+    h += '        <div class="cap-label">' + (live
+      ? '실전 운영금액 <span class="chip accent" id="' + m + '-capProf">' + profOf(S.liveProfile).emoji + ' ' + profOf(S.liveProfile).label + '</span> <span class="chip bad">실제 돈</span>'
+      : '투자금액 <span class="chip neutral">가상 시드</span>') + '</div>';
+    h += '        <div class="cap-input"><input id="' + m + '-capital" type="text" inputmode="numeric" value="' + fmt(live ? liveCapOf(S.liveProfile) : profSettings(S.paperProfile).capital) + '" aria-label="' + (live ? '실전 운영금액' : '투자금액') + '"><span class="unit">원</span></div>';
     if (live) {
-      h += '        <div class="chips"><button class="on" id="' + m + '-depositChip" type="button" disabled>계좌 예수금 —</button><button type="button" id="' + m + '-holdChips" disabled>보유 —</button></div>';
+      h += '        <div class="chips" id="' + m + '-capChips">' + liveCapChipsHTML() + '</div>';
+      h += '        <div class="cap-info" id="' + m + '-capInfo"><span id="' + m + '-depositChip">계좌 예수금 —</span><span class="cp-sep">·</span><span id="' + m + '-holdChips">보유 —</span><span class="cap-lock" id="' + m + '-capLock" hidden>🔒 실행 중 — 중지 후 바꿀 수 있습니다</span></div>';
     } else {
       h += '        <div class="chips" id="' + m + '-capChips">' + capChipsHTML() + '</div>';
     }
@@ -3107,6 +3184,36 @@ python trader.py --serve</div>
       box.addEventListener('mouseleave', function () { var tip = $('#' + m + '-chartTip'); if (tip) tip.style.opacity = 0; });
     }
     if (mode === 'live') {
+      var liveCapIn = $('#' + m + '-capital');
+      if (liveCapIn) {
+        liveCapIn.addEventListener('input', function (e) {
+          if (liveRunningNow()) { e.target.value = fmt(liveCapOf(S.liveProfile)); return; }
+          var raw = digitsOf(e.target.value).slice(0, 11);
+          e.target.value = raw ? Number(raw).toLocaleString('ko-KR') : '';
+          /* 입력 중에는 저장·동기화를 미루고, 칸을 벗어날 때 한 번만 확정한다. */
+          setLiveCap(S.liveProfile, raw ? Number(raw) : 0, { pending: true });
+          syncLiveCapChips();
+        });
+        liveCapIn.addEventListener('blur', function () {
+          if (liveRunningNow()) { liveCapIn.value = fmt(liveCapOf(S.liveProfile)); return; }
+          var v = setLiveCap(S.liveProfile, num(digitsOf(liveCapIn.value), liveCapOf(S.liveProfile)));
+          liveCapIn.value = fmt(v);
+          syncLiveCapChips();
+          toast(profOf(S.liveProfile).emoji + ' ' + profOf(S.liveProfile).label + ' 실전 운영금액을 ' + fmt(v) + '원으로 저장했습니다');
+          renderDesk('live');
+        });
+        liveCapIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); liveCapIn.blur(); } });
+      }
+      $$('#' + m + '-capChips button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (liveRunningNow()) return toast('실행 중에는 금액을 바꿀 수 없습니다 — 중지 후 변경하세요', 'warn');
+          var v = setLiveCap(S.liveProfile, num(b.dataset.cap, DEFAULT_LIVE_CAPITAL));
+          if (liveCapIn) liveCapIn.value = fmt(v);
+          syncLiveCapChips();
+          renderDesk('live');
+          toast(profOf(S.liveProfile).emoji + ' ' + profOf(S.liveProfile).label + ' 실전 운영금액 ' + fmt(v) + '원');
+        });
+      });
       var dep = $('#' + m + '-depositChip');
       if (dep) dep.addEventListener('click', function () { /* 표시용 */ });
     }
@@ -3119,6 +3226,11 @@ python trader.py --serve</div>
       var s = profSettings(S.paperProfile);
       meta.innerHTML = '1종목 최대 ' + fmt(cap * s.posPct / 100) + '원 · 최대 ' + s.maxPos + '종목 · ' + profOf(S.paperProfile).label + ' 시드';
     }
+  }
+
+  function syncLiveCapChips() {
+    var cap = liveCapOf(S.liveProfile);
+    $$('#live-capChips button').forEach(function (b) { b.classList.toggle('on', num(b.dataset.cap, -1) === cap); });
   }
 
   /* ---------------- 렌더 ---------------- */
@@ -3587,8 +3699,8 @@ python trader.py --serve</div>
       connected: !!(st && st.connected) || (!!S.report && !st),
       running: !!(st && st.running),
       mode: (st && st.mode) || S.account.mode,
-      capital: (st && st.capital) || (rep && rep.capital) || S.account.capital,
-      operating: (st && st.operating) || S.account.capital,
+      capital: (st && st.capital) || (rep && rep.capital) || liveCapOf(S.liveProfile),
+      operating: (st && st.operating) || liveCapOf(S.liveProfile),
       equity: (st && st.mock && rep && rep.final_equity) || (st && st.equity) || (rep && rep.final_equity) || (rep && rep.equity) || 0,
       deposit: (st && st.deposit) || (rep && rep.cash) || 0,
       holdings: (st && st.holdings) || (rep && rep.holdings) || [],
@@ -3715,11 +3827,37 @@ python trader.py --serve</div>
     var depChip = $('#' + m + '-depositChip');
     if (depChip) depChip.textContent = '계좌 예수금 ' + compactWon(d.deposit) + '원';
     var capIn = $('#' + m + '-capital');
-    var capShow = (isCloudMode() && d.operating) ? d.operating : (d.capital || S.account.capital);
-    if (capIn) capIn.value = fmt(capShow);
+    var runningNow = !!(d.running || liveRunningNow());
+    var wantCap = liveCapOf(S.liveProfile);
+    /* 실행 중에는 실제로 적용된 금액을, 대기 중에는 이 성향에 걸어 둔 금액을 보여 준다. */
+    var capShow = runningNow
+      ? (d.operating || (S.bridge.status && (S.bridge.status.operating || S.bridge.status.capital)) || wantCap)
+      : wantCap;
+    if (capIn) {
+      if (runningNow || document.activeElement !== capIn) capIn.value = fmt(capShow);
+      capIn.readOnly = runningNow;
+      capIn.disabled = runningNow;
+      capIn.parentNode.classList.toggle('locked', runningNow);
+    }
+    $$('#' + m + '-capChips button').forEach(function (b) {
+      b.disabled = runningNow;
+      b.classList.toggle('on', !runningNow && num(b.dataset.cap, -1) === wantCap);
+    });
+    var capLock = $('#' + m + '-capLock');
+    if (capLock) capLock.hidden = !runningNow;
+    var capProf = $('#' + m + '-capProf');
+    if (capProf) capProf.textContent = liveP.emoji + ' ' + liveP.label;
     var meta = $('#' + m + '-capMeta');
-    if (meta) meta.innerHTML = liveP.emoji + ' ' + liveP.label + ' 전략 · 계좌 예수금 ' + compactWon(d.deposit) + '원 · 보유 ' + acc.positions.length + '종목 · 익절 ' + fmt2(profSettings(S.liveProfile).tp) + '% / 손절 ' + fmt2(profSettings(S.liveProfile).hard) + '%' +
-      (isCloudMode() && d.capital ? ' · 계좌 기준자산 ' + compactWon(d.capital) + '원' : '');
+    if (meta) {
+      var cfgL = profSettings(S.liveProfile);
+      var runCap = runningNow ? capShow : wantCap;
+      var over = !runningNow && d.deposit > 0 && wantCap > d.deposit;
+      meta.innerHTML = liveP.emoji + ' ' + liveP.label + ' 전략 · 운영금액 <b>' + fmt(runCap) + '원</b>' +
+        ' · 1종목 최대 ' + fmt(runCap * cfgL.posPct / 100) + '원 · 최대 ' + cfgL.maxPos + '종목' +
+        ' · 익절 ' + fmt2(cfgL.tp) + '% / 손절 ' + fmt2(cfgL.hard) + '%' +
+        (runningNow ? ' · <span class="cap-run">실행 중 금액 고정</span>' : '') +
+        (over ? '<span class="cap-warn">⚠️ 예수금(' + compactWon(d.deposit) + '원)보다 큰 금액 — 실제로는 예수금까지만 매수합니다</span>' : '');
+    }
 
     acc.trades = d.trades.slice();
     var eq = d.equity || 0;
@@ -3728,7 +3866,7 @@ python trader.py --serve</div>
     setHTML(m + '-kpiEquity', fmt(eq) + ' <small>원</small>');
     setText(m + '-kpiEquitySub', isCloudMode()
       ? '계좌 기준 ' + compactWon(d.capital) + '원 · 예수금 ' + compactWon(d.deposit) + '원'
-      : '운영금액 ' + compactWon(d.capital) + '원 · 예수금 ' + compactWon(d.deposit) + '원');
+      : '운영금액 ' + compactWon(d.operating || wantCap) + '원 · 예수금 ' + compactWon(d.deposit) + '원');
     var pe = $('#' + m + '-kpiPnl');
     if (pe) { pe.innerHTML = (pnl > 0 ? '+' : pnl < 0 ? '−' : '') + fmt(Math.abs(pnl)) + ' <small>원</small>'; pe.className = 'v ' + signCls(pnl); }
     setText(m + '-kpiPnlSub', (pnl >= 0 ? '+' : '−') + Math.abs(pnlPct).toFixed(2) + '% · 실현 ' + (d.report ? compactWon(d.report.realized_pnl || 0) : '—') + ' · 평가 ' + (d.report ? compactWon(d.report.unrealized_pnl || 0) : '—'));
@@ -3809,10 +3947,13 @@ python trader.py --serve</div>
   function setLiveProfile(p) {
     if (PROFILE_ORDER.indexOf(p) < 0 || p === S.liveProfile) return;
     S.liveProfile = p;
+    S.account.capital = liveCapOf(p);
     saveSettings();
+    var ip = $('#inpLiveCapital');
+    if (ip) ip.value = liveCapOf(p);
     renderDesk('live');
-    var running = S.bridge.status && S.bridge.status.running;
-    toast(profOf(p).emoji + ' ' + profOf(p).label + ' 전략 선택' + (running ? ' — 실행 중이라 중지 후 다시 시작해야 적용됩니다' : ''), running ? 'warn' : null);
+    var running = liveRunningNow();
+    toast(profOf(p).emoji + ' ' + profOf(p).label + ' 전략 · 운영금액 ' + fmt(liveCapOf(p)) + '원' + (running ? ' — 실행 중이라 중지 후 다시 시작해야 적용됩니다' : ''), running ? 'warn' : null);
   }
 
   function onLiveRunBtn() {
@@ -3821,6 +3962,10 @@ python trader.py --serve</div>
     if (!d.connected) { setTab('settings'); toast('먼저 계좌를 연결하세요', 'warn'); return; }
     var cloud = isCloudMode();
     if (!cloud && !S.bridge.available) { toast('브리지가 꺼져 있습니다', 'warn'); return; }
+    var capForRun = liveCapOf(S.liveProfile);
+    if (cloud && (CLOUD.equity || 0) > 0 && capForRun > CLOUD.equity) {
+      toast('운영금액 ' + fmt(capForRun) + '원이 계좌 평가금액(' + compactWon(CLOUD.equity) + '원)보다 큽니다 — 계좌 금액까지만 운용합니다', 'warn');
+    }
     var mkt = marketState();
     if (!cloud && !mkt.open) {
       toast('장 마감 시간입니다 (' + mkt.reason + ') — 정규장(' + mkt.nextText + ')에 시작하세요. 지금은 실주문이 나가지 않습니다', 'warn');
@@ -3834,7 +3979,7 @@ python trader.py --serve</div>
     } else {
       toast(profOf(S.liveProfile).label + ' 전략으로 실전 자동매매를 시작합니다…');
     }
-    api('/api/start', { method: 'POST', body: JSON.stringify({ capital: S.account.capital, profile: S.liveProfile }) })
+    api('/api/start', { method: 'POST', body: JSON.stringify({ capital: capForRun, profile: S.liveProfile }) })
       .then(function (j) {
         if (j && j.ok) {
           toast(j.message || '시작했습니다');
@@ -4187,6 +4332,8 @@ python trader.py --serve</div>
       function step() {
         if (idx >= list.length) { C.warmDay = C.dayKey; return resolve(); }
         var code = list[idx++];
+        C.warmTried = C.warmTried || {};
+        C.warmTried[C.dayKey + ':' + code] = 1;
         cloudBars(code).then(function (bars) {
           if (bars && bars.length >= 8) {
             var p = (C.acc.prices && C.acc.prices[code]) || { hist: [] };
@@ -4420,7 +4567,8 @@ python trader.py --serve</div>
       invested += h.qty * ((p && p.price) || h.price || h.avg_price || 0);
     });
     var room = Math.max(0, (C.operating || eq) - invested);
-    if (room < eq * 0.02) return;
+    var capBase = C.operating || eq;
+    if (room < capBase * 0.02) return;
     var sel = ensureSelection(C.acc);
     if (!sel) return;
     var need = en.baseNeed - (C.holdings.length === 0 && en.requireTrend ? 1 : 0);
@@ -4449,7 +4597,7 @@ python trader.py --serve</div>
       else { score -= 2; notes.push('기준가 대비 +' + fmt2(en.chase) + '% 초과 추격 회피'); }
       if (dayChg < en.dayDrop) { score -= 2; notes.push('당일 ' + fmt2(dayChg) + '% 급락'); }
       if (score < need) return;
-      var budget = Math.min(eq * cfg.posPct / 100, C.deposit * 0.97, room);
+      var budget = Math.min(capBase * cfg.posPct / 100, C.deposit * 0.97, room);
       var qty = Math.floor(budget / p.price);
       if (qty < 1) return;
       var why = 'AI ' + (pi + 1) + '순위 선정 (' + fmt2(pick.score) + '점' +
@@ -4514,6 +4662,7 @@ python trader.py --serve</div>
     C.haltedDay = '';
     C.tpDone = {};
     C.warmDay = '';
+    C.warmTried = {};
     C.waitKey = '';
     cloudLog('새 거래일 — ' + C.dayKey + ' 기준 자산 ' + fmt(C.dayBase) + '원');
   }
@@ -4538,7 +4687,14 @@ python trader.py --serve</div>
     C.holdings.forEach(function (h) { if (codes.indexOf(h.code) < 0) codes.push(h.code); });
     codes = codes.slice(0, 16);
     return cloudBalance().then(function () {
-      if (C.warmDay !== C.dayKey) return cloudWarmup(codes);
+      /* 그날 처음 보는 종목만 일봉을 받아 둔다 — 성향을 바꾸면 선정 종목이 달라지므로,
+         하루에 한 번만 받던 예전 방식은 바뀐 성향의 종목에 지표가 없어 매수하지 못했다. */
+      var needWarm = codes.filter(function (code) {
+        var p = C.acc.prices[code];
+        if (p && p.hist && p.hist.length >= 8) return false;
+        return !(C.warmTried && C.warmTried[C.dayKey + ':' + code]);
+      });
+      if (needWarm.length) return cloudWarmup(needWarm);
       return null;
     }).then(function () {
       return cloudQuotes(codes);
@@ -4607,11 +4763,12 @@ python trader.py --serve</div>
       return cloudBalance({ log: false });
     }).then(function () {
       if (!C.capital || C.capital <= 0) C.capital = C.equity;
-      C.operating = Math.min(C.equity || 0, Number(S.account.capital) || C.equity || 0) || (C.equity || 0);
+      var wantCap = liveCapOf(C.profile || S.liveProfile);
+      C.operating = wantCap > 0 ? Math.min(wantCap, C.equity || wantCap) : (C.equity || 0);
       C.started_at = null;
       C.stopped_at = null;
       C.message = (C.mode === 'live' ? '실전' : '모의') + ' 계좌 연결됨 — ' + clockHM() + ' 기준';
-      cloudLog('계좌 연결 — ' + C.account + ' · 예수금 ' + fmt(C.deposit) + '원 · 평가 ' + fmt(C.equity) + '원 · 보유 ' + C.holdings.length + '종목');
+      cloudLog('계좌 연결 — ' + C.account + ' · 예수금 ' + fmt(C.deposit) + '원 · 평가 ' + fmt(C.equity) + '원 · 보유 ' + C.holdings.length + '종목 · ' + profOf(C.profile).label + ' 운영금액 ' + fmt(C.operating) + '원');
       return {
         ok: true, account: C.account, deposit: C.deposit, equity: C.equity, mode: C.mode,
         message: 'KIS Open API 인증 성공 (클라우드 중계 · ' + (C.mode === 'live' ? '실전' : '모의') + ')'
@@ -4630,6 +4787,9 @@ python trader.py --serve</div>
     if (!C.connected) return Promise.resolve({ ok: false, error: '먼저 계좌를 연결하세요.' });
     if (C.running) return Promise.resolve({ ok: false, error: '이미 자동매매가 실행 중입니다.' });
     C.profile = payload.profile || S.liveProfile;
+    /* 지금 선택된 성향의 실전 운영금액을 그대로 쓴다(예수금·평가금액보다 크면 계좌 금액까지만). */
+    var wantCap = Number(payload.capital) > 0 ? Number(payload.capital) : liveCapOf(C.profile);
+    C.operating = wantCap > 0 ? Math.min(wantCap, C.equity || C.deposit || wantCap) : (C.equity || 0);
     if (!C.acc) C.acc = cloudAcc();
     C.acc.profile = C.profile;
     C.acc.phase = 'running';
@@ -4646,7 +4806,7 @@ python trader.py --serve</div>
     var P = profOf(C.profile);
     C.message = P.label + ' 전략으로 시작 — ' + (mkt.trade ? mkt.title + ' 매매 중' : mkt.reason + ' · 다음 개장 ' + mkt.nextText + ' 대기');
     C.curve.push({ t: Date.now(), eq: Math.round(C.equity || C.deposit || 0), d: C.dayKey });
-    cloudLog('AI 자동매매 시작 (' + P.emoji + ' ' + P.label + ') — 클라우드 중계 · ' +
+    cloudLog('AI 자동매매 시작 (' + P.emoji + ' ' + P.label + ') — 클라우드 중계 · 운영금액 ' + fmt(C.operating) + '원 · ' +
       (mkt.trade ? mkt.title + ' ' + mkt.sessionRange + ' 매매' : mkt.reason + ', 다음 개장 ' + mkt.nextText + ' 대기'));
     ensureSelection(C.acc, { force: true });
     cloudStartTimer();
@@ -5289,7 +5449,8 @@ python trader.py --serve</div>
   /* =========================================================
      폰 · 태블릿 동기화 (sogic8-web/pickle-workspace · auto-trader/state.json)
      - 같은 오리진의 'picklePc.token.v1' 토큰을 읽어 그대로 쓴다(피클 PC·런처·건강검진 허브와 공유).
-     - 동기화 대상: 가상매매(안전형·위험형) 잔고·보유종목·거래내역·오늘의 AI 선정·성향별 설정.
+     - 동기화 대상: 가상매매(안전형·위험형) 잔고·보유종목·거래내역·오늘의 AI 선정·성향별 설정,
+       실전매매 성향별 운영금액(안전형·위험형 금액만).
      - KIS App Key / App Secret / 계좌번호, 실전 계좌 기록은 저장소에 올리지 않는다(이 기기 전용).
      ========================================================= */
   var SYNC_TOKEN_KEY = 'picklePc.token.v1';
@@ -5384,6 +5545,8 @@ python trader.py --serve</div>
       active: { paper: S.paperProfile },
       relay: { mode: S.relay.mode, url: S.relay.url || '' },
       lock: getLock() ? { salt: getLock().salt, hash: getLock().hash, setAt: getLock().setAt } : null,
+      /* 실전매매 성향별 운영금액만 올린다 — KIS 키·계좌번호·실전 기록은 기기 안에만 둔다. */
+      live: { capitals: { safe: liveCapOf('safe'), aggressive: liveCapOf('aggressive') } },
       profiles: pack,
       paper: paper
     };
@@ -5438,7 +5601,9 @@ python trader.py --serve</div>
       updatedAt: Number(data.updatedAt) || (data.savedAt ? Date.parse(data.savedAt) : 0) || 0,
       profiles: data.profiles || null, active: data.active || {}, paper: data.paper || {},
       relay: (data.relay && typeof data.relay === 'object') ? { mode: data.relay.mode === 'cloud' ? 'cloud' : 'bridge', url: String(data.relay.url || '') } : null,
-      lock: data.lock && data.lock.hash && data.lock.salt ? { salt: String(data.lock.salt), hash: String(data.lock.hash), setAt: Number(data.lock.setAt) || 0 } : null
+      lock: data.lock && data.lock.hash && data.lock.salt ? { salt: String(data.lock.salt), hash: String(data.lock.hash), setAt: Number(data.lock.setAt) || 0 } : null,
+      live: (data.live && typeof data.live === 'object' && data.live.capitals && typeof data.live.capitals === 'object')
+        ? { capitals: data.live.capitals } : null
     };
   }
 
@@ -5456,6 +5621,18 @@ python trader.py --serve</div>
         });
       }
       if (PROFILE_ORDER.indexOf(remote.active.paper) >= 0) S.paperProfile = remote.active.paper;
+      /* 실전 성향별 운영금액 — 다른 기기에서 바꾼 금액을 이 기기에도 맞춘다. */
+      if (remote.live && remote.live.capitals) {
+        var caps = ensureLiveCapitals();
+        PROFILE_ORDER.forEach(function (k) {
+          var v = Number(remote.live.capitals[k]);
+          if (isFinite(v) && v > 0) caps[k] = Math.round(v);
+        });
+        S.account.liveCapitals = caps;
+        S.account.capital = caps[S.liveProfile] || S.account.capital;
+        var ipLive = $('#inpLiveCapital');
+        if (ipLive) ipLive.value = liveCapOf(S.liveProfile);
+      }
       /* 중계 주소만 동기화한다 — KIS 키·계좌번호는 기기 밖으로 나가지 않는다. */
       if (remote.relay && !CLOUD.running) {
         S.relay.mode = remote.relay.mode === 'cloud' ? 'cloud' : 'bridge';
@@ -6116,7 +6293,8 @@ python trader.py --serve</div>
     cloud: CLOUD, cloudHealth: cloudHealth, cloudConnect: cloudConnect, cloudStatus: cloudStatus,
     cloudStart: cloudStart, cloudStop: cloudStop, cloudTick: cloudTick, cloudReport: cloudReport,
     cloudHandle: cloudHandle, workerCode: WORKER_CODE, relayUrl: relayUrl, isCloudMode: isCloudMode,
-    syncPayload: syncPayload, renderDesk: renderDesk, setTab: setTab, probeBridge: probeBridge
+    syncPayload: syncPayload, renderDesk: renderDesk, setTab: setTab, probeBridge: probeBridge,
+    liveCapOf: liveCapOf, setLiveCap: setLiveCap, liveRunningNow: liveRunningNow
   };
 
   init();
