@@ -827,7 +827,7 @@ details.relay-code[open]{padding-bottom:12px}
                 </div>
                 <div class="field">
                   <label for="inpLiveCapital">실전 운영금액 <span class="opt" id="inpLiveCapProf">🛡️ 안전형</span></label>
-                  <div class="input-wrap"><input id="inpLiveCapital" type="number" inputmode="numeric" min="0" step="100000" value="3000000"><span class="unit">원</span></div>
+                  <div class="input-wrap"><input id="inpLiveCapital" type="text" inputmode="numeric" autocomplete="off" value="3,000,000"><span class="unit">원</span></div>
                   <div class="help" id="liveCapHelp">지금 실전매매 성향의 금액입니다 — 실전매매 화면에서 🛡️/🔥를 바꾸면 그 성향 금액으로 바뀝니다.</div>
                 </div>
                 <div class="field">
@@ -2218,7 +2218,7 @@ python trader.py --serve</div>
     $('#inpAcct2').value = a.acct2 || '';
     $('#inpAppKey').value = a.appKey || '';
     $('#inpAppSecret').value = a.appSecret || '';
-    $('#inpLiveCapital').value = liveCapOf(S.liveProfile);
+    $('#inpLiveCapital').value = fmt(liveCapOf(S.liveProfile));
     var lpChip = $('#inpLiveCapProf');
     if (lpChip) lpChip.textContent = profOf(S.liveProfile).emoji + ' ' + profOf(S.liveProfile).label;
     var lcHelp = $('#liveCapHelp');
@@ -2244,6 +2244,8 @@ python trader.py --serve</div>
     if (Math.round(capNext) !== capNow) setLiveCap(S.liveProfile, capNext, { silent: true });
     S.account.dart = $('#inpDart').value.trim();
     saveSettings();
+    var capInp = $('#inpLiveCapital');
+    if (capInp) capInp.value = fmt(liveCapOf(S.liveProfile));
     var lpChip2 = $('#inpLiveCapProf');
     if (lpChip2) lpChip2.textContent = profOf(S.liveProfile).emoji + ' ' + profOf(S.liveProfile).label;
     var lcHelp2 = $('#liveCapHelp');
@@ -2258,6 +2260,10 @@ python trader.py --serve</div>
   });
   $('#inpAcct1').addEventListener('input', function (e) { e.target.value = digitsOf(e.target.value).slice(0, 8); });
   $('#inpAcct2').addEventListener('input', function (e) { e.target.value = digitsOf(e.target.value).slice(0, 2); });
+  $('#inpLiveCapital').addEventListener('input', function (e) {
+    var raw = digitsOf(e.target.value).slice(0, 11);
+    e.target.value = raw ? Number(raw).toLocaleString('ko-KR') : '';
+  });
   $$('#modeToggle .mode-btn').forEach(function (b) {
     b.addEventListener('click', function () {
       S.account.mode = b.dataset.acmode;
