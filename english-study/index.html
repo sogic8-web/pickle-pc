@@ -7561,9 +7561,13 @@ function boot(){
   ['pointerdown', 'touchend', 'click'].forEach(function(t){
     document.addEventListener(t, function(){ unlockTTS(); }, { passive:true, capture:true });
   });
-  // 토큰이 있으면 조용히 최신 진도 확인
+  // 토큰이 있으면 조용히 최신 진도·API 키 확인 (지난번에 못 올린 키가 있으면 다시 올림)
   if(S.cfg.token && S.cfg.sync){
-    setTimeout(function(){ syncPull(true); }, 600);
+    setTimeout(function(){
+      syncPull(true).then(function(){
+        if(Object.keys(keysMeta().pending || {}).length) pushKeys(true);
+      });
+    }, 600);
   }
   setTimeout(checkFresh, 1200);
   // 해시 뒤로가기/탭 이동
