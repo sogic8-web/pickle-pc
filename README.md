@@ -51,6 +51,16 @@ sogic8-web/pickle-workspace (비공개) ← 프롬프트, 첨부파일, 결과�
 - GitHub REST API v3 (`/repos/{owner}/{repo}/contents/...`)만 사용, 외부 라이브러리·CDN 없음
 - `Ctrl` + `Enter` 전송, 모바일 반응형 지원
 
+## AI 자동매매 (`auto-trader/`)
+
+- 주소: <https://sogic8-web.github.io/pickle-pc/auto-trader/>
+- 한국투자증권(KIS) Open API로 가상매매(내장 시뮬)와 실전매매(실계좌)를 한 화면에서 돌립니다. 안전형·위험형 두 성향이 각자의 기준으로 매매합니다.
+- **실전 연결 방식 두 가지**
+  - `☁️ 클라우드 중계 (PC 없이)` — 폰·태블릿·PC 브라우저에서 무료 Cloudflare Worker(화이트리스트 CORS 프록시)를 거쳐 KIS에 직접 주문합니다. 중계기 주소만 `pickle-workspace/auto-trader/state.json` 으로 동기화됩니다.
+  - `💻 로컬 PC 브리지` — PC에서 `python trader.py --serve`(127.0.0.1:8765)를 켜 두는 기존 방식.
+- **키는 절대 저장소에 올리지 않습니다.** KIS App Key·App Secret·계좌번호는 그 기기 브라우저의 `localStorage`에만 남고, 중계기는 요청을 전달만 하며 저장하지 않습니다.
+- 실전매매 탭은 4자리 비밀번호로 잠기고, 시작하면 화면 꺼짐 방지(Wake Lock)를 요청합니다. 브라우저를 닫으면 자동매매도 멈춥니다.
+
 ## 피클 런처 (허브)
 
 - 주소: <https://sogic8-web.github.io/pickle-pc/hub/>

@@ -641,6 +641,38 @@ table.tbl tfoot td .cd{color:var(--muted2)}
 #scrTable tr.picked .nm{color:#ffd7be}
 @media(max-width:640px){.pk-why{white-space:normal}.pick-card .card-h .btn{padding:5px 9px}}
 
+/* ================= ☁️ 클라우드 중계 ================= */
+.cl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-top:10px}
+.cl-kv{background:#0a1322;border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+.cl-kv .l{display:block;font-size:10.5px;color:var(--muted);font-weight:800;letter-spacing:.01em}
+.cl-kv .v{display:block;font-size:12.5px;font-weight:800;color:var(--text);margin-top:3px;word-break:break-all;line-height:1.35}
+.cl-kv .v.ok{color:var(--ok)}
+.cl-kv .v.bad{color:var(--bad)}
+.cl-kv .v.warn{color:var(--warn)}
+.cl-mode-tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:900;padding:2px 7px;border-radius:6px;background:rgba(120,140,255,.16);color:#c9d3ff;border:1px solid rgba(120,140,255,.32)}
+.code-wrap{position:relative;margin-top:9px}
+.code-wrap .codeblock{max-height:320px;margin-top:0}
+details.relay-code{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:rgba(10,19,34,.55);padding:0 12px}
+details.relay-code summary{cursor:pointer;font-size:12px;font-weight:800;color:#ffc59b;padding:10px 0;list-style:none}
+details.relay-code summary::-webkit-details-marker{display:none}
+details.relay-code summary:before{content:'▸ '}
+details.relay-code[open] summary:before{content:'▾ '}
+details.relay-code[open]{padding-bottom:12px}
+.relay-url{font-family:var(--mono);font-size:11.5px;color:#ffc59b;word-break:break-all}
+.cl-steps{display:flex;flex-direction:column;gap:0;margin-top:4px}
+.cl-step{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid rgba(34,50,76,.55)}
+.cl-step:last-child{border-bottom:none;padding-bottom:0}
+.cl-step .n{width:22px;height:22px;flex:0 0 22px;border-radius:7px;background:rgba(120,140,255,.16);color:#c9d3ff;border:1px solid rgba(120,140,255,.3);display:grid;place-items:center;font-weight:900;font-size:11.5px;margin-top:1px}
+.cl-step .t{font-weight:800;font-size:12.5px;margin-bottom:2px}
+.cl-step .d{color:var(--muted);font-size:11.5px;line-height:1.6}
+.wake-line{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;color:var(--muted);flex-wrap:wrap;margin-top:9px}
+.wake-line .dot{width:7px;height:7px;border-radius:50%;background:var(--muted2);flex:0 0 7px}
+.wake-line.on{color:var(--ok)}
+.wake-line.on .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(33,200,119,.16)}
+.wake-line.warn{color:var(--warn)}
+.wake-line.warn .dot{background:var(--warn)}
+@media(max-width:640px){.cl-grid{grid-template-columns:1fr 1fr}}
+
 </style>
 <body>
 <div class="app">
@@ -732,6 +764,21 @@ table.tbl tfoot td .cd{color:var(--muted2)}
               </div>
 
               <div class="field full" style="margin-bottom:13px">
+                <label>연결 방식 <span class="opt">PC가 없어도 거래할 수 있습니다</span></label>
+                <div class="mode-toggle" id="connToggle">
+                  <button class="mode-btn" type="button" data-conn="cloud">
+                    <span class="t">☁️ 클라우드 중계 <span class="chip accent">PC 없이</span></span>
+                    <span class="s">무료 Cloudflare 중계기를 거쳐 폰·태블릿·PC 브라우저에서 바로 주문합니다</span>
+                  </button>
+                  <button class="mode-btn" type="button" data-conn="bridge">
+                    <span class="t">💻 로컬 PC 브리지</span>
+                    <span class="s">PC에서 실행기를 켜 두는 방식 (127.0.0.1:8765)</span>
+                  </button>
+                </div>
+                <div class="help" id="connHelp">클라우드 중계를 고르면 아래 <b>☁️ 클라우드 중계</b> 카드에서 주소만 넣으면 됩니다.</div>
+              </div>
+
+              <div class="field full" style="margin-bottom:13px">
                 <label>투자 구분 <span class="opt">실전매매에 사용할 계좌</span></label>
                 <div class="mode-toggle" id="modeToggle">
                   <button class="mode-btn on" data-acmode="paper">
@@ -794,21 +841,57 @@ table.tbl tfoot td .cd{color:var(--muted2)}
                 </button>
                 <button class="btn danger" id="btnDisconnect" disabled>연결 해제</button>
               </div>
-              <div class="notice info" style="margin-top:11px">
-                <div><b>연결 방식</b> — PC에 켜 둔 <code class="inline">python trader.py --serve</code> 브리지(127.0.0.1:8765)가 KIS에 접속합니다. 브라우저에서 KIS API를 직접 부르면 CORS로 막히기 때문에 실행기를 거칩니다. 키는 브라우저와 그 PC의 <code class="inline">config.yaml</code>에만 남습니다.</div>
+              <div class="notice info" style="margin-top:11px" id="connNotice">
+                <div><b>연결 방식</b> — <b>☁️ 클라우드 중계</b>는 무료 Cloudflare Worker가 KIS Open API로 요청을 전달합니다. 브라우저에서 직접 부르면 CORS로 막히는 부분을 중계기가 풀어 주고, <b>App Key·App Secret·계좌번호는 이 브라우저(localStorage)에만</b> 저장되며 중계기는 저장하지 않습니다.<br><b>💻 로컬 PC 브리지</b>는 PC에서 <code class="inline">python trader.py --serve</code> 를 켜 두고 쓰는 기존 방식입니다.</div>
               </div>
+            </div>
+          </div>
+
+          <div class="card" id="relayCard">
+            <div class="card-h">
+              <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H6.5a4.5 4.5 0 0 1-.9-8.9A6.5 6.5 0 0 1 18.3 8.6a5.2 5.2 0 0 1-.8 10.4z"/><path d="M12 12v5"/><path d="M9.5 14.5 12 12l2.5 2.5"/></svg> ☁️ 클라우드 중계 <span class="cl-mode-tag">PC 없이</span></h2>
+              <span class="chip" id="relayChip">미설정</span>
+            </div>
+            <div class="card-b">
+              <div class="field full">
+                <label for="inpRelay">중계기 주소 <span class="opt">workers.dev</span></label>
+                <div class="input-wrap"><input id="inpRelay" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://kis-relay.내이름.workers.dev"></div>
+                <div class="help">아래 4단계로 무료 Worker를 만들고, 배포된 주소를 그대로 붙여넣으세요. 이 주소만 폰·PC 동기화에 저장됩니다.</div>
+              </div>
+              <div class="btn-row" style="margin-top:11px">
+                <button class="btn primary" id="btnRelayProbe" style="flex:1 1 150px">중계기 연결 확인</button>
+                <button class="btn" id="btnRelayCopy">📋 Worker 코드 복사</button>
+              </div>
+              <div id="relayMsg" style="margin-top:10px"></div>
+              <div class="vdiv"></div>
+              <div class="cl-steps">
+                <div class="cl-step"><div class="n">1</div><div><div class="t">Cloudflare 무료 계정으로 로그인</div><div class="d"><code>dash.cloudflare.com</code> — 구글 계정으로 로그인하면 됩니다. 카드 등록도, 결제도 없습니다(무료 플랜 하루 10만 요청).</div></div></div>
+                <div class="cl-step"><div class="n">2</div><div><div class="t">Worker 하나 만들기</div><div class="d">왼쪽 메뉴 <b>Workers &amp; Pages</b> → <b>Create</b> → <b>Worker</b> → 이름(예: <code>kis-relay</code>) → <b>Deploy</b>.</div></div></div>
+                <div class="cl-step"><div class="n">3</div><div><div class="t">코드 붙여넣고 다시 Deploy</div><div class="d"><b>Edit code</b> 를 눌러 편집기 내용을 모두 지우고, 아래 Worker 코드를 붙여넣은 뒤 <b>Deploy</b>. (호환성 날짜가 2024-09-02 이후여야 KIS의 9443 포트로 나갈 수 있습니다 — 새로 만든 Worker는 자동입니다)</div></div></div>
+                <div class="cl-step"><div class="n">4</div><div><div class="t">주소를 위에 붙여넣고 확인</div><div class="d">화면에 나오는 <span class="relay-url">https://kis-relay.my-name.workers.dev</span> 를 위 입력란에 넣고 <b>중계기 연결 확인</b> → <b>계좌 연결하기</b>.</div></div></div>
+              </div>
+              <details class="relay-code" id="relayCodeBox">
+                <summary>Worker 코드 보기 · 복사 (<span id="workerCodeLen">0</span>자)</summary>
+                <div class="code-wrap">
+                  <button class="copy-btn" data-copy="#workerCode" type="button">코드 복사</button>
+                  <pre class="codeblock" id="workerCode" aria-label="Cloudflare Worker 코드"></pre>
+                </div>
+              </details>
+              <div class="notice info" style="margin-top:10px"><div><b>실행 방식</b> — 이 화면(탭)이 켜져 있는 동안 브라우저가 직접 KIS에 주문합니다. 탭을 닫거나 기기를 끄면 멈추고, 다시 열어 <b>시작</b>을 누르면 이어집니다. 장중에는 화면을 켜 두세요(꺼짐 방지 자동 요청).</div></div>
+              <div class="notice warn" style="margin-top:11px"><div><b>안전</b> — 중계기는 <b>한국투자증권 두 주소(실전·모의)만</b> 통과시키는 화이트리스트 프록시이고, 키를 저장하지 않습니다. 다만 주소를 아는 사람은 중계기를 쓸 수 있으니 <b>주소를 공개하지 마세요</b>. App Key·App Secret·계좌번호는 GitHub 저장소에 절대 올리지 않으며, <b>같은 계좌를 두 기기에서 동시에 실행하지 마세요</b>(중복 주문 위험).</div></div>
             </div>
           </div>
 
           <div class="card">
             <div class="card-h">
-              <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/><path d="M12 7v5l3 2"/></svg> 브리지 · 연결 상태</h2>
+              <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/><path d="M12 7v5l3 2"/></svg> <span id="connCardTitle">연결 상태 · 진단</span></h2>
               <button class="btn sm ghost" id="btnBridgeRefresh">새로고침</button>
             </div>
             <div class="card-b">
               <div id="bridgeBody">
-                <div class="notice warn"><div>브리지 상태를 확인하는 중입니다…</div></div>
+                <div class="notice warn"><div>연결 상태를 확인하는 중입니다…</div></div>
               </div>
+              <div id="bridgeGuideWrap">
               <div class="vdiv"></div>
               <div class="guide">
                 <div class="gstep"><div class="n">1</div><div><div class="t">실행기 압축 해제</div><div class="d"><code>20261204_kis_ai_trader.zip</code> 을 PC 폴더에 풉니다.</div></div></div>
@@ -819,6 +902,7 @@ table.tbl tfoot td .cd{color:var(--muted2)}
 pip install -r requirements.txt
 python trader.py --serve</div>
               <div class="notice info" style="margin-top:10px"><div>키 없이 화면만 시험하려면 <code class="inline">python trader.py --serve --mock</code> 으로 실행하세요. 실제 주문은 나가지 않습니다.</div></div>
+              </div>
             </div>
           </div>
 
@@ -1412,6 +1496,9 @@ python trader.py --serve</div>
   var LS_LIVE = 'kisTrader.v3.live';
   var LS_UI = 'kisTrader.v3.ui';
   var LS_REPORT = 'kisTrader.v3.report';
+  var LS_RELAY = 'kisTrader.v3.relay';
+  var LS_CLOUD = 'kisTrader.cloud.ledger.v1';
+  var LS_CLOUD_TOK = 'kisTrader.cloud.token.v1';
   var lastSettingsSig = null;
 
   var SERVED_BY_BRIDGE = !!document.querySelector('meta[name="kis-bridge"]');
@@ -1431,11 +1518,20 @@ python trader.py --serve</div>
     paper: null,
     live: null,
     bridge: { available: SERVED_BY_BRIDGE, checked: SERVED_BY_BRIDGE, probing: false, status: null, mock: false, lastErr: '' },
+    relay: { mode: 'bridge', url: '' },
     report: null,
     timer: null,
     liveTimer: null,
     ui: { tradeFilter: { paper: 'all', live: 'all' }, chartHover: null }
   };
+
+  function isCloudMode() { return S.relay && S.relay.mode === 'cloud'; }
+  function relayUrl() { return String((S.relay && S.relay.url) || '').trim().replace(/\/+$/, ''); }
+  function relayReady() { return /^https:\/\/[^\s/]+/i.test(relayUrl()); }
+  function saveRelay() {
+    try { localStorage.setItem(LS_RELAY, JSON.stringify({ mode: S.relay.mode, url: S.relay.url || '' })); } catch (e) { /* quota */ }
+  }
+  function connWord() { return isCloudMode() ? '중계기' : '브리지'; }
 
   function defaultProfiles() {
     var out = {};
@@ -1508,6 +1604,14 @@ python trader.py --serve</div>
       }
       var a = JSON.parse(localStorage.getItem(LS_ACC) || 'null');
       if (a && typeof a === 'object') S.account = Object.assign(S.account, a);
+      var rl = JSON.parse(localStorage.getItem(LS_RELAY) || 'null');
+      if (rl && typeof rl === 'object') {
+        if (rl.mode === 'cloud' || rl.mode === 'bridge') S.relay.mode = rl.mode;
+        if (typeof rl.url === 'string') S.relay.url = rl.url;
+      } else if (S.account && S.account.relayUrl) {
+        /* 예전 버전이 계좌 정보에 남겨 둔 값이 있으면 중계 설정으로 옮긴다 */
+        S.relay.url = String(S.account.relayUrl || '');
+      }
       var ui = JSON.parse(localStorage.getItem(LS_UI) || 'null');
       if (ui && typeof ui === 'object') {
         if (typeof ui.publicQuotes === 'boolean') S.publicQuotes = ui.publicQuotes;
@@ -1528,6 +1632,7 @@ python trader.py --serve</div>
       pack.active = { paper: S.paperProfile, live: S.liveProfile };
       localStorage.setItem(LS_PROF, JSON.stringify(pack));
       localStorage.setItem(LS_ACC, JSON.stringify(S.account));
+      localStorage.setItem(LS_RELAY, JSON.stringify({ mode: S.relay.mode, url: S.relay.url || '' }));
       localStorage.setItem(LS_UI, JSON.stringify({ publicQuotes: S.publicQuotes, resume: S.resume, tradeFilter: S.ui.tradeFilter, editProfile: S.editProfile }));
       /* 성향별 설정·활성 성향이 실제로 바뀌었을 때만 동기화 대상으로 표시한다(탭 전환 저장은 제외). */
       var sig = JSON.stringify(pack);
@@ -1597,7 +1702,7 @@ python trader.py --serve</div>
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (name === 'paper') { renderDesk('paper'); startPaperLoop(); }
     else { stopPaperLoop(); }
-    if (name === 'live') { renderDesk('live'); if (S.bridge.available) { refreshStatus(); startLivePoll(); } else { stopLivePoll(); } }
+    if (name === 'live') { renderDesk('live'); if (S.bridge.available || isCloudMode()) { refreshStatus(); startLivePoll(); } else { stopLivePoll(); } }
     else { stopLivePoll(); }
     if (name === 'settings') { fillSettingsForm(); renderScreenTable(); renderBridgePanel(); renderSyncUI(); renderLockUI(); }
     saveSettings();
@@ -1862,7 +1967,7 @@ python trader.py --serve</div>
         regimeText: j.regime === 'risk_on' ? '위험선호 상승장' : (j.regime === 'risk_off' ? '위험회피 약세장' : '혼조세'),
         breadth: j.breadth || 0, picks: picks, source: 'bridge'
       };
-      saveAccObj('paper', acc);
+      saveAccObj(acc === S.live ? 'live' : 'paper', acc);
       if (acc === S.live) S.liveScan = acc.selection;
       if (S.tab === 'paper' && S.paperProfile === prof) renderDesk('paper');
       if (S.tab === 'live') renderDesk('live');
@@ -2091,8 +2196,10 @@ python trader.py --serve</div>
     el.type = el.type === 'password' ? 'text' : 'password';
   });
 
-  /* ---------------- 브리지 API ---------------- */
+  /* ---------------- 브리지 · 중계 API ---------------- */
   function api(path, opts) {
+    /* ☁️ 클라우드 중계 모드에서는 같은 경로를 브라우저 안의 엔진이 처리한다. */
+    if (isCloudMode()) return cloudHandle(path, opts || {});
     var url = BRIDGE + path;
     var o = opts || {};
     if (o.method && o.method !== 'GET') o.headers = Object.assign({ 'Content-Type': 'application/json' }, o.headers || {});
@@ -2105,6 +2212,24 @@ python trader.py --serve</div>
   }
   function probeBridge(showToast) {
     if (S.bridge.probing) return Promise.resolve();
+    if (isCloudMode()) {
+      S.bridge.probing = true;
+      return cloudHealth().then(function (h) {
+        S.bridge.probing = false;
+        S.bridge.checked = true;
+        S.bridge.available = !!h.ok;
+        S.bridge.mock = false;
+        S.bridge.lastErr = h.ok ? '' : (h.error || 'offline');
+        if (h.ok) {
+          if (showToast) toast('중계기 응답 정상 — PC 없이 실행할 수 있습니다');
+          refreshStatus();
+          startLivePoll();
+        } else if (showToast) {
+          toast(h.error || '중계기에 연결하지 못했습니다', 'warn');
+        }
+        renderRelayUI(); renderRelayMsg(); renderBridgePanel(); renderDesk('live'); updatePills(); fillAccountForm();
+      });
+    }
     S.bridge.probing = true;
     return api('/api/health').then(function (j) {
       S.bridge.probing = false;
@@ -2126,11 +2251,12 @@ python trader.py --serve</div>
     });
   }
   function refreshStatus() {
-    if (!S.bridge.available) return Promise.resolve();
+    if (!S.bridge.available && !isCloudMode()) return Promise.resolve();
     return api('/api/status').then(function (j) {
       if (!j || !j.ok) return;
       S.bridge.status = j;
       S.bridge.mock = !!j.mock;
+      S.bridge.cloud = !!j.cloud;
       if (j.connected) {
         S.account.connected = true;
         S.account.mode = j.mode || S.account.mode;
@@ -2139,17 +2265,26 @@ python trader.py --serve</div>
         S.account.connected = false;
       }
       if (S.tab === 'live') renderDesk('live');
-      if (S.tab === 'settings') { renderBridgePanel(); }
+      if (S.tab === 'settings') { renderBridgePanel(); renderRelayMsg(); }
       updatePills();
     }).catch(function () { /* bridge went away */ });
   }
   function updatePills() {
     var dot = $('#bridgeDot'), txt = $('#bridgePillText');
     var st = S.bridge.status;
-    var ok = S.bridge.available && st;
-    dot.className = 'dot ' + (ok ? (st.running ? 'run' : 'on') : (S.bridge.available ? 'warn' : ''));
-    txt.textContent = ok ? (st.connected ? ('브리지 · ' + (st.mode === 'live' ? '실전' : '모의')) : '브리지 켜짐 · 미연결')
-      : (S.bridge.available ? '브리지 확인 중' : '브리지 미연결');
+    if (isCloudMode()) {
+      var c = CLOUD;
+      var dotCls = !relayReady() ? '' : (c.connected ? (c.running ? 'run' : 'on') : (S.bridge.available ? 'warn' : ''));
+      dot.className = 'dot ' + dotCls;
+      txt.textContent = !relayReady() ? '중계 주소 필요'
+        : (c.connected ? ('☁️ 중계 · ' + (c.mode === 'live' ? '실전' : '모의') + (c.running ? ' 가동' : ''))
+          : (S.bridge.available ? '☁️ 중계 준비 · 미연결' : '중계기 확인 필요'));
+    } else {
+      var ok = S.bridge.available && st;
+      dot.className = 'dot ' + (ok ? (st.running ? 'run' : 'on') : (S.bridge.available ? 'warn' : ''));
+      txt.textContent = ok ? (st.connected ? ('브리지 · ' + (st.mode === 'live' ? '실전' : '모의')) : '브리지 켜짐 · 미연결')
+        : (S.bridge.available ? '브리지 확인 중' : '브리지 미연결');
+    }
     var navLive = $('#navLiveTag');
     if (navLive) {
       var conn = S.account.connected;
@@ -2823,7 +2958,8 @@ python trader.py --serve</div>
     h += '        <div class="ctrl-kicker">' + (live ? '⚡ 실전매매 · LIVE TRADING' : '🧪 가상매매 · PAPER TRADING') + '</div>';
     h += '        <h2 class="ctrl-title">' + (live ? '연결한 계좌로, 진짜 주문을 냅니다' : '실전처럼 굴러가는 AI, 돈은 나가지 않습니다') + '</h2>';
     h += '        <p class="ctrl-sub">' + (live
-      ? '가상매매와 똑같은 화면·같은 AI 규칙으로 한국투자증권 계좌에서 실제 주문이 나갑니다. 계좌를 연결해야 시작할 수 있습니다.'
+      ? '가상매매와 똑같은 화면·같은 AI 규칙으로 한국투자증권 계좌에서 실제 주문이 나갑니다. ' +
+        (isCloudMode() ? '☁️ 클라우드 중계 — PC 없이 이 브라우저에서 바로 실행됩니다.' : 'PC 브리지를 켜 두고 실행합니다.') + ' 계좌를 연결해야 시작할 수 있습니다.'
       : '매매 가능 시간(평일 08:00~20:00 · 프리마켓·정규장·애프터마켓)에는 실제 시세로, 장 마감·주말에는 매매 없이 다음 개장을 기다립니다. AI가 매일 장 상황에 맞는 종목을 새로 골라 매수·분할 익절·트레일링·손절을 스스로 처리합니다.') + '</p>';
     h += '      </div>';
     h += '      <div class="mode-badge off" id="' + m + '-runBadge"><span class="dot"></span> <span>대기 중</span></div>';
@@ -2850,7 +2986,7 @@ python trader.py --serve</div>
       h += '        <div class="speed-row"><span>모드</span><div class="seg accent" id="' + m + '-modeSeg"><button data-mode="realtime">🕒 실시간</button><button data-mode="simday">🧪 가상 장중 체험 (1일=10초)</button></div></div>';
       h += '        <div class="speed-note">실시간 = 평일 08:00~20:00(프리마켓·정규장·애프터마켓) 실제 시세로만 매매 · 가상 장중 체험 = 장 마감 뒤에도 최근 종가 기준으로 AI 매매 흐름과 날마다 바뀌는 선정 종목을 연습</div>';
     } else {
-      h += '        <div class="speed-row"><span>체결</span><div class="seg accent"><button class="on" type="button" disabled>브리지 · 실주문</button></div></div>';
+      h += '        <div class="speed-row"><span>체결</span><div class="seg accent"><button class="on" type="button" disabled>' + (isCloudMode() ? '☁️ 중계기 · 실주문' : '브리지 · 실주문') + '</button></div></div>';
     }
     h += '      </div>';
     h += '    </div>';
@@ -3328,6 +3464,7 @@ python trader.py --serve</div>
     var acc = S[mode];
     if (mode === 'live') {
       var st = S.bridge.status;
+      if (S._liveCurve && S._liveCurve.length > 1) return S._liveCurve;
       if (st && st.report && Array.isArray(st.report.daily) && st.report.daily.length) {
         return st.report.daily.map(function (d) { return { eq: d.equity, label: d.date }; });
       }
@@ -3348,7 +3485,7 @@ python trader.py --serve</div>
       if (empty) empty.style.display = 'grid';
       var old = box.querySelector('svg'); if (old) old.remove();
       setText(m + '-chartBig', fmt(mode === 'paper' ? equityOf(acc) : (S.bridge.status && S.bridge.status.equity) || 0) + '원');
-      setText(m + '-chartSub', mode === 'paper' ? '아직 시작하지 않았습니다' : (S.bridge.status ? '브리지 상태 기준' : '계좌를 연결하면 실계좌 자산 추이가 표시됩니다'));
+      setText(m + '-chartSub', mode === 'paper' ? '아직 시작하지 않았습니다' : (S.bridge.status ? (connWord() + ' 상태 기준') : '계좌를 연결하면 실계좌 자산 추이가 표시됩니다'));
       setHTML(m + '-chartAxis', '');
       var lg = $('#' + m + '-chartLegend'); if (lg) lg.innerHTML = '';
       var rg0 = $('#' + m + '-chartRange'); if (rg0) rg0.innerHTML = '';
@@ -3451,6 +3588,7 @@ python trader.py --serve</div>
       running: !!(st && st.running),
       mode: (st && st.mode) || S.account.mode,
       capital: (st && st.capital) || (rep && rep.capital) || S.account.capital,
+      operating: (st && st.operating) || S.account.capital,
       equity: (st && st.mock && rep && rep.final_equity) || (st && st.equity) || (rep && rep.final_equity) || (rep && rep.equity) || 0,
       deposit: (st && st.deposit) || (rep && rep.cash) || 0,
       holdings: (st && st.holdings) || (rep && rep.holdings) || [],
@@ -3530,19 +3668,39 @@ python trader.py --serve</div>
       else { badge.className = 'mode-badge off'; badge.innerHTML = '<span class="dot"></span> <span>계좌 미연결</span>'; }
     }
     if (banner) {
+      var mktNow = marketState();
       if (!conn) {
         banner.innerHTML = '<div class="banner"><span class="ic">🔒</span><div><b>실전매매를 하려면 먼저 계좌를 연결하세요.</b><br>' +
-          '설정 탭에서 한국투자증권 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면, 이 화면이 그대로 실계좌로 작동합니다.' +
-          (S.bridge.available ? '' : ' (PC에서 <code class="inline">python trader.py --serve</code> 브리지가 필요합니다)') +
-          '</div><button class="btn primary" id="live-goSettings">⚙️ 설정에서 계좌 연결</button></div>';
+          (isCloudMode()
+            ? (relayReady()
+              ? '설정 탭에서 한국투자증권 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면, PC 없이 이 브라우저에서 바로 실제 주문이 나갑니다.'
+              : '설정 탭의 <b>☁️ 클라우드 중계</b>에 무료 중계기 주소를 넣고, App Key·계좌번호를 입력한 뒤 <b>계좌 연결하기</b>를 누르세요. PC는 필요 없습니다.')
+            : '설정 탭에서 한국투자증권 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면, 이 화면이 그대로 실계좌로 작동합니다.' +
+              (S.bridge.available ? '' : ' (PC에서 <code class="inline">python trader.py --serve</code> 브리지가 필요합니다)')) +
+          '</div><div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap">' +
+          '<button class="btn primary" id="' + m + '-goSettings">⚙️ 설정에서 계좌 연결</button>' +
+          (isCloudMode() ? '' : '<button class="btn" id="' + m + '-goCloud">☁️ PC 없이 연결</button>') +
+          '</div></div>';
+      } else if (d.running && !mktNow.trade) {
+        banner.innerHTML = '<div class="banner night"><span class="ic">🌙</span><div><b>' + mktNow.title + ' — 자동매매는 켜져 있고, 지금은 주문하지 않습니다.</b><br>' +
+          esc(mktNow.waitMsg) + ' · ' + esc(mktNow.nextText) + ' 프리마켓에 자동으로 다시 시작합니다.' +
+          (isCloudMode() ? ' (화면을 켜 둬야 실행됩니다)' : '') + '</div></div>';
       } else if (S.report && !S.bridge.status) {
-        banner.innerHTML = '<div class="banner ok"><span class="ic">📄</span><div><b>가져온 리포트로 표시 중입니다.</b><br>' + esc(S.report.generated_at || '') + ' · ' + (S.report.mode === 'live' ? '실전' : '모의') + ' 계좌 ' + esc(S.report.account || '') + ' — 브리지를 켜면 실시간 주문 화면으로 바뀝니다.</div></div>';
+        banner.innerHTML = '<div class="banner ok"><span class="ic">📄</span><div><b>가져온 리포트로 표시 중입니다.</b><br>' + esc(S.report.generated_at || '') + ' · ' + (S.report.mode === 'live' ? '실전' : '모의') + ' 계좌 ' + esc(S.report.account || '') + ' — 연결하면 실시간 주문 화면으로 바꿉니다.</div></div>';
       } else {
         banner.innerHTML = '<div class="banner ok"><span class="ic">✅</span><div><b>' + (d.mode === 'live' ? '실전 계좌' : '모의투자 계좌') + ' ' + esc((S.bridge.status && S.bridge.status.account) || '') + ' 연결됨</b><br>' +
-          '예수금 ' + fmt(d.deposit) + '원 · 주문은 브리지(<code class="inline">python trader.py --serve</code>)를 통해 한국투자증권으로 나갑니다.</div></div>';
+          '예수금 ' + fmt(d.deposit) + '원 · ' + (isCloudMode()
+            ? '☁️ 클라우드 중계를 거쳐 한국투자증권으로 주문이 나갑니다. ' + (d.running ? '화면을 켜 두면 계속 실행됩니다.' : '시작을 누르면 바로 실행됩니다.')
+            : '주문은 브리지(<code class="inline">python trader.py --serve</code>)를 통해 한국투자증권으로 나갑니다.') + '</div></div>';
       }
       var gs = $('#' + m + '-goSettings');
       if (gs) gs.addEventListener('click', function () { setTab('settings'); });
+      var gc = $('#' + m + '-goCloud');
+      if (gc) gc.addEventListener('click', function () {
+        setRelayMode('cloud', { silent: true });
+        setTab('settings');
+        toast('☁️ 클라우드 중계 주소를 넣고 계좌를 연결하세요');
+      });
     }
     if (runBtn) {
       runBtn.disabled = !conn;
@@ -3557,16 +3715,20 @@ python trader.py --serve</div>
     var depChip = $('#' + m + '-depositChip');
     if (depChip) depChip.textContent = '계좌 예수금 ' + compactWon(d.deposit) + '원';
     var capIn = $('#' + m + '-capital');
-    if (capIn) capIn.value = fmt(d.capital || S.account.capital);
+    var capShow = (isCloudMode() && d.operating) ? d.operating : (d.capital || S.account.capital);
+    if (capIn) capIn.value = fmt(capShow);
     var meta = $('#' + m + '-capMeta');
-    if (meta) meta.innerHTML = liveP.emoji + ' ' + liveP.label + ' 전략 · 계좌 예수금 ' + compactWon(d.deposit) + '원 · 보유 ' + acc.positions.length + '종목 · 익절 ' + fmt2(profSettings(S.liveProfile).tp) + '% / 손절 ' + fmt2(profSettings(S.liveProfile).hard) + '%';
+    if (meta) meta.innerHTML = liveP.emoji + ' ' + liveP.label + ' 전략 · 계좌 예수금 ' + compactWon(d.deposit) + '원 · 보유 ' + acc.positions.length + '종목 · 익절 ' + fmt2(profSettings(S.liveProfile).tp) + '% / 손절 ' + fmt2(profSettings(S.liveProfile).hard) + '%' +
+      (isCloudMode() && d.capital ? ' · 계좌 기준자산 ' + compactWon(d.capital) + '원' : '');
 
     acc.trades = d.trades.slice();
     var eq = d.equity || 0;
     var pnl = eq - (d.capital || 0);
     var pnlPct = d.capital ? pnl / d.capital * 100 : 0;
     setHTML(m + '-kpiEquity', fmt(eq) + ' <small>원</small>');
-    setText(m + '-kpiEquitySub', '운영금액 ' + compactWon(d.capital) + '원 · 예수금 ' + compactWon(d.deposit) + '원');
+    setText(m + '-kpiEquitySub', isCloudMode()
+      ? '계좌 기준 ' + compactWon(d.capital) + '원 · 예수금 ' + compactWon(d.deposit) + '원'
+      : '운영금액 ' + compactWon(d.capital) + '원 · 예수금 ' + compactWon(d.deposit) + '원');
     var pe = $('#' + m + '-kpiPnl');
     if (pe) { pe.innerHTML = (pnl > 0 ? '+' : pnl < 0 ? '−' : '') + fmt(Math.abs(pnl)) + ' <small>원</small>'; pe.className = 'v ' + signCls(pnl); }
     setText(m + '-kpiPnlSub', (pnl >= 0 ? '+' : '−') + Math.abs(pnlPct).toFixed(2) + '% · 실현 ' + (d.report ? compactWon(d.report.realized_pnl || 0) : '—') + ' · 평가 ' + (d.report ? compactWon(d.report.unrealized_pnl || 0) : '—'));
@@ -3580,9 +3742,11 @@ python trader.py --serve</div>
 
     var src = srcLabel(d.mode === 'live' ? 'kis' : (S.bridge.mock ? 'mock' : (stSrc())), true);
     var sb = $('#' + m + '-src'); if (sb) { sb.className = src.cls; sb.textContent = src.txt; }
-    setText(m + '-tickInfo', d.running ? '브리지 실행 중 · 3초마다 상태 확인' : (conn ? '브리지 대기' : '계좌 연결 전'));
+    setText(m + '-tickInfo', d.running
+      ? (isCloudMode() ? '☁️ 클라우드 실행 중 · ' + (CLOUD.mode === 'live' ? '15' : '25') + '초마다 시세 확인' + (CLOUD.wake ? ' · 화면 꺼짐 방지 ON' : '') : '브리지 실행 중 · 3초마다 상태 확인')
+      : (conn ? connWord() + ' 대기' : '계좌 연결 전'));
     if (conn && S.bridge.available) refreshBridgeScan(S.live);
-    setText(m + '-updated', S.bridge.status && S.bridge.status.server_time ? ('브리지 시각 ' + S.bridge.status.server_time.replace('T', ' ')) : '—');
+    setText(m + '-updated', S.bridge.status && S.bridge.status.server_time ? (connWord() + ' 시각 ' + S.bridge.status.server_time.replace('T', ' ')) : '—');
 
     setText('live-holdCount', acc.positions.length + '종목');
     var holdChip2 = $('#live-holdChips');
@@ -3630,7 +3794,7 @@ python trader.py --serve</div>
         return '<li class="fi ' + cls + (idx === 0 ? ' new' : '') + '"><span class="ic">' + (FEED_ICON[f.kind] || '·') + '</span>' +
           '<div class="fi-body"><div class="fi-top"><span class="fi-time">' + esc(f.t || '') + '</span>' + (f.name ? '<span class="fi-name">' + esc(f.name) + '</span>' : '') +
           (f.amt ? '<span class="fi-amt">' + esc(f.amt) + '</span>' : '') + '</div><div class="fi-why">' + esc(f.why || '') + '</div></div></li>';
-      }).join('') : '<li class="feed-empty">' + (conn ? '브리지 실행 로그가 여기에 표시됩니다.' : '계좌를 연결하면 실주문 판단이 기록됩니다.') + '</li>';
+      }).join('') : '<li class="feed-empty">' + (conn ? connWord() + ' 실행 로그가 여기에 표시됩니다.' : '계좌를 연결하면 실주문 판단이 기록됩니다.') + '</li>';
     }
     var fl = $('#live-feedLive'); if (fl) fl.style.display = d.running ? 'inline-flex' : 'none';
     renderPickCard('live');
@@ -3655,25 +3819,38 @@ python trader.py --serve</div>
     var d = liveData();
     if (d.running) { onLiveStopBtn(); return; }
     if (!d.connected) { setTab('settings'); toast('먼저 계좌를 연결하세요', 'warn'); return; }
-    if (!S.bridge.available) { toast('브리지가 꺼져 있습니다', 'warn'); return; }
+    var cloud = isCloudMode();
+    if (!cloud && !S.bridge.available) { toast('브리지가 꺼져 있습니다', 'warn'); return; }
     var mkt = marketState();
-    if (!mkt.open) {
+    if (!cloud && !mkt.open) {
       toast('장 마감 시간입니다 (' + mkt.reason + ') — 정규장(' + mkt.nextText + ')에 시작하세요. 지금은 실주문이 나가지 않습니다', 'warn');
       return;
     }
-    toast(profOf(S.liveProfile).label + ' 전략으로 실전 자동매매를 시작합니다…');
+    if (cloud) {
+      if (marketState().trade) requestWakeLock();
+      toast(mkt.trade
+        ? profOf(S.liveProfile).label + ' 전략으로 클라우드 자동매매를 시작합니다…'
+        : '장 마감(' + mkt.reason + ') — 켜 두면 다음 개장(' + mkt.nextText + ')부터 자동으로 매매합니다');
+    } else {
+      toast(profOf(S.liveProfile).label + ' 전략으로 실전 자동매매를 시작합니다…');
+    }
     api('/api/start', { method: 'POST', body: JSON.stringify({ capital: S.account.capital, profile: S.liveProfile }) })
       .then(function (j) {
-        if (j && j.ok) { toast(j.message || '시작했습니다'); }
-        else toast((j && j.error) || '시작하지 못했습니다', 'warn');
+        if (j && j.ok) {
+          toast(j.message || '시작했습니다');
+          if (cloud) {
+            requestWakeLock();
+            if (navigator.wakeLock && !CLOUD.wake) toast('화면 꺼짐 방지를 켜지 못했습니다 — 화면을 켜 두세요', 'warn');
+          }
+        } else toast((j && j.error) || '시작하지 못했습니다', 'warn');
         refreshStatus();
-      }).catch(function () { toast('브리지 요청에 실패했습니다', 'warn'); });
+      }).catch(function () { toast(isCloudMode() ? '중계기 요청에 실패했습니다' : '브리지 요청에 실패했습니다', 'warn'); });
   }
   function onLiveStopBtn() {
     api('/api/stop', { method: 'POST', body: '{}' }).then(function (j) {
       toast((j && (j.message || j.error)) || '중지 요청을 보냈습니다');
       refreshStatus();
-    }).catch(function () { toast('브리지 요청에 실패했습니다', 'warn'); });
+    }).catch(function () { toast(isCloudMode() ? '중계기 요청에 실패했습니다' : '브리지 요청에 실패했습니다', 'warn'); });
   }
   function startLivePoll() {
     if (S.liveTimer) return;
@@ -3682,6 +3859,1162 @@ python trader.py --serve</div>
     }, 3000);
   }
   function stopLivePoll() { if (S.liveTimer) { clearInterval(S.liveTimer); S.liveTimer = null; } }
+
+  /* ================= ☁️ 클라우드 중계 (PC 없이 실행) =================
+     폰·태블릿·PC 브라우저가 무료 Cloudflare Worker 중계기를 거쳐
+     한국투자증권 Open API(모의 openapivts:29443 / 실전 openapi:9443)를 직접 호출한다.
+     - 접근토큰은 만료 전까지 캐시(localStorage), App Key·Secret·계좌번호는 이 브라우저에만 둔다.
+     - pickle-workspace 동기화에는 중계 주소만 넣는다. */
+  var WORKER_CODE = [
+    "// KIS AI Trader — 클라우드 중계기 (Cloudflare Worker)",
+    "// 한국투자증권 Open API 두 주소만 통과시키는 화이트리스트 프록시.",
+    "// 키를 저장하지 않고, 받은 요청을 그대로 전달만 합니다.",
+    "const HOSTS = {",
+    "  live:  'https://openapi.koreainvestment.com:9443',",
+    "  paper: 'https://openapivts.koreainvestment.com:29443',",
+    "};",
+    "const PASS = ['content-type', 'authorization', 'appkey', 'appsecret', 'tr_id', 'custtype', 'hashkey'];",
+    "",
+    "function cors(origin) {",
+    "  return {",
+    "    'Access-Control-Allow-Origin': origin || '*',",
+    "    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',",
+    "    'Access-Control-Allow-Headers': 'content-type, authorization, appkey, appsecret, tr_id, custtype, hashkey',",
+    "    'Access-Control-Max-Age': '86400',",
+    "  };",
+    "}",
+    "",
+    "function json(body, status, origin) {",
+    "  return new Response(JSON.stringify(body), {",
+    "    status: status || 200,",
+    "    headers: { ...cors(origin), 'content-type': 'application/json; charset=utf-8' },",
+    "  });",
+    "}",
+    "",
+    "export default {",
+    "  async fetch(request) {",
+    "    const url = new URL(request.url);",
+    "    const origin = request.headers.get('Origin') || '*';",
+    "    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });",
+    "    if (url.pathname === '/' || url.pathname === '/health') {",
+    "      return json({ ok: true, service: 'kis-relay', hosts: Object.keys(HOSTS) }, 200, origin);",
+    "    }",
+    "    const m = url.pathname.match(/^\\/(live|paper)(\\/.*)$/);",
+    "    if (!m) return json({ ok: false, error: 'use /live/... or /paper/...' }, 404, origin);",
+    "    const headers = new Headers();",
+    "    for (const k of PASS) { const v = request.headers.get(k); if (v) headers.set(k, v); }",
+    "    const init = { method: request.method, headers };",
+    "    if (request.method !== 'GET' && request.method !== 'HEAD') init.body = await request.text();",
+    "    let res;",
+    "    try {",
+    "      res = await fetch(HOSTS[m[1]] + m[2] + url.search, init);",
+    "    } catch (e) {",
+    "      return json({ ok: false, error: 'relay fetch failed: ' + e.message }, 502, origin);",
+    "    }",
+    "    const out = new Headers(cors(origin));",
+    "    out.set('content-type', res.headers.get('content-type') || 'application/json; charset=utf-8');",
+    "    return new Response(res.body, { status: res.status, headers: out });",
+    "  },",
+    "};",
+    ""
+  ].join('\n');
+
+  var CLOUD = {
+    connected: false, running: false, mode: 'paper', profile: 'safe',
+    acct1: '', acct2: '01', account: '',
+    capital: 0, operating: 0, deposit: 0, equity: 0, holdings: [],
+    started_at: null, stopped_at: null, message: '', error: '', logs: [],
+    tick: 0, dayKey: '', dayBase: 0, dayBuy: 0, daySell: 0, dayRealized: 0,
+    haltedDay: '', peaks: {}, tpDone: {}, pending: {}, days: {}, curve: [],
+    busy: false, timer: null, lastBalance: 0, healthOk: false,
+    token: '', tokenExp: 0, tokenKey: '', waitKey: '', tradeSeq: 0,
+    trades: [], acc: null, wake: false, wasRunning: false,
+    feedRestore: null, selectionRestore: null, warnKey: ''
+  };
+  var cloudChain = Promise.resolve();
+  var cloudLastCall = 0;
+  var wakeLock = null;
+
+  function ymd(d) { return String(d.getFullYear()) + pad2(d.getMonth() + 1) + pad2(d.getDate()); }
+  function cloudAcc() {
+    var C = CLOUD;
+    return {
+      mode: 'cloud', profile: C.profile || 'safe', phase: C.running ? 'running' : 'idle',
+      capital: 0, cash: 0, positions: [], trades: [], feed: [],
+      curve: [], days: {}, dayOrder: [], dayKey: C.dayKey || dateKey(), dayStart: 0,
+      dayBuy: 0, daySell: 0, dayRealized: 0, haltedDay: '', prices: {}, tick: 0,
+      src: 'kis', simSpeed: 'realtime', simDate: null, simNo: 0,
+      stats: { wins: 0, sells: 0, realized: 0 }, startedAt: null, updatedAt: null,
+      busy: false, selection: null
+    };
+  }
+  function cloudLog(text) {
+    var C = CLOUD;
+    C.logs.push('[' + nowTime() + '] ' + text);
+    if (C.logs.length > 200) C.logs.splice(0, C.logs.length - 200);
+    if (C.acc) {
+      var kind = /매수/.test(text) ? 'buy' : /익절/.test(text) ? 'tp' : /손절/.test(text) ? 'sl'
+        : /매도|트레일/.test(text) ? 'sell' : /오류|실패|중단/.test(text) ? 'warn' : 'scan';
+      pushFeed(C.acc, kind, '', '', '', text);
+    }
+    cloudSave();
+  }
+
+  /* ---------------- 중계기 HTTP (요청 큐 · 모의 초당 2회 제한) ---------------- */
+  function cloudBase() { return relayUrl() + '/' + (CLOUD.mode === 'live' ? 'live' : 'paper'); }
+  function cloudQs(q) {
+    var parts = [];
+    Object.keys(q || {}).forEach(function (k) {
+      parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(q[k] == null ? '' : q[k])));
+    });
+    return parts.length ? ('?' + parts.join('&')) : '';
+  }
+  function cloudRaw(base, path, opts) {
+    opts = opts || {};
+    var url = base + path + (opts.query ? cloudQs(opts.query) : '');
+    var headers = {
+      'content-type': 'application/json; charset=utf-8',
+      appkey: S.account.appKey || '', appsecret: S.account.appSecret || '', custtype: 'P'
+    };
+    if (opts.tr_id) headers.tr_id = opts.tr_id;
+    if (opts.token) headers.authorization = 'Bearer ' + opts.token;
+    if (opts.hashkey) headers.hashkey = opts.hashkey;
+    var init = { method: opts.method || 'GET', headers: headers, cache: 'no-store' };
+    if (opts.body) init.body = JSON.stringify(opts.body);
+    return fetch(url, init).then(function (r) {
+      return r.text().then(function (txt) {
+        var j = null;
+        try { j = JSON.parse(txt); } catch (e) { j = null; }
+        if (!j) {
+          var e1 = new Error('중계기 응답을 해석할 수 없습니다 (HTTP ' + r.status + ')');
+          e1.code = 'relay-parse'; e1.status = r.status;
+          throw e1;
+        }
+        if (!r.ok) {
+          var e2 = new Error(j.error || j.msg1 || ('중계기 오류 HTTP ' + r.status));
+          e2.code = j.error || 'http'; e2.status = r.status;
+          throw e2;
+        }
+        return j;
+      });
+    }, function () {
+      var e3 = new Error('중계기에 연결하지 못했습니다 — 주소와 인터넷 연결을 확인하세요');
+      e3.code = 'relay-offline';
+      throw e3;
+    });
+  }
+  function cloudQueue(fn) {
+    var gapMs = CLOUD.mode === 'live' ? 150 : 560;
+    var p = cloudChain.then(function () {
+      var wait = gapMs - (Date.now() - cloudLastCall);
+      if (wait < 0) wait = 0;
+      return new Promise(function (res) { setTimeout(res, wait); }).then(function () {
+        cloudLastCall = Date.now();
+        return fn();
+      });
+    });
+    cloudChain = p.then(function () { }, function () { });
+    return p;
+  }
+  function cloudTokenStore(force) {
+    var key = String(S.account.appKey || '').slice(0, 12) + '|' + CLOUD.mode;
+    if (!force) {
+      if (CLOUD.token && CLOUD.tokenKey === key && CLOUD.tokenExp - 600000 > Date.now()) return Promise.resolve(CLOUD.token);
+      try {
+        var c = JSON.parse(localStorage.getItem(LS_CLOUD_TOK) || 'null');
+        if (c && c.key === key && c.token && Number(c.exp) - 600000 > Date.now()) {
+          CLOUD.token = c.token; CLOUD.tokenExp = Number(c.exp); CLOUD.tokenKey = key;
+          return Promise.resolve(c.token);
+        }
+      } catch (e) { /* ignore */ }
+    }
+    return cloudQueue(function () {
+      return cloudRaw(cloudBase(), '/oauth2/tokenP', {
+        method: 'POST',
+        body: { grant_type: 'client_credentials', appkey: S.account.appKey, appsecret: S.account.appSecret }
+      });
+    }).then(function (j) {
+      if (!j || !j.access_token) throw new Error((j && (j.error_description || j.msg1)) || '접근토큰을 받지 못했습니다');
+      CLOUD.token = j.access_token;
+      CLOUD.tokenExp = Date.now() + (Number(j.expires_in) || 86400) * 1000;
+      CLOUD.tokenKey = key;
+      try {
+        localStorage.setItem(LS_CLOUD_TOK, JSON.stringify({ key: key, token: CLOUD.token, exp: CLOUD.tokenExp }));
+      } catch (e) { /* quota */ }
+      return CLOUD.token;
+    });
+  }
+  function cloudApiCall(path, opts) {
+    opts = opts || {};
+    return cloudTokenStore(false).then(function (tok) {
+      return cloudQueue(function () { return cloudRaw(cloudBase(), path, Object.assign({}, opts, { token: tok })); });
+    }).catch(function (err) {
+      if (err && (err.status === 401 || err.code === 'EGW00123')) {
+        return cloudTokenStore(true).then(function (tok) {
+          return cloudQueue(function () { return cloudRaw(cloudBase(), path, Object.assign({}, opts, { token: tok })); });
+        });
+      }
+      throw err;
+    }).then(function (j) {
+      if (j && j.rt_cd && String(j.rt_cd) !== '0') {
+        var e = new Error(j.msg1 || ('KIS 오류 ' + j.msg_cd));
+        e.code = j.msg_cd || 'kis'; e.kis = true;
+        throw e;
+      }
+      return j;
+    });
+  }
+  function cloudHealth() {
+    var base = relayUrl();
+    if (!base) return Promise.resolve({ ok: false, error: '중계기 주소를 먼저 입력하세요' });
+    return fetch(base + '/health', { cache: 'no-store' }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.ok && j && j.ok) {
+          CLOUD.healthOk = true;
+          return { ok: true, cloud: true, service: j.service || 'kis-relay', hosts: j.hosts || [], version: 'cloud-1' };
+        }
+        CLOUD.healthOk = false;
+        return { ok: false, error: '중계기 응답이 올바르지 않습니다 (HTTP ' + r.status + ')' };
+      });
+    }, function () {
+      CLOUD.healthOk = false;
+      return { ok: false, error: '중계기에 연결하지 못했습니다 — 주소와 인터넷 연결을 확인하세요' };
+    });
+  }
+
+  /* ---------------- KIS 조회 ---------------- */
+  function cloudBalance(opts) {
+    var C = CLOUD;
+    if (!C.connected) return Promise.resolve(null);
+    var q = {
+      CANO: C.acct1, ACNT_PRDT_CD: C.acct2 || '01', AFHR_FLPR_YN: 'N', OFL_YN: '',
+      INQR_DVSN: '02', UNPR_DVSN: '01', FUND_STTL_ICLD_YN: 'N', FNCG_AMT_AUTO_RDPT_YN: 'N',
+      PRCS_DVSN: '00', CTX_AREA_FK100: '', CTX_AREA_NK100: ''
+    };
+    return cloudApiCall('/uapi/domestic-stock/v1/trading/inquire-balance', {
+      method: 'GET', tr_id: C.mode === 'live' ? 'TTTC8434R' : 'VTTC8434R', query: q
+    }).then(function (j) {
+      var rows = j.output1 || [];
+      var holdings = [];
+      rows.forEach(function (r) {
+        var qty = num(r.hldg_qty, 0);
+        if (qty <= 0) return;
+        var code = String(r.pdno || '');
+        holdings.push({
+          code: code, name: r.prdt_name || (STK[code] ? STK[code].name : code),
+          qty: qty, avg_price: num(r.pchs_avg_pric, 0), price: num(r.prpr, 0),
+          market_value: num(r.evlu_amt, 0), unrealized: num(r.evlu_pfls_amt, 0),
+          return_pct: num(r.evlu_pfls_rt, 0)
+        });
+        if (!STK[code]) STK[code] = { code: code, name: r.prdt_name || code, sector: '', price: num(r.prpr, 0), vol: 0.3 };
+      });
+      var sum = (j.output2 && j.output2[0]) || {};
+      C.holdings = holdings;
+      C.deposit = num(sum.dnca_tot_amt, 0) || num(sum.prvs_rcdl_exce_amt, 0);
+      var mv = 0;
+      holdings.forEach(function (h) { mv += (h.market_value || h.qty * h.price); });
+      C.equity = num(sum.tot_evlu_amt, 0) || (C.deposit + mv);
+      C.lastBalance = Date.now();
+      /* 보유가 사라진 종목의 추적값은 정리한다. */
+      Object.keys(C.peaks).forEach(function (code) { if (!holdings.some(function (h) { return h.code === code; })) delete C.peaks[code]; });
+      Object.keys(C.tpDone).forEach(function (code) { if (!holdings.some(function (h) { return h.code === code; })) delete C.tpDone[code]; });
+      holdings.forEach(function (h) {
+        if (!h.price) return;
+        var p = (S.live.prices && S.live.prices[h.code]) || { ref: h.price, hist: [] };
+        p.price = h.price;
+        p.prevClose = p.prevClose || h.price;
+        p.ref = p.ref || h.price;
+        p.ts = Date.now();
+        if (!Array.isArray(p.hist)) p.hist = [];
+        S.live.prices[h.code] = p;
+      });
+      if (opts && opts.log) {
+        cloudLog('잔고 확인 — 예수금 ' + fmt(C.deposit) + '원 · 평가 ' + fmt(C.equity) + '원 · 보유 ' + holdings.length + '종목');
+      }
+      return C;
+    });
+  }
+  function cloudQuote(code) {
+    return cloudApiCall('/uapi/domestic-stock/v1/quotations/inquire-price', {
+      method: 'GET', tr_id: 'FHKST01010100',
+      query: { fid_cond_mrkt_div_code: 'J', fid_input_iscd: code }
+    }).then(function (j) {
+      var o = (j && j.output) || {};
+      return {
+        code: code, price: num(o.stck_prpr, 0), prevClose: num(o.stck_sdpr, 0),
+        name: o.hts_kor_isnm || '', volume: num(o.acml_vol, 0), changePct: num(o.prdy_ctrt, 0)
+      };
+    });
+  }
+  function cloudBars(code) {
+    var end = ymd(new Date());
+    var start = ymd(new Date(Date.now() - 170 * 86400000));
+    return cloudApiCall('/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice', {
+      method: 'GET', tr_id: 'FHKST03010100',
+      query: {
+        fid_cond_mrkt_div_code: 'J', fid_input_iscd: code,
+        fid_input_date_1: start, fid_input_date_2: end,
+        fid_period_div_code: 'D', fid_org_adj_prc: '0'
+      }
+    }).then(function (j) {
+      var rows = (j && j.output2) || [];
+      var closes = [];
+      rows.forEach(function (r) {
+        var c = num(r.stck_clpr, 0);
+        if (r.stck_bsop_date && c > 0) closes.push(c);
+      });
+      return closes.reverse();
+    });
+  }
+  function cloudWarmup(codes) {
+    var C = CLOUD;
+    var list = (codes || []).slice();
+    var idx = 0;
+    return new Promise(function (resolve) {
+      function step() {
+        if (idx >= list.length) { C.warmDay = C.dayKey; return resolve(); }
+        var code = list[idx++];
+        cloudBars(code).then(function (bars) {
+          if (bars && bars.length >= 8) {
+            var p = (C.acc.prices && C.acc.prices[code]) || { hist: [] };
+            p.hist = bars.slice(-60);
+            p.price = p.price || bars[bars.length - 1];
+            p.prevClose = p.prevClose || (bars.length > 1 ? bars[bars.length - 2] : p.price);
+            p.ref = p.ref || p.prevClose;
+            C.acc.prices[code] = p;
+            if (!HIST0[code]) HIST0[code] = bars.slice(-40);
+          }
+        }).catch(function () { /* 일봉이 없으면 지표 없이 진행 */ }).then(step);
+      }
+      step();
+    });
+  }
+  function cloudQuotes(codes) {
+    var C = CLOUD;
+    var idx = 0;
+    function step() {
+      if (idx >= codes.length) return Promise.resolve();
+      var code = codes[idx++];
+      return cloudQuote(code).then(function (q) {
+        if (!q || !q.price) return;
+        var p = (C.acc.prices && C.acc.prices[code]) || { ref: q.prevClose || q.price, prevClose: q.prevClose || q.price, hist: [] };
+        if (!Array.isArray(p.hist)) p.hist = [];
+        if (q.prevClose) p.prevClose = q.prevClose;
+        if (!p.ref) p.ref = p.prevClose || q.price;
+        p.price = q.price;
+        p.ts = Date.now();
+        p.hist.push(q.price);
+        if (p.hist.length > 160) p.hist.shift();
+        C.acc.prices[code] = p;
+        if (!STK[code] && q.name) STK[code] = { code: code, name: q.name, sector: '', price: q.price, vol: 0.3 };
+        if (S.live.prices) {
+          var sp = S.live.prices[code] || { ref: p.ref, hist: p.hist.slice() };
+          sp.price = q.price; sp.prevClose = p.prevClose; sp.ts = Date.now();
+          if (!Array.isArray(sp.hist) || sp.hist.length < 8) sp.hist = p.hist.slice();
+          S.live.prices[code] = sp;
+        }
+      }).catch(function () { /* 개별 종목 실패는 건너뛰고 다음 tick에 다시 */ }).then(step);
+    }
+    return step();
+  }
+
+  /* ---------------- 주문 ---------------- */
+  function cloudHash(body) {
+    return cloudApiCall('/uapi/hashkey', { method: 'POST', body: body })
+      .then(function (j) { return (j && (j.HASH || j.hash)) || ''; })
+      .catch(function () { return ''; });
+  }
+  function cloudOrder(side, code, qty, price, mkt) {
+    var C = CLOUD;
+    var regular = !mkt || mkt.session === 'REGULAR';
+    function send(useMarket) {
+      var body = {
+        CANO: C.acct1, ACNT_PRDT_CD: C.acct2 || '01', PDNO: code,
+        ORD_DVSN: useMarket ? '01' : '00',
+        ORD_QTY: String(Math.max(1, Math.round(qty))),
+        ORD_UNPR: useMarket ? '0' : String(Math.max(1, Math.round(price))),
+        EXCG_ID_DVSN_CD: useMarket ? 'KRX' : (regular ? 'KRX' : 'NXT')
+      };
+      var tr = C.mode === 'live'
+        ? (side === 'buy' ? 'TTTC0802U' : 'TTTC0801U')
+        : (side === 'buy' ? 'VTTC0802U' : 'VTTC0801U');
+      return cloudHash(body).then(function (hk) {
+        return cloudApiCall('/uapi/domestic-stock/v1/trading/order-cash', {
+          method: 'POST', tr_id: tr, body: body, hashkey: hk
+        });
+      });
+    }
+    return send(regular).catch(function (err) {
+      var msg = String((err && err.message) || '');
+      if (regular && /시장가|주문구분|ORD_DVSN|거부|불가/i.test(msg)) {
+        cloudLog('시장가 주문이 거절되어 지정가 ' + fmt(price) + '원으로 다시 보냅니다 — ' + msg);
+        return send(false);
+      }
+      throw err;
+    });
+  }
+  function cloudName(code) {
+    if (STK[code] && STK[code].name) return STK[code].name;
+    var pick = CLOUD.acc && CLOUD.acc.selection ? CLOUD.acc.selection.picks.filter(function (p) { return p.code === code; })[0] : null;
+    return (pick && pick.name) || code;
+  }
+  function cloudHeld(code) {
+    for (var i = 0; i < CLOUD.holdings.length; i++) if (CLOUD.holdings[i].code === code) return CLOUD.holdings[i];
+    return null;
+  }
+  function cloudLongLock(code) {
+    var p = CLOUD.pending[code];
+    if (!p) return false;
+    /* 정규장 시장가는 즉시 체결되므로 1분, 프리·애프터 지정가는 미체결 가능성이 있어 10분 잠금 */
+    var span = p.session === 'REGULAR' ? 60000 : 600000;
+    return Date.now() - p.at < span;
+  }
+  function cloudTrade(rec) {
+    var C = CLOUD;
+    C.tradeSeq += 1;
+    rec.seq = C.tradeSeq;
+    C.trades.unshift(rec);
+    if (C.trades.length > 400) C.trades.length = 400;
+    cloudSave();
+  }
+  function cloudBuy(pick, price, qty, why, mkt) {
+    var C = CLOUD;
+    var code = pick.code;
+    if (cloudLongLock(code)) return Promise.resolve(false);
+    var name = pick.name || cloudName(code);
+    C.pending[code] = { side: 'buy', qty: qty, at: Date.now(), price: price, session: (mkt && mkt.session) || 'REGULAR' };
+    return cloudOrder('buy', code, qty, price, mkt).then(function (j) {
+      var odno = (j && j.output && j.output.ODNO) || '';
+      C.pending[code].odno = odno;
+      C.dayBuy += qty * price;
+      cloudTrade({
+        date: dateKey(), time: nowTime(), code: code, name: name, side: 'buy',
+        price: price, qty: qty, amount: qty * price, realized_pnl: 0, return_pct: 0,
+        tag: '매수', reason: why + ' · 주문 ' + (odno || '접수'), odno: odno, status: 'submitted'
+      });
+      cloudLog('매수 주문 — ' + name + ' ' + qty + '주 @' + fmt(price) + '원 (' + (odno ? 'ODNO ' + odno : '접수') + ')');
+      C.lastBalance = 0;
+      return true;
+    }, function (err) {
+      delete C.pending[code];
+      cloudLog('매수 실패 — ' + name + ' ' + qty + '주: ' + ((err && err.message) || '알 수 없는 오류'));
+      return false;
+    });
+  }
+  function cloudSell(h, price, qty, tag, why, mkt) {
+    var C = CLOUD;
+    var code = h.code;
+    var avg = h.avg_price || price;
+    var name = h.name || cloudName(code);
+    var fee = price * qty * 0.00015;
+    var pnl = (price - avg) * qty - fee;
+    var pctv = avg ? (price / avg - 1) * 100 : 0;
+    C.pending[code] = { side: 'sell', qty: qty, at: Date.now(), price: price, session: (mkt && mkt.session) || 'REGULAR' };
+    return cloudOrder('sell', code, qty, price, mkt).then(function (j) {
+      var odno = (j && j.output && j.output.ODNO) || '';
+      C.pending[code].odno = odno;
+      C.daySell += qty * price;
+      C.dayRealized += pnl;
+      cloudTrade({
+        date: dateKey(), time: nowTime(), code: code, name: name, side: 'sell',
+        price: price, qty: qty, amount: price * qty, realized_pnl: pnl, return_pct: pctv,
+        tag: tag, reason: why + ' · 주문 ' + (odno || '접수'), odno: odno, status: 'submitted'
+      });
+      cloudLog(tag + ' 주문 — ' + name + ' ' + qty + '주 @' + fmt(price) + '원 (' + (odno ? 'ODNO ' + odno : '접수') + ')');
+      C.lastBalance = 0;
+      return true;
+    }, function (err) {
+      delete C.pending[code];
+      cloudLog(tag + ' 실패 — ' + name + ' ' + qty + '주: ' + ((err && err.message) || '알 수 없는 오류'));
+      return false;
+    });
+  }
+
+  /* ---------------- AI 판단 (안전형·위험형 기준 그대로) ---------------- */
+  function cloudBreadth() {
+    var vals = [], adv = 0, dec = 0;
+    var prices = (CLOUD.acc && CLOUD.acc.prices) || {};
+    Object.keys(prices).forEach(function (code) {
+      var p = prices[code];
+      if (!p || !p.price || !p.prevClose) return;
+      var ch = (p.price / p.prevClose - 1) * 100;
+      vals.push(ch);
+      if (ch > 0.05) adv++; else if (ch < -0.05) dec++;
+    });
+    if (!vals.length) return { breadth: 0, adv: 0, dec: 0, n: 0 };
+    var s = 0;
+    vals.forEach(function (v) { s += v; });
+    return { breadth: s / vals.length, adv: adv, dec: dec, n: vals.length };
+  }
+  function cloudDecide(mkt) {
+    var C = CLOUD;
+    var P = profOf(C.profile), cfg = profSettings(C.profile), en = profEntry(C.profile);
+    var eq = C.equity || C.deposit || C.capital || 0;
+    var dayPnlPct = C.dayBase > 0 ? (eq - C.dayBase) / C.dayBase * 100 : 0;
+
+    /* 1) 보유 종목 청산 관리 — 성향별 익절·손절·트레일링 */
+    C.holdings.slice().forEach(function (h) {
+      var p = C.acc.prices[h.code];
+      if (!p || !p.price) return;
+      var price = p.price;
+      var avg = h.avg_price || price;
+      var peak = Math.max(C.peaks[h.code] || 0, avg, price);
+      C.peaks[h.code] = peak;
+      var ret = avg ? (price / avg - 1) * 100 : 0;
+      var dd = peak > 0 ? (1 - price / peak) * 100 : 0;
+      if (cloudLongLock(h.code)) return;
+      if (ret <= -cfg.hard) {
+        cloudSell(h, price, h.qty, '손절', P.label + ' 하드 손절선 ' + fmt2(-cfg.hard) + '% 이탈 (현재 ' + fmt2(ret) + '%) — 손실 확대 차단', mkt);
+        return;
+      }
+      if (ret >= cfg.tp && !C.tpDone[h.code]) {
+        var qty = Math.max(1, Math.floor(h.qty * cfg.tpPart / 100));
+        cloudSell(h, price, qty, '익절', P.label + ' 목표 익절 +' + fmt2(cfg.tp) + '% 도달 (현재 ' + fmt2(ret) + '%) — ' + cfg.tpPart + '% 분할 매도', mkt);
+        C.tpDone[h.code] = true;
+        return;
+      }
+      if (dd >= cfg.trail && ret > 0.5) {
+        cloudSell(h, price, h.qty, '트레일링', '고점 ' + fmt(peak) + '원 대비 ' + fmt2(dd) + '% 하락 — 이익 보호 매도', mkt);
+      }
+    });
+
+    /* 2) 일일 손실 한도 */
+    if (dayPnlPct <= -cfg.daily) {
+      if (C.haltedDay !== C.dayKey) {
+        C.haltedDay = C.dayKey;
+        cloudLog(P.label + ' 일일 손실 한도 ' + fmt2(cfg.daily) + '% 도달 (현재 ' + fmt2(dayPnlPct) + '%) — 오늘 신규 매수 중단');
+      }
+      return;
+    }
+
+    /* 3) 시장 약세면 신규 매수 보류 */
+    var br = cloudBreadth();
+    if (en.marketHalt != null && br.n >= 4 && br.breadth <= en.marketHalt) {
+      var weakKey = 'weak:' + C.dayKey + ':' + Math.round(br.breadth * 2);
+      if (C.waitKey !== weakKey) {
+        C.waitKey = weakKey;
+        cloudLog('시장 평균 ' + fmt2(br.breadth) + '% 약세 — ' + P.label + ' 기준 신규 매수 보류');
+      }
+      return;
+    }
+
+    /* 4) 신규 매수 */
+    var slots = cfg.maxPos - C.holdings.length;
+    if (slots <= 0) return;
+    var invested = 0;
+    C.holdings.forEach(function (h) {
+      var p = C.acc.prices[h.code];
+      invested += h.qty * ((p && p.price) || h.price || h.avg_price || 0);
+    });
+    var room = Math.max(0, (C.operating || eq) - invested);
+    if (room < eq * 0.02) return;
+    var sel = ensureSelection(C.acc);
+    if (!sel) return;
+    var need = en.baseNeed - (C.holdings.length === 0 && en.requireTrend ? 1 : 0);
+    sel.picks.forEach(function (pick, pi) {
+      if (slots <= 0) return;
+      if (cloudHeld(pick.code) || cloudLongLock(pick.code)) return;
+      var p = C.acc.prices[pick.code];
+      if (!p || !p.price || !p.hist || p.hist.length < 8) return;
+      var hist = p.hist;
+      var m10 = ma(hist, Math.min(10, hist.length));
+      var m30 = ma(hist, Math.min(30, hist.length));
+      var r = rsi(hist, Math.min(14, hist.length - 1));
+      var upTrend = !!(m10 && m30 && m10 > m30);
+      var dayChg = p.prevClose ? (p.price / p.prevClose - 1) * 100 : 0;
+      var score = 0, good = [], notes = [];
+      if (en.requireTrend) {
+        if (upTrend) { score += 2; good.push('10/30선 정배열'); }
+        else { score -= 2; notes.push('추세선 아래'); }
+      } else if (upTrend) { score += 1; good.push('단기 추세 상승'); }
+      if (r !== null) {
+        if (r >= en.rsiLow && r <= en.rsiHigh) { score += 1; good.push('RSI ' + Math.round(r)); }
+        else if (r < en.rsiLow) { score -= 1; notes.push('RSI 급락 ' + Math.round(r)); }
+        else { score -= 2; notes.push('RSI 과열 ' + Math.round(r)); }
+      }
+      if (p.ref && p.price < p.ref * (1 + en.chase / 100)) score += 1;
+      else { score -= 2; notes.push('기준가 대비 +' + fmt2(en.chase) + '% 초과 추격 회피'); }
+      if (dayChg < en.dayDrop) { score -= 2; notes.push('당일 ' + fmt2(dayChg) + '% 급락'); }
+      if (score < need) return;
+      var budget = Math.min(eq * cfg.posPct / 100, C.deposit * 0.97, room);
+      var qty = Math.floor(budget / p.price);
+      if (qty < 1) return;
+      var why = 'AI ' + (pi + 1) + '순위 선정 (' + fmt2(pick.score) + '점' +
+        (pick.reasons && pick.reasons.length ? ' · ' + pick.reasons.join(' · ') : '') + ') + ' +
+        (good.length ? good : notes).slice(0, 2).join(' · ') + ' — ' + P.label + ' 기준 통과';
+      room -= qty * p.price;
+      slots -= 1;
+      cloudBuy(pick, p.price, qty, why, mkt);
+    });
+    if (!C.trades.length || (C.tick % 4 === 0)) {
+      cloudLog(P.label + ' — 선정 ' + sel.picks.length + '종목 점검 · 보유 ' + C.holdings.length + '종목 · 잔여 슬롯 ' + Math.max(0, slots) + ' · 예수금 ' + fmt(C.deposit) + '원');
+    }
+  }
+
+  /* ---------------- 실행 루프 ---------------- */
+  function cloudStartTimer() {
+    cloudStopTimer();
+    var ms = CLOUD.mode === 'live' ? 15000 : 25000;
+    CLOUD.timer = setInterval(function () { cloudTick(); }, ms);
+  }
+  function cloudStopTimer() {
+    if (CLOUD.timer) { clearInterval(CLOUD.timer); CLOUD.timer = null; }
+  }
+  var cloudTabId = 'tab-' + Math.random().toString(36).slice(2, 9);
+  var cloudChan = null;
+  try { cloudChan = new BroadcastChannel('kisTrader.cloud'); } catch (e) { cloudChan = null; }
+  function cloudBroadcast(kind) {
+    if (!cloudChan) return;
+    try { cloudChan.postMessage({ type: kind, id: cloudTabId, at: Date.now() }); } catch (e) { /* ignore */ }
+  }
+  if (cloudChan) {
+    cloudChan.onmessage = function (ev) {
+      var d = ev && ev.data;
+      if (!d || d.id === cloudTabId) return;
+      if (d.type === 'running') {
+        CLOUD.peerAt = Date.now();
+        if (CLOUD.running && CLOUD.warnKey !== 'peer') {
+          CLOUD.warnKey = 'peer';
+          cloudLog('다른 탭에서도 자동매매가 실행 중입니다 — 같은 계좌에 중복 주문되지 않도록 한 곳만 켜 두세요');
+        }
+      }
+    };
+  }
+  function cloudWait(mkt) {
+    var C = CLOUD;
+    var key = 'wait:' + mkt.kst.key + ':' + mkt.phase;
+    C.message = mkt.waitMsg + ' — 주문하지 않고 대기합니다';
+    if (C.waitKey !== key) {
+      C.waitKey = key;
+      cloudLog(mkt.title + ' — ' + mkt.reason + '. 주문하지 않고 다음 개장(' + mkt.nextText + ')을 기다립니다');
+    }
+    if (Date.now() - C.lastBalance > 120000) return cloudBalance().catch(function () { return null; });
+    return Promise.resolve(null);
+  }
+  function cloudRollDay() {
+    var C = CLOUD;
+    var prev = C.dayKey || dateKey();
+    C.days[prev] = cloudTodayRow(prev);
+    C.dayKey = dateKey();
+    C.dayBase = C.equity || C.dayBase || 0;
+    C.dayBuy = 0; C.daySell = 0; C.dayRealized = 0;
+    C.haltedDay = '';
+    C.tpDone = {};
+    C.warmDay = '';
+    C.waitKey = '';
+    cloudLog('새 거래일 — ' + C.dayKey + ' 기준 자산 ' + fmt(C.dayBase) + '원');
+  }
+  function cloudTodayRow(key) {
+    var C = CLOUD;
+    var eq = C.equity;
+    return {
+      date: key || C.dayKey || dateKey(), buy_amount: C.dayBuy, sell_amount: C.daySell,
+      realized_pnl: C.dayRealized, equity: eq,
+      return_pct: C.dayBase > 0 ? (eq - C.dayBase) / C.dayBase * 100 : 0,
+      holdings: C.holdings.length
+    };
+  }
+  function cloudCycle(mkt) {
+    var C = CLOUD;
+    if (!C.acc) C.acc = cloudAcc();
+    C.acc.profile = C.profile;
+    C.acc.phase = 'running';
+    if (dateKey() !== C.dayKey) cloudRollDay();
+    var sel = ensureSelection(C.acc);
+    var codes = sel ? sel.picks.map(function (p) { return p.code; }) : [];
+    C.holdings.forEach(function (h) { if (codes.indexOf(h.code) < 0) codes.push(h.code); });
+    codes = codes.slice(0, 16);
+    return cloudBalance().then(function () {
+      if (C.warmDay !== C.dayKey) return cloudWarmup(codes);
+      return null;
+    }).then(function () {
+      return cloudQuotes(codes);
+    }).then(function () {
+      cloudDecide(mkt);
+      C.equity = C.equity || C.deposit;
+      C.curve.push({ t: Date.now(), eq: Math.round(C.equity), d: C.dayKey });
+      if (C.curve.length > 600) C.curve.splice(0, C.curve.length - 600);
+      C.message = profOf(C.profile).label + ' 전략 · ' + mkt.title + ' ' + (mkt.sessionRange || '') + ' · ' + clockHM() + ' 시세 확인';
+      C.lastBalance = 0;
+      C.error = '';
+      cloudSave();
+      return null;
+    });
+  }
+  function cloudTick() {
+    var C = CLOUD;
+    if (!C.running || !C.connected || C.busy) return Promise.resolve();
+    C.busy = true;
+    var mkt = marketState();
+    var done = function () {
+      C.busy = false;
+      C.tick += 1;
+      C.updatedAt = Date.now();
+      if (S.tab === 'live' || S.tab === 'settings') refreshStatus();
+      else updatePills();
+    };
+    if (!mkt.trade) return cloudWait(mkt).then(done, done);
+    return cloudCycle(mkt).then(done, function (err) {
+      C.error = String((err && err.message) || err || '');
+      if (C.warnKey !== C.error) {
+        C.warnKey = C.error;
+        cloudLog('오류 — ' + C.error);
+      }
+      done();
+    });
+  }
+
+  /* ---------------- 연결 · 시작 · 중지 ---------------- */
+  function cloudConnect(payload) {
+    var C = CLOUD;
+    var a = S.account;
+    var acct1 = digitsOf(a.acct1 || '');
+    var acct2 = digitsOf(a.acct2 || '01') || '01';
+    if (!relayReady()) return Promise.resolve({ ok: false, error: '중계기 주소를 먼저 입력하세요 (https://…workers.dev)' });
+    if (acct1.length < 8) return Promise.resolve({ ok: false, error: '계좌번호 앞 8자리를 입력하세요.' });
+    if (!a.appKey || !a.appSecret) return Promise.resolve({ ok: false, error: 'App Key와 App Secret을 입력하세요.' });
+    var mode = a.mode === 'live' ? 'live' : 'paper';
+    var switched = C.acct1 && (C.acct1 !== acct1 || C.mode !== mode);
+    C.mode = mode;
+    C.acct1 = acct1;
+    C.acct2 = acct2;
+    C.account = '••••' + acct1.slice(-2);
+    C.profile = S.liveProfile;
+    C.connected = false;
+    C.error = '';
+    if (switched) {
+      C.capital = 0; C.trades = []; C.days = {}; C.curve = []; C.peaks = {}; C.tpDone = {}; C.logs = [];
+      if (C.acc) C.acc.selection = null;
+    }
+    return cloudHealth().then(function (h) {
+      if (!h.ok) throw new Error(h.error);
+      return cloudTokenStore(false);
+    }).then(function () {
+      C.connected = true;
+      return cloudBalance({ log: false });
+    }).then(function () {
+      if (!C.capital || C.capital <= 0) C.capital = C.equity;
+      C.operating = Math.min(C.equity || 0, Number(S.account.capital) || C.equity || 0) || (C.equity || 0);
+      C.started_at = null;
+      C.stopped_at = null;
+      C.message = (C.mode === 'live' ? '실전' : '모의') + ' 계좌 연결됨 — ' + clockHM() + ' 기준';
+      cloudLog('계좌 연결 — ' + C.account + ' · 예수금 ' + fmt(C.deposit) + '원 · 평가 ' + fmt(C.equity) + '원 · 보유 ' + C.holdings.length + '종목');
+      return {
+        ok: true, account: C.account, deposit: C.deposit, equity: C.equity, mode: C.mode,
+        message: 'KIS Open API 인증 성공 (클라우드 중계 · ' + (C.mode === 'live' ? '실전' : '모의') + ')'
+      };
+    }, function (err) {
+      C.connected = false;
+      var msg = (err && err.message) || String(err);
+      if (err && err.code === 'relay-offline') msg += ' — 중계기 주소를 확인하세요.';
+      C.error = msg;
+      return { ok: false, error: msg };
+    });
+  }
+  function cloudStart(payload) {
+    var C = CLOUD;
+    payload = payload || {};
+    if (!C.connected) return Promise.resolve({ ok: false, error: '먼저 계좌를 연결하세요.' });
+    if (C.running) return Promise.resolve({ ok: false, error: '이미 자동매매가 실행 중입니다.' });
+    C.profile = payload.profile || S.liveProfile;
+    if (!C.acc) C.acc = cloudAcc();
+    C.acc.profile = C.profile;
+    C.acc.phase = 'running';
+    C.running = true;
+    C.started_at = new Date().toISOString().slice(0, 19);
+    C.stopped_at = null;
+    C.dayKey = dateKey();
+    C.dayBase = C.equity || C.deposit || C.capital || 0;
+    C.haltedDay = '';
+    C.waitKey = '';
+    C.warnKey = '';
+    C.tpDone = {};
+    var mkt = marketState();
+    var P = profOf(C.profile);
+    C.message = P.label + ' 전략으로 시작 — ' + (mkt.trade ? mkt.title + ' 매매 중' : mkt.reason + ' · 다음 개장 ' + mkt.nextText + ' 대기');
+    C.curve.push({ t: Date.now(), eq: Math.round(C.equity || C.deposit || 0), d: C.dayKey });
+    cloudLog('AI 자동매매 시작 (' + P.emoji + ' ' + P.label + ') — 클라우드 중계 · ' +
+      (mkt.trade ? mkt.title + ' ' + mkt.sessionRange + ' 매매' : mkt.reason + ', 다음 개장 ' + mkt.nextText + ' 대기'));
+    ensureSelection(C.acc, { force: true });
+    cloudStartTimer();
+    cloudBroadcast('running');
+    payload.__wake === false ? null : requestWakeLock();
+    cloudSave();
+    cloudTick();
+    return Promise.resolve({ ok: true, running: true, mode: C.mode, profile: C.profile, message: C.message });
+  }
+  function cloudStop() {
+    var C = CLOUD;
+    if (!C.running) return Promise.resolve({ ok: true, running: false, message: '실행 중이 아닙니다.' });
+    C.running = false;
+    C.stopped_at = new Date().toISOString().slice(0, 19);
+    C.message = '자동매매를 중지했습니다. 보유 종목은 그대로 두고 다음 시작에서 이어집니다.';
+    cloudStopTimer();
+    releaseWakeLock();
+    cloudBroadcast('stopped');
+    if (C.acc) {
+      C.acc.phase = 'paused';
+      pushFeed(C.acc, 'warn', '', '', '', '사용자가 중지 — 보유 종목은 그대로 두고 주문을 멈췄습니다');
+    }
+    cloudLog('사용자 요청으로 자동매매 중지');
+    cloudSave();
+    return Promise.resolve({ ok: true, running: false, message: C.message });
+  }
+  function cloudDisconnect() {
+    var C = CLOUD;
+    return cloudStop().then(function () {
+      C.connected = false;
+      C.message = '계좌 연결을 해제했습니다.';
+      cloudLog('계좌 연결 해제');
+      return { ok: true, message: C.message };
+    });
+  }
+  function cloudStatus() {
+    var C = CLOUD;
+    var need = C.connected && !C.busy && (Date.now() - C.lastBalance > 5000);
+    var ready = need ? cloudBalance().catch(function () { return null; }) : Promise.resolve(null);
+    return ready.then(function () {
+      if (C.acc) {
+        C.acc.tick = C.tick;
+        C.acc.dayKey = C.dayKey || C.acc.dayKey;
+      }
+      S._liveCurve = C.curve.length ? C.curve.map(function (p) { return { eq: p.eq, label: p.t }; }) : S._liveCurve;
+      return {
+        ok: true, cloud: true, bridge: false, version: 'cloud-1', mock: false,
+        connected: C.connected, mode: C.mode, profile: C.profile,
+        account: C.account, capital: C.capital, operating: C.operating,
+        deposit: C.deposit, equity: C.equity,
+        holdings_count: C.holdings.length, holdings: C.holdings,
+        quote_source: 'KIS Open API · 클라우드 중계',
+        running: C.running, started_at: C.started_at, stopped_at: C.stopped_at,
+        message: C.message, error: C.error, report: cloudReport(),
+        logs: C.logs.slice(-24), server_time: new Date().toISOString().slice(0, 19),
+        session: marketState().phase, wake: !!wakeLock, relay: relayUrl()
+      };
+    });
+  }
+  function cloudReport() {
+    var C = CLOUD;
+    var sells = 0, wins = 0, realized = 0;
+    C.trades.forEach(function (t) {
+      if (t.side === 'sell') { sells += 1; if ((t.realized_pnl || 0) > 0) wins += 1; realized += (t.realized_pnl || 0); }
+    });
+    var unrealized = 0;
+    C.holdings.forEach(function (h) { unrealized += (h.unrealized || 0); });
+    var daily = Object.keys(C.days).sort().map(function (k) { return C.days[k]; });
+    var today = cloudTodayRow();
+    if (!daily.length || daily[daily.length - 1].date !== today.date) daily.push(today);
+    else daily[daily.length - 1] = today;
+    var peak = 0, mdd = 0;
+    daily.forEach(function (d) {
+      if ((d.equity || 0) > peak) peak = d.equity || 0;
+      if (peak > 0) { var dd = (peak - (d.equity || 0)) / peak * 100; if (dd > mdd) mdd = dd; }
+    });
+    return {
+      generated_at: new Date().toISOString().slice(0, 19), mode: C.mode, account: C.account,
+      capital: C.capital, cash: C.deposit, final_equity: C.equity, equity: C.equity,
+      holdings: C.holdings, trades: C.trades.slice(0, 300), daily: daily,
+      win_rate: sells ? Math.round(wins / sells * 100) : null, mdd_pct: mdd,
+      realized_pnl: realized, unrealized_pnl: unrealized,
+      events: C.acc ? C.acc.feed.slice(0, 40).map(function (f) {
+        return {
+          time: f.t, name: f.name, amount: null, message: f.why,
+          type: f.kind === 'buy' ? 'buy' : (f.kind === 'sell' || f.kind === 'tp' || f.kind === 'sl') ? 'sell' : 'scan'
+        };
+      }) : [],
+      source: 'cloud'
+    };
+  }
+  function cloudScan(profile) {
+    var C = CLOUD;
+    var key = PROFILE_ORDER.indexOf(profile) >= 0 ? profile : (C.profile || S.liveProfile);
+    /* 실제 계좌의 실시간 가격을 그대로 쓰되, 선정 캐시는 라이브 계좌를 건드리지 않도록 임시 계좌에서 계산한다. */
+    var tmp = cloudAcc();
+    tmp.profile = key;
+    tmp.prices = (C.acc && C.acc.prices) || {};
+    tmp.dayKey = C.dayKey || dateKey();
+    var sel = ensureSelection(tmp, { force: false });
+    var picks = sel ? sel.picks.map(function (p) {
+      return {
+        code: p.code, name: p.name, sector: p.sector, score: p.score, reasons: p.reasons,
+        price: p.price, change_pct: p.dayChg, volume_ratio: p.vr || 1
+      };
+    }) : [];
+    return {
+      ok: true, picks: picks, pool: sel ? sel.pool : MARKET.length, passed: sel ? sel.passed : 0,
+      regime: sel ? sel.regime : 'mixed', breadth: sel ? sel.breadth : 0, source: 'cloud'
+    };
+  }
+  function cloudHandle(path, opts) {
+    var p = String(path || '').split('?')[0];
+    var query = String(path || '').split('?')[1] || '';
+    var body = null;
+    try { body = opts && opts.body ? JSON.parse(opts.body) : null; } catch (e) { body = null; }
+    if (p === '/api/health') return cloudHealth();
+    if (p === '/api/status') return cloudStatus();
+    if (p === '/api/connect') return cloudConnect(body || {});
+    if (p === '/api/start') return cloudStart(body || {});
+    if (p === '/api/stop') return cloudStop();
+    if (p === '/api/disconnect') return cloudDisconnect();
+    if (p === '/api/scan') {
+      var m = /profile=([a-z]+)/i.exec(query);
+      return Promise.resolve(cloudScan(m ? m[1] : CLOUD.profile));
+    }
+    return Promise.resolve({ ok: false, error: '지원하지 않는 요청입니다' });
+  }
+
+  /* ---------------- 화면 꺼짐 방지 (Screen Wake Lock) ---------------- */
+  function requestWakeLock() {
+    if (!navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {
+      CLOUD.wake = false;
+      return Promise.resolve(false);
+    }
+    if (wakeLock) { CLOUD.wake = true; return Promise.resolve(true); }
+    return navigator.wakeLock.request('screen').then(function (lock) {
+      wakeLock = lock;
+      CLOUD.wake = true;
+      try {
+        lock.addEventListener('release', function () { wakeLock = null; CLOUD.wake = false; });
+      } catch (e) { /* ignore */ }
+      return true;
+    }, function () {
+      CLOUD.wake = false;
+      return false;
+    });
+  }
+  function releaseWakeLock() {
+    var l = wakeLock;
+    wakeLock = null;
+    CLOUD.wake = false;
+    if (l && l.release) { try { l.release(); } catch (e) { /* ignore */ } }
+  }
+
+  /* ---------------- 저장 ---------------- */
+  function cloudSave() {
+    var C = CLOUD;
+    try {
+      localStorage.setItem(LS_CLOUD, JSON.stringify({
+        mode: C.mode, profile: C.profile, acct1: C.acct1, acct2: C.acct2,
+        dayKey: C.dayKey, dayBase: C.dayBase, dayBuy: C.dayBuy, daySell: C.daySell,
+        dayRealized: C.dayRealized, haltedDay: C.haltedDay, peaks: C.peaks, tpDone: C.tpDone,
+        days: C.days, trades: C.trades.slice(0, 200), logs: C.logs.slice(-80),
+        curve: C.curve.slice(-400), capital: C.capital, operating: C.operating,
+        wasRunning: !!C.running, savedAt: Date.now(),
+        feed: C.acc ? C.acc.feed.slice(0, 60) : [], selection: C.acc ? C.acc.selection : null
+      }));
+    } catch (e) { /* quota */ }
+  }
+  function cloudLoad() {
+    try {
+      var d = JSON.parse(localStorage.getItem(LS_CLOUD) || 'null');
+      if (!d || typeof d !== 'object') return;
+      ['profile', 'acct1', 'acct2', 'dayKey', 'haltedDay'].forEach(function (k) { if (d[k] != null) CLOUD[k] = d[k]; });
+      ['capital', 'operating', 'dayBase', 'dayBuy', 'daySell', 'dayRealized'].forEach(function (k) {
+        if (isFinite(d[k])) CLOUD[k] = Number(d[k]);
+      });
+      if (d.peaks) CLOUD.peaks = d.peaks;
+      if (d.tpDone) CLOUD.tpDone = d.tpDone;
+      if (d.days) CLOUD.days = d.days;
+      if (Array.isArray(d.trades)) CLOUD.trades = d.trades;
+      if (Array.isArray(d.logs)) CLOUD.logs = d.logs;
+      if (Array.isArray(d.curve)) CLOUD.curve = d.curve;
+      if (Array.isArray(d.feed)) CLOUD.feedRestore = d.feed;
+      if (d.selection) CLOUD.selectionRestore = d.selection;
+      CLOUD.wasRunning = !!d.wasRunning;
+    } catch (e) { /* ignore */ }
+  }
+  function initCloud() {
+    cloudLoad();
+    CLOUD.acc = cloudAcc();
+    if (CLOUD.feedRestore) CLOUD.acc.feed = CLOUD.feedRestore.slice();
+    if (CLOUD.selectionRestore) CLOUD.acc.selection = CLOUD.selectionRestore;
+    if (CLOUD.curve.length) S._liveCurve = CLOUD.curve.map(function (p) { return { eq: p.eq, label: p.t }; });
+    if (CLOUD.wasRunning) {
+      CLOUD.wasRunning = false;
+      cloudLog('브라우저가 닫히면서 실행이 멈췄습니다 — 시작을 다시 누르면 이어서 매매합니다');
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      if (!CLOUD.running) return;
+      requestWakeLock();
+      cloudTick();
+    });
+  }
+  /* 앱을 다시 열었을 때, 이전에 연결한 계좌와 중계기가 그대로면 조용히 다시 연결한다(조회만). */
+  function autoCloudReconnect() {
+    if (!isCloudMode() || !relayReady()) return Promise.resolve(false);
+    if (!S.account.connected || !S.account.appKey || !S.account.appSecret || !S.account.acct1) return Promise.resolve(false);
+    return cloudHealth().then(function (h) {
+      if (!h.ok) return false;
+      return cloudConnect({ silent: true }).then(function (r) {
+        if (r && r.ok) {
+          cloudLog('앱을 열어 계좌를 다시 연결했습니다 — ' + r.account + ' · 예수금 ' + fmt(r.deposit) + '원');
+          startLivePoll();
+          updatePills(); renderRelayMsg(); renderBridgePanel(); renderDesk('live'); fillAccountForm();
+          return true;
+        }
+        S.account.connected = false;
+        saveSettings(); fillAccountForm(); updatePills();
+        cloudLog('계좌 자동 재연결 실패 — ' + ((r && r.error) || '알 수 없는 오류'));
+        return false;
+      });
+    }).catch(function () { return false; });
+  }
+
+  /* ---------------- 중계 UI ---------------- */
+  function initRelayUI() {
+    var box = $('#workerCode');
+    if (box) box.textContent = WORKER_CODE;
+    var len = $('#workerCodeLen');
+    if (len) len.textContent = String(WORKER_CODE.length);
+    var inp = $('#inpRelay');
+    if (inp) inp.value = S.relay.url || '';
+    $$('#connToggle .mode-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.conn === S.relay.mode); });
+    renderRelayUI();
+    renderRelayMsg();
+  }
+  function renderRelayUI() {
+    var chip = $('#relayChip');
+    if (chip) {
+      var ok = relayReady() && CLOUD.healthOk;
+      chip.textContent = !relayReady() ? '미설정' : (ok ? '연결됨' : '주소 저장됨');
+      chip.className = 'chip ' + (!relayReady() ? 'neutral' : ok ? 'ok' : 'warn');
+    }
+    var g = $('#bridgeGuideWrap');
+    if (g) g.style.display = isCloudMode() ? 'none' : '';
+    var t = $('#connCardTitle');
+    if (t) t.textContent = isCloudMode() ? '중계 연결 상태 · 진단' : '브리지 · 연결 상태';
+    var h = $('#connHelp');
+    if (h) h.innerHTML = isCloudMode()
+      ? '아래 <b>☁️ 클라우드 중계</b> 카드에서 주소를 넣고 연결을 확인하세요. PC를 켜 둘 필요가 없습니다.'
+      : 'PC에서 <code class="inline">python trader.py --serve</code> 를 켜 두고 쓰는 방식입니다.';
+  }
+  function renderRelayMsg() {
+    var el = $('#relayMsg');
+    if (!el) return;
+    if (!relayReady()) {
+      el.innerHTML = '<div class="notice warn"><div>중계기 주소를 입력하면 연결을 확인합니다. 주소가 없으면 <b>계좌 연결하기</b>가 작동하지 않습니다.</div></div>';
+      return;
+    }
+    var healthTxt = CLOUD.healthOk ? '응답 정상' : (S.bridge.checked ? '응답 없음' : '확인 전');
+    var healthCls = CLOUD.healthOk ? 'ok' : (S.bridge.checked ? 'bad' : '');
+    el.innerHTML = '<div class="cl-grid">' +
+      '<div class="cl-kv"><span class="l">중계기</span><span class="v ' + healthCls + '">' + healthTxt + '</span></div>' +
+      '<div class="cl-kv"><span class="l">계좌</span><span class="v ' + (CLOUD.connected ? 'ok' : '') + '">' +
+      (CLOUD.connected ? CLOUD.account + ' · ' + (CLOUD.mode === 'live' ? '실전' : '모의') : '미연결') + '</span></div>' +
+      '<div class="cl-kv"><span class="l">예수금</span><span class="v">' + (CLOUD.connected ? fmt(CLOUD.deposit) + '원' : '—') + '</span></div>' +
+      '<div class="cl-kv"><span class="l">자동매매</span><span class="v ' + (CLOUD.running ? 'ok' : '') + '">' + (CLOUD.running ? '실행 중' : '대기') + '</span></div>' +
+      '</div>';
+  }
+  function renderCloudPanel(el) {
+    if (!relayReady()) {
+      el.innerHTML = '<div class="notice warn"><div><b>중계기 주소가 아직 없습니다.</b><br>' +
+        '아래 <b>☁️ 클라우드 중계</b> 카드의 4단계로 무료 Cloudflare Worker를 만들고 주소를 붙여넣으면, PC 없이 폰에서도 실주문이 가능합니다.</div></div>';
+      return;
+    }
+    var st = S.bridge.status || {};
+    var rows = '<div class="cl-grid">' +
+      '<div class="cl-kv"><span class="l">중계기</span><span class="v ' + (CLOUD.healthOk ? 'ok' : 'bad') + '">' + (CLOUD.healthOk ? '응답 정상' : '응답 없음') + '</span></div>' +
+      '<div class="cl-kv"><span class="l">주소</span><span class="v" style="font-size:11px">' + esc(relayUrl()) + '</span></div>' +
+      '<div class="cl-kv"><span class="l">계좌 상태</span><span class="v ' + (CLOUD.connected ? 'ok' : 'warn') + '">' + (CLOUD.connected ? '연결됨 (' + (CLOUD.mode === 'live' ? '실전' : '모의') + ')' : '미연결') + '</span></div>' +
+      '<div class="cl-kv"><span class="l">계좌번호</span><span class="v">' + esc(CLOUD.account || '—') + '</span></div>' +
+      '<div class="cl-kv"><span class="l">예수금</span><span class="v">' + (CLOUD.connected ? fmt(CLOUD.deposit) + '원' : '—') + '</span></div>' +
+      '<div class="cl-kv"><span class="l">평가금액</span><span class="v">' + (CLOUD.connected ? fmt(CLOUD.equity) + '원' : '—') + '</span></div>' +
+      '<div class="cl-kv"><span class="l">보유 종목</span><span class="v">' + (CLOUD.holdings.length || 0) + '종목</span></div>' +
+      '<div class="cl-kv"><span class="l">자동매매</span><span class="v ' + (CLOUD.running ? 'ok' : '') + '">' + (CLOUD.running ? '실행 중' : '중지') + '</span></div>' +
+      '</div>';
+    var tail = '<div class="btn-row" style="margin-top:10px">' +
+      '<button class="btn sm" id="btnCloudProbe">중계기 다시 확인</button>' +
+      '<button class="btn sm ok" id="btnGoLive2">실전매매 화면으로</button></div>';
+    if (CLOUD.running) {
+      tail += '<div class="wake-line ' + (CLOUD.wake ? 'on' : 'warn') + '"><span class="dot"></span> 실행 중 — ' +
+        (CLOUD.wake ? '화면 꺼짐 방지 켜짐. 화면을 켜 두세요' : '화면을 켜 두세요 (이 브라우저는 화면 꺼짐 방지를 지원하지 않습니다)') + '</div>';
+    } else if (CLOUD.connected) {
+      tail += '<div class="wake-line"><span class="dot"></span> 시작을 누르면 화면 꺼짐 방지를 자동 요청합니다</div>';
+    }
+    var logs = CLOUD.logs.slice(-6).reverse();
+    el.innerHTML = rows + tail + (logs.length ? '<div class="log-box" style="margin-top:10px">' + logs.map(function (l) { return esc(l); }).join('\n') + '</div>' : '');
+    var bp = $('#btnCloudProbe');
+    if (bp) bp.addEventListener('click', function () { probeBridge(true); });
+    var gl = $('#btnGoLive2');
+    if (gl) gl.addEventListener('click', function () { setTab('live'); });
+  }
+  function setRelayMode(mode, opts) {
+    var next = mode === 'cloud' ? 'cloud' : 'bridge';
+    if (next === S.relay.mode) return;
+    if (CLOUD.running) cloudStop();
+    S.relay.mode = next;
+    saveRelay();
+    markDirty();
+    $$('#connToggle .mode-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.conn === S.relay.mode); });
+    S.bridge.available = SERVED_BY_BRIDGE;
+    S.bridge.status = null;
+    S.bridge.checked = SERVED_BY_BRIDGE;
+    S.bridge.lastErr = '';
+    renderRelayUI();
+    renderRelayMsg();
+    buildDesk('live');
+    renderDesk('live');
+    renderBridgePanel();
+    updatePills();
+    fillAccountForm();
+    if (!opts || !opts.silent) toast(isCloudMode() ? '☁️ 클라우드 중계 — PC 없이 실행합니다' : '💻 로컬 PC 브리지 모드');
+    if (isCloudMode() && relayReady()) probeBridge(false);
+    else if (!isCloudMode()) { probeBridge(false); }
+  }
+  function initRelayBindings() {
+    initRelayUI();
+    $$('#connToggle .mode-btn').forEach(function (b) {
+      b.addEventListener('click', function () { setRelayMode(b.dataset.conn); });
+    });
+    var inp = $('#inpRelay');
+    function commit() {
+      var v = String(inp.value || '').trim();
+      if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+      S.relay.url = v.replace(/\/+$/, '');
+      inp.value = S.relay.url;
+      saveRelay();
+      markDirty();
+      renderRelayUI();
+      renderRelayMsg();
+    }
+    if (inp) {
+      inp.addEventListener('change', function () { commit(); if (relayReady()) probeBridge(false); });
+      inp.addEventListener('blur', commit);
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); probeBridge(true); }
+      });
+    }
+    var bp = $('#btnRelayProbe');
+    if (bp) bp.addEventListener('click', function () {
+      if (inp) commit();
+      if (!isCloudMode()) setRelayMode('cloud', { silent: true });
+      if (!relayReady()) { toast('중계기 주소를 먼저 입력하세요', 'warn'); return; }
+      probeBridge(true);
+    });
+    var cp = $('#btnRelayCopy');
+    if (cp) cp.addEventListener('click', function () {
+      copyText(WORKER_CODE).then(function () {
+        var box = $('#relayCodeBox'); if (box) box.open = true;
+        toast('Worker 코드를 복사했습니다 — Cloudflare 편집기에 붙여넣으세요');
+      }, function () { toast('복사에 실패했습니다 — 코드를 길게 눌러 직접 복사하세요', 'warn'); });
+    });
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function (res, rej) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        ta.remove();
+        ok ? res() : rej(new Error('copy failed'));
+      } catch (e) { rej(e); }
+    });
+  }
 
   /* ---------------- 계좌 연결 ---------------- */
   function acctError(msg, ok) {
@@ -3724,12 +5057,12 @@ python trader.py --serve</div>
         saveSettings();
         acctError('<b>연결되었습니다.</b> ' + esc(j.message || '') + '<br>계좌 ' + esc(j.account || '') + ' · 예수금 ' + fmt(j.deposit) + '원 · 평가 ' + fmt(j.equity) + '원', true);
         toast('계좌를 연결했습니다');
-        refreshStatus(); fillAccountForm(); updatePills(); renderDesk('live');
+        refreshStatus(); fillAccountForm(); updatePills(); renderDesk('live'); renderRelayMsg();
       } else {
         acctError('<b>연결하지 못했습니다.</b><br>' + esc((j && j.error) || '알 수 없는 오류'));
       }
     }).catch(function () {
-      acctError('브리지 요청에 실패했습니다. 브리지가 켜져 있는지 확인하세요.');
+      acctError(isCloudMode() ? '중계기 요청에 실패했습니다. 주소와 인터넷 연결을 확인하세요.' : '브리지 요청에 실패했습니다. 브리지가 켜져 있는지 확인하세요.');
     });
   }
   $('#btnDisconnect').addEventListener('click', function () {
@@ -3739,7 +5072,7 @@ python trader.py --serve</div>
       toast('연결을 해제했습니다');
     }).catch(function () {
       S.account.connected = false; saveSettings(); fillAccountForm(); updatePills();
-      toast('브리지에 닿지 않아 화면의 연결 상태만 해제했습니다', 'warn');
+      toast((isCloudMode() ? '중계기에 닿지 않아' : '브리지에 닿지 않아') + ' 화면의 연결 상태만 해제했습니다', 'warn');
     });
   });
   $('#btnBridgeRefresh').addEventListener('click', function () { probeBridge(true); });
@@ -3828,6 +5161,7 @@ python trader.py --serve</div>
   /* ---------------- 브리지 패널 ---------------- */
   function renderBridgePanel() {
     var el = $('#bridgeBody'); if (!el) return;
+    if (isCloudMode()) { renderCloudPanel(el); return; }
     var st = S.bridge.status;
     if (!S.bridge.available) {
       el.innerHTML = '<div class="notice ' + (S.bridge.checked ? 'bad' : 'warn') + '"><div><b>' +
@@ -3909,8 +5243,11 @@ python trader.py --serve</div>
   $$('.copy-btn').forEach(function (b) {
     b.addEventListener('click', function () {
       var box = $(b.dataset.copy);
-      var text = box ? box.textContent.replace('복사', '') : '';
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text.trim()).then(function () { toast('복사했습니다'); }, function () {});
+      if (!box) return;
+      var clone = box.cloneNode(true);
+      var inner = clone.querySelector('.copy-btn');
+      if (inner) inner.remove();
+      copyText(clone.textContent.trim()).then(function () { toast('복사했습니다'); }, function () { toast('복사하지 못했습니다 — 길게 눌러 직접 복사하세요', 'warn'); });
     });
   });
 
@@ -4032,6 +5369,7 @@ python trader.py --serve</div>
       updatedAt: sync.updatedAt || Date.now(),
       savedAt: new Date().toISOString(),
       active: { paper: S.paperProfile },
+      relay: { mode: S.relay.mode, url: S.relay.url || '' },
       lock: getLock() ? { salt: getLock().salt, hash: getLock().hash, setAt: getLock().setAt } : null,
       profiles: pack,
       paper: paper
@@ -4086,6 +5424,7 @@ python trader.py --serve</div>
     return {
       updatedAt: Number(data.updatedAt) || (data.savedAt ? Date.parse(data.savedAt) : 0) || 0,
       profiles: data.profiles || null, active: data.active || {}, paper: data.paper || {},
+      relay: (data.relay && typeof data.relay === 'object') ? { mode: data.relay.mode === 'cloud' ? 'cloud' : 'bridge', url: String(data.relay.url || '') } : null,
       lock: data.lock && data.lock.hash && data.lock.salt ? { salt: String(data.lock.salt), hash: String(data.lock.hash), setAt: Number(data.lock.setAt) || 0 } : null
     };
   }
@@ -4104,6 +5443,12 @@ python trader.py --serve</div>
         });
       }
       if (PROFILE_ORDER.indexOf(remote.active.paper) >= 0) S.paperProfile = remote.active.paper;
+      /* 중계 주소만 동기화한다 — KIS 키·계좌번호는 기기 밖으로 나가지 않는다. */
+      if (remote.relay && !CLOUD.running) {
+        S.relay.mode = remote.relay.mode === 'cloud' ? 'cloud' : 'bridge';
+        S.relay.url = remote.relay.url || '';
+        saveRelay(); renderRelayUI();
+      }
       /* 실전매매 비밀번호 해시는 공유, 잠금 해제 시각은 건드리지 않는다(기기별). */
       if (remote.lock) saveLock(remote.lock);
       PROFILE_ORDER.forEach(function (k) {
@@ -4689,6 +6034,7 @@ python trader.py --serve</div>
   function init() {
     loadStore();
     if (!S.profiles) S.profiles = defaultProfiles();
+    initCloud();
     PROFILE_ORDER.forEach(function (p) { S.paperAccs[p] = restoreAccount('paper', p); });
     S.paper = S.paperAccs[S.paperProfile] || S.paperAccs.safe;
     S.live = restoreAccount('live', S.liveProfile);
@@ -4706,6 +6052,7 @@ python trader.py --serve</div>
     buildDesk('live');
     fillSettingsForm();
     renderScreenTable();
+    initRelayBindings();
     renderDesk('paper');
     renderDesk('live');
     updateSide();
@@ -4714,9 +6061,13 @@ python trader.py --serve</div>
       b.addEventListener('click', function () { setTab(b.dataset.tab); });
     });
     $('#marketPill').addEventListener('click', function () {
-      toast(S.bridge.available ? '브리지 연결됨' : 'KIS 실시간 시세는 PC 브리지를 켜면 연결됩니다');
+      var mkt2 = marketState();
+      toast(mkt2.title + ' · ' + mkt2.sessionRange + (mkt2.trade ? ' — 매매 가능 시간입니다' : ' — 주문 없이 다음 개장(' + mkt2.nextText + ')을 기다립니다'));
     });
     if (SrvBridge()) { refreshStatus(); startLivePoll(); }
+    if (isCloudMode() && relayReady()) {
+      probeBridge(false).then(function () { autoCloudReconnect(); });
+    }
     setTab('paper');
     var resuming = PROFILE_ORDER.filter(function (k) { return S.paperAccs[k].phase === 'running'; });
     if (resuming.length && S.resume) {
@@ -4748,7 +6099,11 @@ python trader.py --serve</div>
   window.__kis = {
     marketState: marketState, marketSnapshot: marketSnapshot, aiSelect: aiSelect,
     ensureSelection: ensureSelection, screenOne: screenOne, aiScore: aiScore,
-    MARKET: MARKET, HIST0: HIST0, state: S, dateKey: dateKey
+    MARKET: MARKET, HIST0: HIST0, state: S, dateKey: dateKey,
+    cloud: CLOUD, cloudHealth: cloudHealth, cloudConnect: cloudConnect, cloudStatus: cloudStatus,
+    cloudStart: cloudStart, cloudStop: cloudStop, cloudTick: cloudTick, cloudReport: cloudReport,
+    cloudHandle: cloudHandle, workerCode: WORKER_CODE, relayUrl: relayUrl, isCloudMode: isCloudMode,
+    syncPayload: syncPayload, renderDesk: renderDesk, setTab: setTab, probeBridge: probeBridge
   };
 
   init();
