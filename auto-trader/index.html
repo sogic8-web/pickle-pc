@@ -4033,6 +4033,19 @@ python trader.py --serve</div>
         method: 'POST',
         body: { grant_type: 'client_credentials', appkey: S.account.appKey, appsecret: S.account.appSecret }
       });
+    }).catch(function (err) {
+      var msg = String((err && err.message) || '');
+      if (/EGW00133|잔여|한도|1분/i.test(msg)) {
+        var e1 = new Error('접근토큰 발급 한도에 걸렸습니다 — 1분 뒤에 다시 시도하세요');
+        e1.code = 'token-limit';
+        throw e1;
+      }
+      if (/invalid|일치|확인/i.test(msg) && /appkey|appsecret|key|secret|인증/i.test(msg)) {
+        var e2 = new Error('App Key 또는 App Secret이 올바르지 않습니다 — 모의·실전 앱키가 섮이지 않았는지 확인하세요');
+        e2.code = 'token-auth';
+        throw e2;
+      }
+      throw err;
     }).then(function (j) {
       if (!j || !j.access_token) throw new Error((j && (j.error_description || j.msg1)) || '접근토큰을 받지 못했습니다');
       CLOUD.token = j.access_token;
