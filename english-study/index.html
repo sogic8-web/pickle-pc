@@ -92,10 +92,15 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .brand-txt .b-sub{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand-txt .b-ver{font-style:normal;font-size:9.5px;font-weight:800;color:#8a90a8;background:#eceef8;border:1px solid #e0e3f2;border-radius:999px;padding:1px 6px;margin-left:5px;vertical-align:2px;letter-spacing:0;white-space:nowrap}
 .topbar-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.eng-chip{flex:0 0 auto;white-space:nowrap;font-size:10px;height:23px;padding:0 8px;max-width:96px;overflow:hidden;text-overflow:ellipsis}
+.eng-chip[hidden]{display:none}
+.keysync-line{display:inline-flex;align-items:center;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.keysync-pill{display:inline-block;white-space:nowrap;flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:23px;padding:0 10px}
+@media(max-width:380px){.eng-chip{display:none}}
 .streak{
   display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px;border-radius:999px;
   background:#fff;border:1px solid var(--line);font-size:12px;font-weight:800;color:var(--ink-2);
-  box-shadow:var(--sh-1);
+  box-shadow:var(--sh-1);white-space:nowrap;flex:0 0 auto;
 }
 .streak svg{width:14px;height:14px;stroke:var(--accent);fill:none;stroke-width:2}
 
@@ -777,6 +782,17 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
   .hint-chips .hc{flex:0 0 auto;padding:6px 9px;font-size:11.5px;white-space:nowrap}
 }
 
+/* 상단바 — 연결 상태 칩이 생겨도 390px에서 한 줄 유지 */
+@media(max-width:430px){
+  .topbar{padding:16px 14px 10px;gap:8px}
+  .brand{gap:9px}
+  .brand-mark{width:38px;height:38px;flex:0 0 38px;border-radius:12px;font-size:13.5px}
+  .brand-txt .b-title{font-size:16px}
+  .brand-txt .b-sub{font-size:10.5px}
+  .streak{height:28px;padding:0 9px;font-size:11px}
+  .eng-chip{font-size:9.5px;padding:0 7px;height:22px;max-width:84px}
+}
+
 .brand-txt .b-title{display:block}
 .brand-txt .b-sub{display:block}
 
@@ -807,11 +823,12 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
       <div class="brand">
         <span class="brand-mark">Aa</span>
         <span class="brand-txt">
-          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4</em></span>
+          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4.1</em></span>
           <span class="b-sub">왕초보부터 AI 원어민 튜터까지</span>
         </span>
       </div>
       <div class="topbar-r">
+        <span class="pill ok eng-chip" id="engChip" hidden></span>
         <span class="streak" title="연속 학습일">
           <svg viewBox="0 0 24 24"><path d="M12 21c4 0 6.5-2.5 6.5-6 0-4.5-4-6.2-4-10-2 1-3 3-3 5 0 1.5-1 2-1.5 2S9 11 9 9c-1.5 1.5-3.5 3.4-3.5 6 0 3.5 2.5 6 6.5 6Z"/></svg>
           <span id="streakTxt">0일</span>
@@ -5261,8 +5278,9 @@ var LS_CFG  = 'pickleEnglish.v1.cfg';
 var TOKEN_KEY = 'picklePc.token.v1';
 var GH_OWNER = 'sogic8-web', GH_REPO = 'pickle-workspace', GH_BRANCH = 'main';
 var GH_PATH = 'english-study/state.json';
+var GH_KEYS_PATH = 'shared/api-keys.json';     /* 앱 공용 API 키 — 비공개 저장소에 Base64로만 저장 */
 var SCHEMA = 'pickle.english.state.v1';
-var APP_VER = '1.4.0';
+var APP_VER = '1.4.1';
 var CFG_VER = 2;          /* 2: 자동 읽기·연속 회화 기본 ON (이전 설정은 켜진 것으로 옮깁니다) */
 
 var LEVELS = [
@@ -5604,6 +5622,13 @@ function render(){
   if(st) st.textContent = (streak() || 0) + '일';
   var vv = $('#verTxt');
   if(vv) vv.textContent = 'v' + APP_VER;
+  var chip = $('#engChip');
+  if(chip){
+    var ce = S.cfg.engine;
+    var on = ce !== 'builtin' && !!(S.cfg.keys[ce] || '').trim();
+    chip.hidden = !on;
+    chip.textContent = on ? engineName(ce) + ' 연결됨' : '';
+  }
   var v = $('#view');
   v.classList.toggle('chat-mode', S.tab === 'chat');
   document.body.classList.toggle('chat-view', S.tab === 'chat');
@@ -6990,6 +7015,7 @@ function viewSettings(){
   var key = S.cfg.keys[eng] || '';
   var model = S.cfg.models[eng] || '';
   var tokenSet = !!S.cfg.token;
+  var km = keyMetaLabel();
   var out = '<div class="page">';
   out += '<div class="sec-head"><h3>⚙️ 설정</h3><span class="cap">v' + APP_VER + '</span></div>';
 
@@ -7018,7 +7044,7 @@ function viewSettings(){
       '<input class="input" id="aiModel" type="text" data-cfg="models.' + eng + '" value="' + esc(model) + '" placeholder="' + (eng === 'groq' ? GROQ_DEFAULT : eng === 'gemini' ? GEMINI_DEFAULT : OPENAI_DEFAULT) + '" autocomplete="off" spellcheck="false">' +
       '<div class="hint">모델이 없거나(404) 빈 응답이 오면(204) 쓸 수 있는 다른 모델을 자동으로 찾아 다시 시도합니다.</div></div>';
     out += '<div class="row" style="gap:8px"><button class="btn btn-primary btn-sm" data-act="test">' + ic('link') + '연결 테스트</button>' +
-      '<span class="tiny muted">키는 이 기기(localStorage)에만 저장됩니다.</span></div>';
+      '<span class="tiny muted">키는 이 기기와 비공개 저장소(shared/api-keys.json)에만 저장됩니다.</span></div>';
   }
   out += '<div class="test-box' + (S.engineTest ? ' show ' + S.engineTest.kind : '') + '" id="engTest">' + (S.engineTest ? S.engineTest.text : '') + '</div>';
   out += '</section>';
@@ -7028,6 +7054,8 @@ function viewSettings(){
     '<div class="set-title">' + ic('cloud') + '폰·태블릿 동기화</div>' +
     '<div class="row" style="gap:8px"><span class="pill ' + (tokenSet ? 'ok' : 'grey') + '">' + (tokenSet ? '토큰 인식됨' : '토큰 없음') + '</span>' +
       '<span class="tiny muted">' + (tokenSet ? 'pickle-workspace / english-study/state.json' : 'PC 사이트에서 한 번 연결하면 자동으로 읽습니다') + '</span></div>' +
+    '<div class="row wrap" style="gap:8px"><span class="pill ' + (km.have.length ? 'ok' : 'grey') + ' keysync-pill" id="keysSyncPill">🔑 ' + km.line + '</span>' +
+      '<span class="tiny muted">shared/api-keys.json' + km.when + '</span></div>' +
     (tokenSet ? '' : '<div class="field"><label for="ghToken">GitHub 토큰 (선택)</label><div class="input-wrap"><input class="input" id="ghToken" type="password" data-cfg="token" value="" placeholder="ghp_... 또는 github_pat_..."><button class="eye" data-act="eye" data-target="ghToken">보기</button></div><div class="hint">피클 PC와 같은 토큰을 쓰면 학습 진도·표현장이 기기끼리 이어집니다.</div></div>') +
     '<div class="row wrap" style="gap:7px">' +
       '<button class="btn btn-sm btn-primary" data-act="sync-push">' + ic('upload') + '지금 저장</button>' +
@@ -7036,7 +7064,7 @@ function viewSettings(){
     '</div>' +
     '<div class="switch"><div class="sw-txt"><b>자동으로 불러오기</b><span>앱을 열 때 비공개 저장소의 최신 진도를 확인합니다</span></div>' +
       '<button class="sw' + (S.cfg.sync ? ' on' : '') + '" data-act="toggle" data-k="sync" aria-label="자동 동기화"></button></div>' +
-    '<div class="note">AI API 키는 보안을 위해 <b>기기 localStorage에만</b> 두고 동기화하지 않습니다. 진도·표현장·난이도만 저장소에 올라갑니다.</div>' +
+    '<div class="note">AI API 키도 진도와 함께 맞춥니다 — 키는 비공개 저장소의 <b>shared/api-keys.json</b>에 Base64로 인코딩해 두고, 토큰이 연결된 기기끼리 자동으로 주고받습니다. 공개 사이트에는 키가 들어가지 않습니다.</div>' +
     '<div class="test-box' + (S.syncStatus ? ' show ' + S.syncStatus.kind : '') + '" id="syncTest">' + (S.syncStatus ? S.syncStatus.text : '') + '</div>' +
   '</section>';
 
@@ -7065,7 +7093,7 @@ function viewSettings(){
       '<button class="btn btn-sm" data-act="clear-phrases">' + ic('trash') + '표현장 비우기</button>' +
       (tokenSet ? '<button class="btn btn-sm" data-act="clear-token">토큰 삭제</button>' : '') +
     '</div>' +
-    '<div class="note">🔒 AI API 키·토큰은 외부로 전송되지 않고, 학습 내용은 <b>sogic8-web/pickle-workspace</b> 비공개 저장소에만 저장됩니다. 브라우저 데이터를 지우면 기기에 저장된 기록이 사라지니, 그 전에 <b>지금 저장</b>을 눌러 주세요.</div>' +
+    '<div class="note">🔒 AI API 키는 이 기기와 <b>sogic8-web/pickle-workspace</b> 비공개 저장소에만 저장되고 다른 곳으로 전송되지 않습니다. 학습 내용도 같은 저장소에만 쌓입니다. 브라우저 데이터를 지우면 기기에 저장된 기록이 사라지니, 그 전에 <b>지금 저장</b>을 눌러 주세요.</div>' +
   '</section>';
   out += '</div>';
 
@@ -7140,6 +7168,150 @@ function ghApi(path, opt){
   return fetchT('https://api.github.com' + path, init, 25000);
 }
 function repoPath(){ return '/repos/' + GH_OWNER + '/' + GH_REPO + '/contents/' + GH_PATH; }
+
+/* ---------- 공용 API 키 동기화 (비공개 저장소 shared/api-keys.json) ----------
+   폰에서 넣은 Groq·Gemini·OpenAI 키를 태블릿·PC에서도 그대로 쓰도록 키도 함께 맞춥니다.
+   키 값은 Base64로 인코딩해 비공개 저장소에만 올리고, 공개 저장소·외부로는 보내지 않습니다. */
+var LS_KEYS_META = 'pickleEnglish.v1.keysMeta';
+function keysMeta(){
+  try{ return JSON.parse(localStorage.getItem(LS_KEYS_META) || '{}') || {}; }catch(e){ return {}; }
+}
+function setKeysMeta(patch){
+  var m = keysMeta();
+  Object.keys(patch || {}).forEach(function(k){ m[k] = patch[k]; });
+  try{ localStorage.setItem(LS_KEYS_META, JSON.stringify(m)); }catch(e){}
+  return m;
+}
+function keysRepoPath(){ return '/repos/' + GH_OWNER + '/' + GH_REPO + '/contents/' + GH_KEYS_PATH; }
+function keyNames(){ return ['groq','gemini','openai']; }
+function hasAnyKey(){ return keyNames().some(function(n){ return !!(S.cfg.keys[n] || '').trim(); }); }
+function keysFromFile(file){
+  if(!file || typeof file !== 'object' || !file.keys) return null;
+  var out = { updatedAt: String(file.updatedAt || ''), keys:{} };
+  var enc = String(file.encoded || '').toLowerCase() === 'base64';
+  keyNames().forEach(function(n){
+    var v = String(file.keys[n] || '').trim();
+    if(!v){ out.keys[n] = ''; return; }
+    if(enc){ try{ out.keys[n] = b64dec(v).trim(); }catch(e){ out.keys[n] = ''; } }
+    else out.keys[n] = v;
+  });
+  return out;
+}
+function ghPullKeys(){
+  if(!S.cfg.token) return Promise.reject(new Error('GitHub 토큰이 없습니다.'));
+  return ghApi(keysRepoPath() + '?ref=' + GH_BRANCH).then(function(res){
+    if(res.status === 404) return { keys:null, updatedAt:'', sha:null };
+    return res.text().then(function(txt){
+      if(!res.ok) throw apiErr(res.status, txt, 'github');
+      var body = {}; try{ body = JSON.parse(txt); }catch(e){ throw new Error('저장소 응답을 읽지 못했습니다.'); }
+      var file = null; try{ file = JSON.parse(b64dec(body.content || '')); }catch(e){}
+      var pk = keysFromFile(file);
+      return { keys: pk ? pk.keys : null, updatedAt: pk ? pk.updatedAt : '', sha: body.sha };
+    });
+  });
+}
+function applyRemoteKeys(pk){
+  var r = { loaded:[], changed:false, switched:false };
+  if(!pk || !pk.keys) return r;
+  var meta = keysMeta();
+  var remoteNewer = !meta.updatedAt || String(pk.updatedAt || '') > String(meta.updatedAt);
+  var pending = meta.pending || {};
+  var deleted = meta.deleted || {};
+  var before = keyNames().filter(function(n){ return !!(S.cfg.keys[n] || '').trim(); }).length;
+  keyNames().forEach(function(n){
+    var rv = String(pk.keys[n] || '').trim();
+    if(!rv) return;
+    var lv = String(S.cfg.keys[n] || '').trim();
+    if(deleted[n] || (pending[n] && lv)) return;     /* 이 기기에서 방금 넣거나 지운 키는 건드리지 않음 */
+    if(!lv || remoteNewer){
+      if(lv !== rv){ S.cfg.keys[n] = rv; r.changed = true; }
+      r.loaded.push(n);
+    }
+  });
+  if(r.loaded.length && pk.updatedAt) setKeysMeta({ updatedAt: pk.updatedAt });
+  if(r.changed){
+    if(S.cfg.engine === 'builtin' && !before && (S.cfg.keys.groq || '').trim()){
+      S.cfg.engine = 'groq'; r.switched = true;   /* 키를 받은 처음 기기에서는 바로 대화할 수 있게 */
+    }
+    saveCfg();
+  }
+  return r;
+}
+function syncPullKeys(silent){
+  if(!S.cfg.token) return Promise.resolve({ loaded:[] });
+  return ghPullKeys().then(function(pk){
+    var r = applyRemoteKeys(pk);
+    if(r.changed){
+      render();
+      var names = r.loaded.map(engineName).join('·');
+      toast((r.loaded.indexOf('groq') >= 0 ? '저장소에서 Groq API 키를 불러왔습니다' : '저장소에서 ' + names + ' API 키를 불러왔습니다') +
+        (r.switched ? ' · 바로 AI 대화를 쓸 수 있어요' : ''), 'ok');
+    }
+    return r;
+  }).catch(function(e){ return { loaded:[], error: e.status || e.message }; });
+}
+function pushKeys(silent){
+  if(!S.cfg.token) return Promise.resolve({ pushed:false });
+  if(!hasAnyKey() && !Object.keys(keysMeta().deleted || {}).length) return Promise.resolve({ pushed:false, empty:true });
+  return ghPullKeys().then(function(remote){
+    var remoteKeys = (remote && remote.keys) || {};
+    var deleted = keysMeta().deleted || {};
+    var payload = { version:1, encoded:'base64', updatedAt:new Date().toISOString(), keys:{} };
+    keyNames().forEach(function(n){
+      var v = deleted[n] ? '' : (String(S.cfg.keys[n] || '').trim() || String(remoteKeys[n] || '').trim());
+      payload.keys[n] = v ? b64enc(v) : '';   /* 빈 값으로 원격 키를 덮어쓰지 않음 */
+    });
+    return ghApi(keysRepoPath(), {
+      method:'PUT',
+      headers:{ Accept:'application/vnd.github+json', 'Content-Type':'application/json', Authorization:'Bearer ' + S.cfg.token },
+      body: JSON.stringify({
+        message:'chore(shared): API 키 동기화',
+        content: b64enc(JSON.stringify(payload, null, 1)),
+        branch: GH_BRANCH,
+        ...(remote && remote.sha ? { sha: remote.sha } : {})
+      })
+    }, 30000).then(function(res){
+      return res.text().then(function(txt){
+        if(!res.ok){
+          var detail = ''; try{ detail = JSON.parse(txt).message || ''; }catch(e){}
+          throw apiErr(res.status, detail || txt, 'github');
+        }
+        setKeysMeta({ updatedAt: payload.updatedAt, pending:{}, deleted:{} });
+        return { pushed:true, at: payload.updatedAt };
+      });
+    });
+  }).catch(function(e){
+    if(!silent) toast('API 키를 저장소에 올리지 못했습니다. ' + (e.status === 403 || e.status === 401 ? '토큰 권한(Contents)을 확인해 주세요.' : (e.message || '')), 'err');
+    return { pushed:false, error: e.status || e.message };
+  });
+}
+var keysPushTimer = null;
+function scheduleKeysPush(name){
+  var meta = keysMeta();
+  var pending = Object.assign({}, meta.pending || {});
+  var deleted = Object.assign({}, meta.deleted || {});
+  if(String(S.cfg.keys[name] || '').trim()){ pending[name] = true; delete deleted[name]; }
+  else { delete pending[name]; deleted[name] = true; }
+  setKeysMeta({ pending: pending, deleted: deleted });
+  if(!S.cfg.token) return;
+  clearTimeout(keysPushTimer);
+  keysPushTimer = setTimeout(function(){
+    pushKeys(true).then(function(r){
+      if(r.pushed) setSyncStatus('ok', 'API 키를 비공개 저장소에 저장했습니다 · ' + new Date().toLocaleTimeString('ko-KR'));
+    });
+  }, 1400);
+}
+function keyMetaLabel(){
+  var meta = keysMeta();
+  var have = keyNames().filter(function(n){ return !!(S.cfg.keys[n] || '').trim(); }).map(engineName);
+  var line = have.length ? have.join(' · ') + ' 저장됨' : '키 없음';
+  var when = '';
+  if(meta.updatedAt){
+    var d = new Date(meta.updatedAt);
+    if(!isNaN(d.getTime())) when = ' · ' + d.toLocaleString('ko-KR', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' }) + ' 동기화';
+  }
+  return { line: line, when: when, have: have };
+}
 function statePayload(){
   return {
     schema: SCHEMA, version: 1, updatedAt: new Date().toISOString(),
@@ -7199,12 +7371,17 @@ function syncPull(silent){
   if(!silent) setSyncStatus('load','비공개 저장소에서 불러오는 중…');
   return ghPull().then(function(r){
     if(!r.state){
-      if(!silent){ setSyncStatus('ok','아직 저장된 학습 기록이 없습니다. <b>지금 저장</b>을 누르면 새로 만듭니다.'); }
-      return true;
+      return syncPullKeys(silent).then(function(kr){
+        if(!silent){ setSyncStatus('ok','아직 저장된 학습 기록이 없습니다. <b>지금 저장</b>을 누르면 새로 만듭니다.' + (kr && kr.loaded.length ? ' · API 키 ' + kr.loaded.length + '개를 불러왔습니다' : '')); }
+        return true;
+      });
     }
     mergeState(r.state);
-    if(silent){ render(); } else { setSyncStatus('ok','불러왔습니다 · 레슨 ' + doneCount() + '개 완료 · 표현 ' + S.data.phrases.length + '개'); toast('학습 기록을 불러왔습니다.','ok'); render(); }
-    return true;
+    return syncPullKeys(silent).then(function(kr){
+      var keyTxt = (kr && kr.loaded.length) ? ' · API 키 ' + kr.loaded.length + '개도 불러옴' : '';
+      if(silent){ render(); } else { setSyncStatus('ok','불러왔습니다 · 레슨 ' + doneCount() + '개 완료 · 표현 ' + S.data.phrases.length + '개' + keyTxt); toast('학습 기록을 불러왔습니다.','ok'); render(); }
+      return true;
+    });
   }).catch(function(e){
     var msg = e.status === 404 ? '저장소나 파일을 찾을 수 없습니다(404). 토큰 권한과 저장소 이름을 확인해 주세요.' :
       e.status === 401 || e.status === 403 ? '토큰 권한이 부족합니다(' + e.status + '). repo(Contents) 권한을 확인해 주세요.' :
@@ -7233,9 +7410,12 @@ function syncPush(silent){
         var detail = ''; try{ detail = JSON.parse(txt).message || ''; }catch(e){}
         throw apiErr(res.status, detail || txt, 'github');
       }
-      setSyncStatus('ok','저장했습니다 · ' + new Date().toLocaleTimeString('ko-KR') + ' · 레슨 ' + doneCount() + '개 · 표현 ' + S.data.phrases.length + '개');
-      toast('비공개 저장소에 저장했습니다.','ok');
-      return true;
+      return pushKeys(true).then(function(kr){
+        var keyTxt = (kr && kr.pushed) ? ' · API 키도 저장' : '';
+        setSyncStatus('ok','저장했습니다 · ' + new Date().toLocaleTimeString('ko-KR') + ' · 레슨 ' + doneCount() + '개 · 표현 ' + S.data.phrases.length + '개' + keyTxt);
+        toast('비공개 저장소에 저장했습니다.','ok');
+        return true;
+      });
     });
   }).catch(function(e){
     var msg = e.status === 404 ? '저장소나 파일을 찾을 수 없습니다(404). 토큰 권한을 확인해 주세요.' :
@@ -7252,7 +7432,7 @@ function syncCheck(){
     return res.text().then(function(txt){
       if(!res.ok) throw apiErr(res.status, txt, 'github');
       var j = {}; try{ j = JSON.parse(txt); }catch(e){}
-      setSyncStatus('ok','저장소 연결됨 · <b>' + esc(j.full_name || (GH_OWNER + '/' + GH_REPO)) + '</b> · ' + (j.private ? '비공개' : '공개') + ' · 경로 english-study/state.json');
+      setSyncStatus('ok','저장소 연결됨 · <b>' + esc(j.full_name || (GH_OWNER + '/' + GH_REPO)) + '</b> · ' + (j.private ? '비공개' : '공개') + ' · 경로 english-study/state.json + shared/api-keys.json');
     });
   }).catch(function(e){
     setSyncStatus('err', esc(e.status === 404 ? '저장소를 찾을 수 없습니다(404).' : e.status === 401 || e.status === 403 ? '토큰 권한을 확인해 주세요(' + e.status + ').' : (e.message || '연결하지 못했습니다.')));
@@ -7265,7 +7445,10 @@ document.addEventListener('input', function(e){
   if(!el) return;
   var path = el.getAttribute('data-cfg').split('.');
   var v = el.value;
-  if(path[0] === 'keys') S.cfg.keys[path[1]] = v;
+  if(path[0] === 'keys'){
+    S.cfg.keys[path[1]] = v;
+    scheduleKeysPush(path[1]);
+  }
   else if(path[0] === 'models') S.cfg.models[path[1]] = v;
   else S.cfg[path[0]] = v;
   saveCfg();
