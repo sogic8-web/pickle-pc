@@ -621,7 +621,7 @@ table.tbl tfoot td .cd{color:var(--muted2)}
 .stock-tbl .vol.cool{color:var(--muted)}
 
 /* ---------- AI 오늘의 선정 종목 카드 ---------- */
-.pick-card .card-h{align-items:center;gap:8px;flex-wrap:nowrap}
+.pick-card .card-h{align-items:center;gap:8px;flex-wrap:wrap;row-gap:6px}
 .pick-card .card-h h2{font-size:14px;flex:1 1 auto;min-width:0;flex-wrap:nowrap;white-space:nowrap}
 .pick-card .card-h .btn{padding:5px 9px;font-size:11.5px;white-space:nowrap}
 .pr-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
@@ -649,6 +649,37 @@ table.tbl tfoot td .cd{color:var(--muted2)}
 #scrTable tr.picked{background:rgba(255,106,43,.07)}
 #scrTable tr.picked .nm{color:#ffd7be}
 @media(max-width:640px){.pk-why{white-space:normal}.pick-card .card-h .btn{padding:5px 9px}}
+/* ---------- 🤖 장중 자동 재선정 표시 ---------- */
+.auto-badge{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:900;padding:3px 8px;border-radius:999px;background:rgba(120,140,255,.13);border:1px solid rgba(120,140,255,.3);color:#cfdcff;white-space:nowrap;flex:0 0 auto}
+.auto-badge b{font-weight:900;color:#fff}
+.auto-badge .d{width:6px;height:6px;border-radius:50%;background:var(--muted2);flex:0 0 6px}
+.auto-badge.on{border-color:rgba(33,200,119,.36);background:rgba(33,200,119,.10);color:#bfe9d2}
+.auto-badge.on .d{background:var(--ok);box-shadow:0 0 0 2px rgba(33,200,119,.18)}
+.auto-badge.wait{border-color:rgba(255,178,64,.32);background:rgba(255,178,64,.10);color:#ffe2b6}
+.auto-badge.wait .d{background:var(--warn)}
+.auto-strip{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:11px;border:1px solid rgba(120,140,255,.26);background:linear-gradient(120deg,rgba(120,140,255,.10),rgba(120,140,255,.02));margin:0 0 6px}
+.auto-strip.on{border-color:rgba(33,200,119,.30);background:linear-gradient(120deg,rgba(33,200,119,.10),rgba(33,200,119,.02))}
+.auto-strip.wait{border-color:rgba(255,178,64,.26);background:linear-gradient(120deg,rgba(255,178,64,.08),rgba(255,178,64,.015))}
+.auto-strip .as-dot{width:7px;height:7px;border-radius:50%;background:var(--muted2);flex:0 0 7px}
+.auto-strip.on .as-dot{background:var(--ok);box-shadow:0 0 0 3px rgba(33,200,119,.16);animation:asPulse 1.9s ease-in-out infinite}
+.auto-strip.wait .as-dot{background:var(--warn)}
+@keyframes asPulse{0%,100%{opacity:1}50%{opacity:.3}}
+.auto-strip .as-body{flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.45;color:#a4b8d2}
+.auto-strip .as-body b{display:block;color:#d5e2ff;font-weight:900;font-size:11.5px}
+.auto-strip.on .as-body b{color:#d9ffe9}
+.auto-strip .as-clock{flex:0 0 auto;font-size:11px;font-weight:900;color:#d5e2ff;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:3px 7px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.auto-strip.on .as-clock{color:#d9ffe9;border-color:rgba(33,200,119,.28)}
+.as-bar{height:3px;border-radius:3px;background:rgba(255,255,255,.055);margin:0 0 10px;overflow:hidden}
+.as-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5b8cff,#3fd08a);border-radius:3px;transition:width .6s linear}
+@media(max-width:640px){
+  .pick-card .card-h{flex-wrap:wrap;row-gap:6px}
+  .pick-card .card-h h2{flex:1 1 100%;white-space:normal}
+  .auto-badge{order:1}
+  .pick-card .card-h .btn{order:2;margin-left:auto}
+  .auto-strip{padding:8px 9px;gap:7px}
+  .auto-strip .as-body{font-size:11px}
+  .auto-strip .as-clock{font-size:10.5px;padding:3px 6px}
+}
 
 /* ================= ☁️ 클라우드 중계 ================= */
 .cl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-top:10px}
@@ -1227,6 +1258,8 @@ python trader.py --serve</div>
   var pad2 = function (n) { return String(n).padStart(2, '0'); };
   var nowTime = function () { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); };
   var clockHM = function () { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  var timeOf = function (ts) { var d = new Date(Number(ts) || Date.now()); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); };
+  var mmss = function (ms) { var s = Math.max(0, Math.round(Number(ms) / 1000)); return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60); };
   function dateKey(d) { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
   function shortDate(k) { var p = String(k).split('-'); return p.length === 3 ? (Number(p[1]) + '/' + p[2]) : k; }
   function addTradingDays(from, n) {
@@ -1641,7 +1674,8 @@ python trader.py --serve</div>
       startedAt: null,
       updatedAt: null,
       busy: false,
-      liveRunning: false
+      liveRunning: false,
+      autoScan: null
     };
   }
 
@@ -1713,7 +1747,7 @@ python trader.py --serve</div>
         dayBuy: acc.dayBuy, daySell: acc.daySell, dayRealized: acc.dayRealized, haltedDay: acc.haltedDay,
         prices: acc.prices, tick: acc.tick, src: acc.src, simSpeed: acc.simSpeed, simDate: acc.simDate,
         simNo: acc.simNo, stats: acc.stats, startedAt: acc.startedAt, updatedAt: acc.updatedAt,
-        selection: acc.selection || null
+        selection: acc.selection || null, autoScan: acc.autoScan || null
       };
       localStorage.setItem(mode === 'paper' ? paperStoreKey(acc.profile) : LS_LIVE, JSON.stringify(data));
     } catch (e) { /* quota */ }
@@ -1983,7 +2017,8 @@ python trader.py --serve</div>
   /* 오늘의 선정 — 같은 날·같은 성향이면 유지하고, 날이 바뀌거나 다시 선정을 누르면 새로 고른다. */
   function ensureSelection(acc, opts) {
     if (!acc) return null;
-    var key = acc.dayKey || dateKey();
+    /* 실시간·실전 계좌는 저장된 날짜가 지나 있었어도 오늘 기준으로 다시 고른다(과거 날짜 선정이 남지 않게). */
+    var key = acc.simSpeed === 'simday' ? (acc.dayKey || dateKey()) : dateKey();
     var force = !!(opts && opts.force);
     var cached = acc.selection;
     if (!force && cached && cached.dayKey === key && cached.profile === acc.profile && cached.picks && cached.picks.length) return cached;
@@ -2006,33 +2041,186 @@ python trader.py --serve</div>
     var sel = ensureSelection(acc);
     return sel ? sel.picks.map(function (p) { return p.code; }) : [];
   }
-  /* PC 브리지가 켜져 있으면 서버가 실제 시세로 전체 시장을 스캔한 결과(/api/scan)를 받아 쓴다. */
-  function refreshBridgeScan(acc) {
-    if (!S.bridge.available || !acc) return;
-    var now = Date.now();
-    if (acc.scanAt && now - acc.scanAt < 120000) return;
-    acc.scanAt = now;
-    var prof = acc.profile || 'safe';
-    api('/api/scan?profile=' + prof).then(function (j) {
-      if (!j || !Array.isArray(j.picks) || !j.picks.length) return;
-      var picks = j.picks.map(function (p) {
-        return {
-          code: p.code, name: p.name, sector: p.sector, score: p.score,
-          reasons: p.reasons || [], price: p.price, dayChg: p.change_pct || 0, vr: p.volume_ratio || 1
+  /* ================= 🤖 장중 수시 자동 재선정 =================
+     자동매매가 돌고 있고 매매 가능 시간(프리마켓·정규장·애프터마켓)이면 AI가 주기적으로
+     전체 40종목을 다시 스캔해 오늘 장세(강세·혼조·약세)와 수급 섹터, 선정 종목을 스스로 갱신한다.
+       · 정기: 클라우드·실시간 10분, PC 브리지 2분(서버가 실제 시세로 스캔), 가상 장중 체험은 1일(10초)
+       · 즉시: 장세 구간이 바뀌거나 시장 평균이 크게 움직이면(두 번 연속 확인) 주기를 기다리지 않는다
+       · 보유 종목은 선정에서 빠져도 계속 익절·트레일링·손절로 관리한다(무조건 매도하지 않음)
+       · 클라우드에서는 추가 시세 요청을 만들지 않고 이미 받아 둔 KIS 시세 스냅샷만 다시 계산해
+         모의계좌 초당 2회 제한(560ms 큐)에 걸려 실주문 루프가 밀리는 일을 막는다. */
+  var AUTOSCAN = { ms: 600000, bridgeMs: 120000, simTicks: 10, jump: 0.6 };
+  function autoScanMeta(acc) {
+    if (!acc) return null;
+    if (!acc.autoScan || typeof acc.autoScan !== 'object') acc.autoScan = {};
+    var m = acc.autoScan;
+    if (!isFinite(m.at)) m.at = 0;
+    if (!isFinite(m.n)) m.n = 0;
+    return m;
+  }
+  function autoScanCadence(acc) {
+    if (acc && acc.simSpeed === 'simday') return { ticks: AUTOSCAN.simTicks, label: '가상 장중 1일(10초)마다', short: '1일' };
+    if (!isCloudMode() && S.bridge.available) return { ms: AUTOSCAN.bridgeMs, label: '2분 주기 · 브리지 실시세', short: '2분' };
+    return { ms: AUTOSCAN.ms, label: '10분 주기', short: '10분' };
+  }
+  function autoScanProfile(acc) {
+    if (acc === S.live) return isCloudMode() ? (CLOUD.profile || S.liveProfile) : S.liveProfile;
+    return (acc && acc.profile) || 'safe';
+  }
+  function accHoldsCode(acc, code) {
+    if (!acc || !code) return false;
+    if (acc === CLOUD.acc) return !!cloudHeld(code);
+    if (findPos(acc, code)) return true;
+    var hs = (acc === S.live && S.bridge.status && S.bridge.status.holdings) || [];
+    for (var i = 0; i < hs.length; i++) if (hs[i] && hs[i].code === code) return true;
+    return false;
+  }
+  function pickNames(list) {
+    var names = (list || []).map(function (p) { return p.name || p.code; });
+    return names.length ? names.join('·') : '없음';
+  }
+  /* 새 스캔 결과를 계좌의 오늘의 선정으로 반영하고, 교체됐으면 피드에 남긴다. */
+  function applyAutoSelection(acc, sel, reason, snap, quiet) {
+    if (!acc || !sel || !sel.picks || !sel.picks.length) return null;
+    var m = autoScanMeta(acc);
+    var prev = (acc.selection && acc.selection.picks) ? acc.selection.picks : [];
+    var prevCodes = prev.map(function (p) { return p.code; });
+    var newCodes = sel.picks.map(function (p) { return p.code; });
+    var added = sel.picks.filter(function (p) { return prevCodes.indexOf(p.code) < 0; });
+    var dropped = prev.filter(function (p) { return newCodes.indexOf(p.code) < 0; });
+    var changed = added.length > 0 || dropped.length > 0;
+    var at = Date.now();
+    sel.auto = true;
+    sel.autoAt = at;
+    sel.autoNo = (m.n || 0) + 1;
+    sel.autoReason = reason || 'period';
+    acc.selection = sel;
+    m.at = at; m.n = sel.autoNo; m.reason = sel.autoReason;
+    m.regime = sel.regime; m.breadth = Number(sel.breadth) || 0;
+    /* 장세 급변 판정의 기준값은 선정 결과가 아니라 같은 화면 시세로 계산한 스냅샷이다.
+       (브리지·클라우드 스캔 결과와 내 화면 시세는 모수·시점이 달라 섞으면 계속 '급변'으로 보인다) */
+    m.baseRegime = snap ? snap.regime : sel.regime;
+    m.baseBreadth = snap ? (Number(snap.breadth) || 0) : (Number(sel.breadth) || 0);
+    m.tickAt = acc.tick; m.dayKey = sel.dayKey; m.picks = newCodes.slice();
+    m.remainMs = 0; m.remainTicks = 0; m.jumpN = 0;
+    if (acc === S.live) S.liveScan = sel;
+    /* PC 브리지 실전매매는 실행 로그를 브리지가 따로 보여 주므로 화면 피드에는 남기지 않는다. */
+    var silent = quiet || (acc === S.live && !isCloudMode());
+    if (!silent) {
+      var why = sel.autoReason === 'regime' ? '장세 급변'
+        : sel.autoReason === 'jump' ? '시장 평균 급변'
+        : sel.autoReason === 'day' ? '새 장 시작'
+        : sel.autoReason === 'manual' ? '직접 요청'
+        : sel.autoReason === 'start' ? '자동매매 시작' : '정기 재스캔';
+      if (changed) {
+        pushFeed(acc, 'scan', '', '', '', '🔄 장세 변화 반영 — AI 선정 종목 자동 갱신 (신규: ' + pickNames(added) +
+          ' / 제외: ' + pickNames(dropped) + ') · ' + sel.regimeText + ' · 시장 평균 ' + fmt2(sel.breadth) + '%');
+        var heldOut = dropped.filter(function (p) { return accHoldsCode(acc, p.code); });
+        if (heldOut.length) {
+          pushFeed(acc, 'hold', '', '', '', '보유 종목 ' + pickNames(heldOut) + ' — 선정에서 빠졌지만 계속 익절·트레일링·손절로 관리합니다');
+        }
+      } else if (sel.autoReason !== 'manual') {
+        pushFeed(acc, 'scan', '', '', '', '🤖 장중 자동 재스캔 (' + why + ') — ' + sel.regimeText + ' · ' +
+          sel.picks.length + '종목 유지 · 시장 평균 ' + fmt2(sel.breadth) + '%');
+      }
+    }
+    return sel;
+  }
+  function autoRescanLocal(acc, reason, snap, prof) {
+    var s = snap || marketSnapshot(acc);
+    var key = acc.simSpeed === 'simday' ? (acc.dayKey || dateKey()) : dateKey();
+    var sel2 = aiSelect(prof || autoScanProfile(acc), s, key, {});
+    sel2.source = 'local';
+    return applyAutoSelection(acc, sel2, reason, s);
+  }
+  function autoRescan(acc, reason, snap) {
+    var prof = autoScanProfile(acc);
+    if (!isCloudMode() && S.bridge.available) {
+      return api('/api/scan?profile=' + prof).then(function (j) {
+        if (!j || j.ok === false || !Array.isArray(j.picks) || !j.picks.length) return autoRescanLocal(acc, reason, snap, prof);
+        var key = acc.simSpeed === 'simday' ? (acc.dayKey || dateKey()) : dateKey();
+        var sel = {
+          dayKey: key, profile: prof, at: Date.now(),
+          pool: j.pool || MARKET.length, passed: j.passed || j.picks.length,
+          regime: j.regime || 'mixed',
+          regimeText: j.regime === 'risk_on' ? '위험선호 상승장' : (j.regime === 'risk_off' ? '위험회피 약세장' : '혼조세'),
+          breadth: Number(j.breadth) || 0, adv: j.adv, dec: j.dec,
+          picks: j.picks.map(function (p) {
+            return {
+              code: p.code, name: p.name, sector: p.sector, score: p.score,
+              reasons: p.reasons || [], price: p.price, dayChg: p.change_pct || 0, vr: p.volume_ratio || 1
+            };
+          }),
+          source: 'bridge'
         };
-      });
-      acc.selection = {
-        dayKey: acc.dayKey || dateKey(), profile: prof, at: Date.now(),
-        polls: j.pool || MARKET.length, pool: j.pool || MARKET.length, passed: j.passed || picks.length,
-        regime: j.regime || 'mixed',
-        regimeText: j.regime === 'risk_on' ? '위험선호 상승장' : (j.regime === 'risk_off' ? '위험회피 약세장' : '혼조세'),
-        breadth: j.breadth || 0, picks: picks, source: 'bridge'
-      };
-      saveAccObj(acc === S.live ? 'live' : 'paper', acc);
-      if (acc === S.live) S.liveScan = acc.selection;
-      if (S.tab === 'paper' && S.paperProfile === prof) renderDesk('paper');
-      if (S.tab === 'live') renderDesk('live');
-    }).catch(function () { /* 브리지 스캔 실패는 다음 주기 */ });
+        return applyAutoSelection(acc, sel, reason, snap);
+      }).catch(function () { return autoRescanLocal(acc, reason, snap, prof); });
+    }
+    return autoRescanLocal(acc, reason, snap, prof);
+  }
+  /* 매 tick(가상)·매 사이클(클라우드)에서 불러도 부담이 없도록, 스캔 여부만 먼저 판단하고
+     실제 재선정은 주기가 됐거나 장세가 급변했을 때만 실행한다. */
+  function autoScanStep(acc, mode, opts) {
+    if (!acc) return null;
+    opts = opts || {};
+    var m = autoScanMeta(acc);
+    var replay = acc.simSpeed === 'simday';
+    var mkt = marketState();
+    var running = opts.running != null ? !!opts.running : (acc.phase === 'running');
+    var tradable = replay ? true : !!mkt.trade;
+    m.running = running; m.tradable = tradable; m.phase = mkt.phase;
+    m.mktTitle = mkt.title; m.mktReason = mkt.reason; m.nextText = mkt.nextText;
+    if (!running) { m.remainMs = 0; m.remainTicks = 0; m.dueAt = 0; return null; }
+    if (!tradable && !opts.force) { m.remainMs = 0; m.remainTicks = 0; m.dueAt = 0; return null; }
+    var cad = autoScanCadence(acc);
+    m.cadShort = cad.short; m.cadLabel = cad.label;
+    var snap = marketSnapshot(acc);
+    /* 장세 급변은 순간 흔들림을 걸러내려고 두 번 연속 같은 판정일 때만 인정한다. */
+    if (m.seenRegime === snap.regime) m.seenN = (m.seenN || 0) + 1;
+    else { m.seenRegime = snap.regime; m.seenN = 1; }
+    var now = Date.now();
+    var cur = acc.selection;
+    /* 롤데이·성향 변경처럼 다른 경로에서 선정이 바뀐 경우에는 기준만 맞추고 중복 스캔하지 않는다. */
+    if (cur && m.dayKey && cur.dayKey !== m.dayKey) {
+      m.dayKey = cur.dayKey; m.tickAt = acc.tick; m.at = now;
+      m.regime = cur.regime; m.breadth = Number(cur.breadth) || 0;
+      m.baseRegime = snap.regime; m.baseBreadth = Number(snap.breadth) || 0;
+      m.seenRegime = snap.regime; m.seenN = 1;
+      m.remainMs = replay ? 0 : cad.ms; m.remainTicks = replay ? cad.ticks : 0;
+      m.dueAt = now + (replay ? 0 : cad.ms);
+      return null;
+    }
+    var elapsedMs = m.at ? now - m.at : Infinity;
+    var elapsedTicks = (m.tickAt != null && isFinite(m.tickAt)) ? (acc.tick - m.tickAt) : Infinity;
+    var period = replay ? elapsedTicks >= cad.ticks : elapsedMs >= cad.ms;
+    var selRegime = cur ? cur.regime : '';
+    var baseRegime = (m.baseRegime != null && m.baseRegime !== '') ? m.baseRegime : selRegime;
+    var baseBreadth = (m.baseBreadth != null && isFinite(m.baseBreadth)) ? Number(m.baseBreadth) : (cur ? (Number(cur.breadth) || 0) : 0);
+    var minGap = replay ? 5 : (cad.ms >= AUTOSCAN.ms ? 90000 : 60000);
+    var cooled = replay ? elapsedTicks >= minGap : elapsedMs >= minGap;
+    var regimeShift = !!baseRegime && snap.regime !== baseRegime && (m.seenN || 0) >= 2;
+    var jumpGap = Math.abs(snap.breadth - baseBreadth);
+    m.jumpN = jumpGap >= AUTOSCAN.jump ? (m.jumpN || 0) + 1 : 0;
+    var breadthJump = !!baseRegime && m.jumpN >= 2;
+    var fast = (regimeShift || breadthJump) && cooled;
+    var newDay = !replay && !!m.dayKey && m.dayKey !== dateKey();
+    var forced = !!opts.force;
+    var due = forced || !m.at || period || fast || newDay;
+    m.remainMs = replay ? 0 : (due ? 0 : Math.max(0, cad.ms - elapsedMs));
+    m.remainTicks = replay ? (due ? 0 : Math.max(0, cad.ticks - elapsedTicks)) : 0;
+    m.dueAt = due ? now : now + m.remainMs;
+    if (!due) return null;
+    var reason = forced ? (opts.reason || 'manual')
+      : !m.at ? 'start'
+      : newDay ? 'day'
+      : regimeShift ? 'regime'
+      : breadthJump ? 'jump' : 'period';
+    return autoRescan(acc, reason, snap);
+  }
+  /* 예전 호출부(↻ 다시 선정·브리지 스캔) 호환 — 이제 장중 자동 재선정과 같은 경로를 쓴다. */
+  function refreshBridgeScan(acc) {
+    if (!S.bridge.available || !acc) return null;
+    return autoScanStep(acc, acc === S.live ? 'live' : 'paper', { force: true, reason: 'manual', running: true });
   }
   function renderScreenTable() {
     var body = $('#scrTable tbody'); if (!body) return;
@@ -2057,7 +2245,7 @@ python trader.py --serve</div>
         var s2 = aiSelect(k, snap, sel.dayKey);
         return '<span class="sp ' + (k === edit ? 'on' : '') + '">' + profOf(k).emoji + ' ' + profOf(k).label +
           ' <b>' + p2 + '</b>/' + r2.length + ' 재무 통과 · AI <b>' + s2.picks.length + '</b>종목 선정</span>';
-      }).join('') + '<span class="sp note">40종목 전체를 매일 다시 스캔합니다</span>';
+      }).join('') + '<span class="sp note">40종목 전체를 장중에도 수시로 다시 스캔합니다</span>';
     }
     body.innerHTML = rows.map(function (r) {
       var s = r.stock;
@@ -2483,6 +2671,7 @@ python trader.py --serve</div>
       p.price = Math.round(q.price);
       if (q.prev_close > 0) p.prevClose = q.prev_close;
       p.ts = Date.now();
+      p.live = true;   /* 실제 시세를 받은 종목 — 실시간 모드에서 불필요한 매수 금지 판단에 쓴다 */
     });
   }
 
@@ -2663,6 +2852,9 @@ python trader.py --serve</div>
       st = STK[code]; p = priceState(acc, code);
       var hist = p.hist;
       if (hist.length < 8) continue;
+      /* 실시간 모드에서는 실제 시세를 받은 종목만 매수한다 — 자동 재선정 직후 바뀐 종목을
+         옛 종가(시드)로 사 버리지 않도록, 다음 tick에 실시세가 들어오면 그때 산다. */
+      if (acc.simSpeed !== 'simday' && !p.live) continue;
       var m10 = ma(hist, Math.min(10, hist.length));
       var m30 = ma(hist, Math.min(30, hist.length));
       var r = rsi(hist, Math.min(14, hist.length - 1));
@@ -2754,6 +2946,8 @@ python trader.py --serve</div>
       if (p && p.price) { p.prevClose = p.price; p.hist = (p.hist || []).slice(-60); }
     });
     var selNew = ensureSelection(acc, { force: true });
+    /* 새 장의 선정도 자동 재선정 회차로 기록해 둔다(피드에는 아래 장 시작 줄이 대신 남는다). */
+    if (selNew) applyAutoSelection(acc, selNew, 'day', marketSnapshot(acc), true);
     pushFeed(acc, 'scan', '', '', '', (acc.simSpeed === 'simday' ? '가상 ' + acc.simNo + '일차 장 시작' : shortDate(acc.dayKey) + ' 장 시작') +
       ' — 전체 시장 재스캔 · ' + selNew.regimeText + ' 기준 AI ' + selNew.picks.length + '종목 선정 (' +
       selNew.picks.slice(0, 5).map(function (x) { return x.name; }).join('·') + (selNew.picks.length > 5 ? ' 외' : '') + ')');
@@ -2788,7 +2982,7 @@ python trader.py --serve</div>
     if (!codes.length) codes = MARKET_CODES.slice(0, 6);
 
     /* 실시간 모드 + 장외 → 매매 없이 최근 종가 평가만 (가짜 가격으로 체결 금지) */
-    if (!replay && !mkt.open) { closedTick(acc, pf, mkt, codes); return; }
+    if (!replay && !mkt.open) { autoScanStep(acc, 'paper'); closedTick(acc, pf, mkt, codes); return; }
 
     acc.busy = true;
     var big = replay;
@@ -2816,6 +3010,8 @@ python trader.py --serve</div>
             acc.noticeKey = nbKey;
             pushFeed(acc, 'warn', '', '', '', '실시간 실제 주가 수신을 위해 PC 브리지(python trader.py --serve) 연결이 필요합니다 — 가짜 시세로는 매매하지 않습니다');
           }
+          /* 시세가 없어 주문은 하지 않아도, AI가 장세를 다시 보는 자동 재선정 상태는 갱신해 화면에 보여 준다. */
+          autoScanStep(acc, 'paper');
           saveAccObj('paper', acc);
           if (S.tab === 'paper' && S.paperProfile === pf) renderDesk('paper');
           updateSide(); updatePills();
@@ -2836,13 +3032,9 @@ python trader.py --serve</div>
       acc.tick += 1;
       if (big && acc.tick % 10 === 0) rollDay(acc);
       else if (!big && dateKey() !== acc.dayKey) rollDay(acc);
-      if (big) {
-        if (acc.tick % 10 === 0) ensureSelection(acc, { force: true });
-      } else if (S.bridge.available) {
-        refreshBridgeScan(acc);
-      } else if (acc.tick % 30 === 0) {
-        ensureSelection(acc, { force: true });
-      }
+      /* 🤖 장중 수시 자동 재선정 — 주기(가상 1일·실시간 10분·브리지 2분)와 장세 급변을 스스로 판단한다.
+         기존 보유 종목은 codes에 그대로 남아 있어 선정에서 빠져도 익절·손절로 계속 관리된다. */
+      autoScanStep(acc, 'paper');
       aiStep(acc);
       var eq = equityOf(acc);
       acc.curve.push({ t: Date.now(), eq: Math.round(eq), d: acc.dayKey });
@@ -3104,7 +3296,13 @@ python trader.py --serve</div>
     h += '  <div class="stack">';
     h += '    <div class="card feed-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 1 4 4v1a5 5 0 0 1 3 4.6V15l2 3H3l2-3v-3.4A5 5 0 0 1 8 7V6a4 4 0 0 1 4-4z"/><path d="M10 21h4"/></svg> AI 매매 판단 피드</h2><span class="feed-head-live" id="' + m + '-feedLive" style="display:none"><span class="dot run"></span> LIVE</span></div>';
     h += '      <div class="card-b"><ul class="feed" id="' + m + '-feed"><li class="feed-empty" id="' + m + '-feedEmpty">AI가 대기 중입니다.<br>' + (live ? '계좌를 연결하고 시작을 누르면 실주문 판단이 기록됩니다.' : '투자금액을 확인하고 <b>AI 자동매매 시작</b>을 누르면 왜 샀는지·왜 팔았는지 한 줄씩 쌓입니다.') + '</li></ul></div></div>';
-    h += '    <div class="card pick-card"><div class="card-h"><h2>🔍 AI 오늘의 선정 종목 <span class="chip ok" id="' + m + '-pickCount">—</span></h2><button class="btn sm ghost" id="' + m + '-pickRefresh" type="button">↻ 다시 선정</button></div><div class="card-b"><div class="pick-regime" id="' + m + '-pickRegime"></div><div class="pick-list" id="' + m + '-pickList"></div><div class="tbl-foot" style="padding-top:9px"><span class="mini-note" id="' + m + '-pickFoot"></span></div></div></div>';
+    h += '    <div class="card pick-card"><div class="card-h"><h2>🔍 AI 오늘의 선정 종목 <span class="chip ok" id="' + m + '-pickCount">—</span></h2>' +
+      '<span class="auto-badge" id="' + m + '-pickAutoBadge" title="자동매매가 돌면 AI가 장중에 직접 다시 선정합니다"><span class="d"></span><span>🤖 자동 재선정 · <b id="' + m + '-pickAutoCad">10분</b></span></span>' +
+      '<button class="btn sm ghost" id="' + m + '-pickRefresh" type="button">↻ 다시 선정</button></div>' +
+      '<div class="card-b"><div class="pick-regime" id="' + m + '-pickRegime"></div>' +
+      '<div class="auto-strip" id="' + m + '-pickAutoStrip"><span class="as-dot"></span><div class="as-body"><b id="' + m + '-pickAutoTitle">🤖 장중 자동 재선정</b><span id="' + m + '-pickAutoSub"></span></div><span class="as-clock" id="' + m + '-pickAutoClock">—</span></div>' +
+      '<div class="as-bar"><i id="' + m + '-pickAutoBar"></i></div>' +
+      '<div class="pick-list" id="' + m + '-pickList"></div><div class="tbl-foot" style="padding-top:9px"><span class="mini-note" id="' + m + '-pickFoot"></span></div></div></div>';
     h += '  </div>';
     h += '</div>';
     return h;
@@ -3177,10 +3375,14 @@ python trader.py --serve</div>
     });
     var pickBtn = $('#' + m + '-pickRefresh');
     if (pickBtn) pickBtn.addEventListener('click', function () {
-      if (mode !== 'paper') { toast('브리지가 실제 시세로 다시 스캔합니다'); refreshBridgeScan(S.live); return; }
-      var sel = ensureSelection(S.paper, { force: true });
-      saveAccObj('paper', S.paper); renderDesk('paper');
-      toast('🔍 장 상황을 다시 읽어 ' + sel.picks.length + '종목을 새로 선정했습니다');
+      var target = mode === 'live' ? ((isCloudMode() && CLOUD.acc) ? CLOUD.acc : S.live) : S.paper;
+      var ret = autoScanStep(target, mode, { force: true, reason: 'manual', running: true });
+      var after = function (sel) {
+        saveAccObj(mode, target); renderDesk(mode);
+        toast(sel ? '🔍 장 상황을 다시 읽어 ' + sel.picks.length + '종목을 새로 선정했습니다'
+          : '선정을 갱신하지 못했습니다 — 잠시 뒤 다시 시도하세요', sel ? null : 'warn');
+      };
+      if (ret && ret.then) ret.then(after); else after(ret);
     });
     var csv = $('#' + m + '-csv'); if (csv) csv.addEventListener('click', function () { exportTrades(mode); });
     var dcsv = $('#' + m + '-dailyCsv'); if (dcsv) dcsv.addEventListener('click', function () { exportDaily(mode); });
@@ -3541,25 +3743,82 @@ python trader.py --serve</div>
     var m = mode;
     var acc = S[mode];
     if (!acc) return;
+    var live = mode === 'live';
+    var cloud = isCloudMode();
+    /* 실전매매는 계좌 주문에 쓰이는 선정(클라우드) 또는 브리지 스캔 결과를 그대로 보여 준다. */
+    var scanAcc = (live && cloud && CLOUD.acc) ? CLOUD.acc : acc;
     var sel;
-    if (mode === 'live' && S.liveScan) sel = S.liveScan;
-    else sel = ensureSelection(acc);
+    if (live && !cloud && S.liveScan) sel = S.liveScan;
+    else sel = ensureSelection(scanAcc);
+    if (!sel) return;
+    var cad = autoScanCadence(scanAcc);
+    var meta = scanAcc.autoScan || {};
+    var running = live ? (cloud ? !!(CLOUD.running && CLOUD.connected) : !!(S.bridge.status && S.bridge.status.running)) : acc.phase === 'running';
+    var mkt = marketState();
+    var tradable = scanAcc.simSpeed === 'simday' ? true : !!mkt.trade;
     var cnt = $('#' + m + '-pickCount');
-    if (cnt) { cnt.textContent = sel.picks.length + '종목 · ' + sel.pool + '종목 스캔'; cnt.className = 'chip ok'; }
+    if (cnt) { cnt.textContent = sel.picks.length + '종목'; cnt.className = 'chip ok'; cnt.title = sel.picks.length + '종목 선정 · 전체 ' + (sel.pool || MARKET.length) + '종목 스캔'; }
     var reg = $('#' + m + '-pickRegime');
     if (reg) {
       var tone = sel.regime === 'risk_on' ? 'up' : sel.regime === 'risk_off' ? 'down' : 'flat';
+      var whenTxt = sel.at ? ((sel.dayKey === dateKey() ? '오늘' : (sel.dayKey ? shortDate(sel.dayKey) : '')) + ' ' + timeOf(sel.at) + ' 선정') : '';
       reg.innerHTML = '<div class="pr-head"><span class="pr-regime ' + tone + '">' + (sel.regime === 'risk_on' ? '📈' : sel.regime === 'risk_off' ? '📉' : '⚖️') + ' 오늘 장세 · ' +
-        esc(sel.regimeText) + '</span><span class="pick-sub">장 상황에 따라 자동 교체</span></div><span class="pr-meta">시장 평균 ' + fmt2(sel.breadth) + '% · 상승 ' + (sel.adv || 0) + ' / 하락 ' + (sel.dec || 0) +
-        ' · 재무 통과 ' + (sel.passed || 0) + '/' + sel.pool + (sel.source === 'bridge' ? ' · 브리지 실시간 스캔' : '') +
+        esc(sel.regimeText) + '</span><span class="pick-sub">장세 따라 자동 교체</span></div><span class="pr-meta">시장 평균 ' + fmt2(sel.breadth) + '% · 상승 ' + (sel.adv || 0) + ' / 하락 ' + (sel.dec || 0) +
+        ' · 재무 통과 ' + (sel.passed || 0) + '/' + (sel.pool || MARKET.length) + (sel.source === 'bridge' ? ' · 브리지 실시간 스캔' : '') +
         (sel.themes && sel.themes.hot && sel.themes.hot.length ? '<br><span class="pr-when">오늘 수급 집중 섹터: ' + esc(sel.themes.hot.join(' · ')) + '</span>' : '') +
-        '<br><span class="pr-when">' + (sel.dayKey || '') + ' 선정 · ' + new Date(sel.at).toLocaleTimeString('ko-KR', { hour12: false }) +
-        (acc.simSpeed === 'simday' ? ' · 가상 ' + (acc.simNo || 1) + '일차' : '') + '</span></span>';
+        '<br><span class="pr-when">' + (whenTxt || '선정 시각 확인 중') +
+        (sel.auto ? ' · 🤖 자동 ' + (sel.autoNo || 1) + '회차' : '') +
+        (scanAcc.simSpeed === 'simday' ? ' · 가상 ' + (scanAcc.simNo || 1) + '일차' : '') + '</span></span>';
+    }
+    /* 🤖 자동 재선정 상태 — 남은 시간·최근 갱신 시각을 같이 보여 준다. */
+    var badge = $('#' + m + '-pickAutoBadge');
+    var cadEl = $('#' + m + '-pickAutoCad');
+    if (cadEl) cadEl.textContent = cad.short;
+    if (badge) badge.className = 'auto-badge' + (running && tradable ? ' on' : (running ? ' wait' : ''));
+    var strip = $('#' + m + '-pickAutoStrip');
+    if (strip) strip.className = 'auto-strip' + (running && tradable ? ' on' : (running ? ' wait' : ''));
+    var aTitle = $('#' + m + '-pickAutoTitle');
+    var aSub = $('#' + m + '-pickAutoSub');
+    var aClock = $('#' + m + '-pickAutoClock');
+    var aBar = $('#' + m + '-pickAutoBar');
+    var atTxt = meta.at ? timeOf(meta.at) : '';
+    var nRun = meta.n || 0;
+    var cadWord = cad.ticks ? '하루(10초)마다' : cad.short + '마다';
+    if (!running) {
+      if (aTitle) aTitle.textContent = '🤖 장중 자동 재선정 대기';
+      if (aSub) aSub.textContent = '자동매매를 시작하면 AI가 장중 ' + cadWord + ' 전체 ' + (sel.pool || MARKET.length) + '종목을 다시 스캔해 선정을 바꿉니다.';
+      if (aClock) aClock.textContent = '시작 전';
+      if (aBar) aBar.style.width = '0%';
+    } else if (!tradable) {
+      var waitTitle = mkt.phase === 'before' ? '⏳ 장 시작 전 — 자동 재선정 대기'
+        : (mkt.phase === 'gap_pre' || mkt.phase === 'gap_post') ? '⏳ 동시호가 — 자동 재선정 대기'
+        : '🌙 장 마감 — 자동 재선정 대기';
+      if (aTitle) aTitle.textContent = waitTitle;
+      if (aSub) aSub.textContent = mkt.reason + ' · 다음 개장(' + mkt.nextText + ' 프리마켓)부터 다시 자동으로 스캔합니다' + (atTxt ? ' · 최근 ' + atTxt : '') + '.';
+      if (aClock) aClock.textContent = mkt.phase === 'before' ? '개장 전' : (mkt.phase === 'gap_pre' || mkt.phase === 'gap_post') ? '동시호가' : '장 마감';
+      if (aBar) aBar.style.width = '0%';
+    } else {
+      var remainTxt = '', pctDone = 0;
+      if (cad.ticks) {
+        var usedT = (meta.tickAt != null && isFinite(meta.tickAt)) ? Math.max(0, (scanAcc.tick || 0) - meta.tickAt) : 0;
+        var leftT = Math.max(0, cad.ticks - usedT);
+        remainTxt = leftT <= 0 ? '곧' : leftT + '초 후';
+        pctDone = Math.min(100, Math.round(usedT / cad.ticks * 100));
+      } else {
+        var usedMs = meta.at ? Math.max(0, Date.now() - meta.at) : 0;
+        var leftMs = Math.max(0, cad.ms - usedMs);
+        remainTxt = leftMs < 2000 ? '곧' : mmss(leftMs) + ' 후';
+        pctDone = Math.min(100, Math.round(usedMs / cad.ms * 100));
+      }
+      if (aTitle) aTitle.textContent = '🤖 장중 자동 재선정 중';
+      if (aSub) aSub.textContent = cad.label + ' · ' + (atTxt ? '최근 ' + atTxt + (nRun ? ' (' + nRun + '회차)' : '') : '첫 스캔 준비 중') + ' · 장세 급변 시 즉시 교체';
+      if (aClock) aClock.textContent = remainTxt;
+      if (aBar) aBar.style.width = pctDone + '%';
     }
     var list = $('#' + m + '-pickList');
     if (list) {
       list.innerHTML = sel.picks.map(function (p, i) {
-        var held = findPos(acc, p.code);
+        var held = accHoldsCode(scanAcc, p.code);
         var chg = isFinite(p.dayChg) ? p.dayChg : 0;
         return '<div class="pick-item' + (held ? ' held' : '') + '">' +
           '<span class="pk-rank">' + (i + 1) + '</span>' +
@@ -3574,7 +3833,8 @@ python trader.py --serve</div>
     }
     var foot = $('#' + m + '-pickFoot');
     if (foot) foot.textContent = '🛡️ 안전형은 추세·저변동·재무 우량주를, 🔥 위험형은 거래량 급증·모멘텀·강세 섹터를 우선 골라 ' +
-      '두 계좌가 서로 다른 종목을 담습니다. 매일 장 시작과 장중 주기에 전체 ' + sel.pool + '종목을 다시 스캔해 선정이 바뀝니다.';
+      '두 계좌가 서로 다른 종목을 담습니다. 장 시작과 장중 ' + cadWord + ' 전체 ' + (sel.pool || MARKET.length) +
+      '종목을 다시 스캔하고, 장세가 급변하면 그 자리에서 선정을 바꿉니다. 선정에서 빠진 보유 종목도 계속 익절·트레일링·손절로 관리합니다.';
   }
 
   /* ---------------- 차트 ---------------- */
@@ -3889,7 +4149,6 @@ python trader.py --serve</div>
     setText(m + '-tickInfo', d.running
       ? (isCloudMode() ? '☁️ 클라우드 실행 중 · ' + (CLOUD.mode === 'live' ? '15' : '25') + '초마다 시세 확인' + (CLOUD.wake ? ' · 화면 꺼짐 방지 ON' : '') : '브리지 실행 중 · 3초마다 상태 확인')
       : (conn ? connWord() + ' 대기' : '계좌 연결 전'));
-    if (conn && S.bridge.available) refreshBridgeScan(S.live);
     setText(m + '-updated', S.bridge.status && S.bridge.status.server_time ? (connWord() + ' 시각 ' + S.bridge.status.server_time.replace('T', ' ')) : '—');
 
     setText('live-holdCount', acc.positions.length + '종목');
@@ -3941,6 +4200,8 @@ python trader.py --serve</div>
       }).join('') : '<li class="feed-empty">' + (conn ? connWord() + ' 실행 로그가 여기에 표시됩니다.' : '계좌를 연결하면 실주문 판단이 기록됩니다.') + '</li>';
     }
     var fl = $('#live-feedLive'); if (fl) fl.style.display = d.running ? 'inline-flex' : 'none';
+    /* PC 브리지 실전매매도 장중에는 AI가 주기적으로 시장을 다시 본다(선정 표시 갱신). */
+    if (!isCloudMode() && S.bridge.available && conn) autoScanStep(acc, 'live', { running: d.running });
     renderPickCard('live');
     drawChart('live');
   }
@@ -4080,7 +4341,7 @@ python trader.py --serve</div>
     busy: false, timer: null, lastBalance: 0, healthOk: false,
     token: '', tokenExp: 0, tokenKey: '', waitKey: '', tradeSeq: 0,
     trades: [], acc: null, wake: false, wasRunning: false,
-    feedRestore: null, selectionRestore: null, warnKey: ''
+    feedRestore: null, selectionRestore: null, autoScanRestore: null, warnKey: ''
   };
   var cloudChain = Promise.resolve();
   var cloudLastCall = 0;
@@ -4369,6 +4630,7 @@ python trader.py --serve</div>
         if (!p.ref) p.ref = p.prevClose || q.price;
         p.price = q.price;
         p.ts = Date.now();
+        p.live = true;
         p.hist.push(q.price);
         if (p.hist.length > 160) p.hist.shift();
         C.acc.prices[code] = p;
@@ -4688,6 +4950,9 @@ python trader.py --serve</div>
     C.acc.profile = C.profile;
     C.acc.phase = 'running';
     if (dateKey() !== C.dayKey) cloudRollDay();
+    /* 🤖 클라우드에서도 장중에는 AI가 주기적으로 시장을 다시 본다 — 이미 받아 둔 시세 스냅샷만 재계산하므로
+       KIS 초당 2회 제한(560ms 큐)에 걸리지 않아 실주문 루프가 밀리지 않는다. */
+    autoScanStep(C.acc, 'live', { running: true });
     var sel = ensureSelection(C.acc);
     var codes = sel ? sel.picks.map(function (p) { return p.code; }) : [];
     C.holdings.forEach(function (h) { if (codes.indexOf(h.code) < 0) codes.push(h.code); });
@@ -4979,7 +5244,8 @@ python trader.py --serve</div>
         days: C.days, trades: C.trades.slice(0, 200), logs: C.logs.slice(-80),
         curve: C.curve.slice(-400), capital: C.capital, operating: C.operating,
         wasRunning: !!C.running, savedAt: Date.now(),
-        feed: C.acc ? C.acc.feed.slice(0, 60) : [], selection: C.acc ? C.acc.selection : null
+        feed: C.acc ? C.acc.feed.slice(0, 60) : [], selection: C.acc ? C.acc.selection : null,
+        autoScan: C.acc ? C.acc.autoScan : null
       }));
     } catch (e) { /* quota */ }
   }
@@ -4999,6 +5265,7 @@ python trader.py --serve</div>
       if (Array.isArray(d.curve)) CLOUD.curve = d.curve;
       if (Array.isArray(d.feed)) CLOUD.feedRestore = d.feed;
       if (d.selection) CLOUD.selectionRestore = d.selection;
+      if (d.autoScan) CLOUD.autoScanRestore = d.autoScan;
       CLOUD.wasRunning = !!d.wasRunning;
     } catch (e) { /* ignore */ }
   }
@@ -5007,6 +5274,7 @@ python trader.py --serve</div>
     CLOUD.acc = cloudAcc();
     if (CLOUD.feedRestore) CLOUD.acc.feed = CLOUD.feedRestore.slice();
     if (CLOUD.selectionRestore) CLOUD.acc.selection = CLOUD.selectionRestore;
+    if (CLOUD.autoScanRestore) CLOUD.acc.autoScan = CLOUD.autoScanRestore;
     if (CLOUD.curve.length) S._liveCurve = CLOUD.curve.map(function (p) { return { eq: p.eq, label: p.t }; });
     if (CLOUD.wasRunning) {
       CLOUD.wasRunning = false;
@@ -6299,6 +6567,7 @@ python trader.py --serve</div>
     cloud: CLOUD, cloudHealth: cloudHealth, cloudConnect: cloudConnect, cloudStatus: cloudStatus,
     cloudStart: cloudStart, cloudStop: cloudStop, cloudTick: cloudTick, cloudReport: cloudReport,
     cloudHandle: cloudHandle, workerCode: WORKER_CODE, relayUrl: relayUrl, isCloudMode: isCloudMode,
+    autoScan: { step: autoScanStep, rescan: autoRescan, meta: autoScanMeta, cadence: autoScanCadence, cfg: AUTOSCAN },
     syncPayload: syncPayload, renderDesk: renderDesk, setTab: setTab, probeBridge: probeBridge,
     liveCapOf: liveCapOf, setLiveCap: setLiveCap, liveRunningNow: liveRunningNow
   };
