@@ -2736,6 +2736,8 @@ async function pullOnly(silent){
   try{
     var r = await remoteState();
     if(r.state){ ST = mergeState(ST, r.state); saveLocal(true); }
+    applyStateSettings();
+    await pullGenesisKeys(!silent);
     SYNC.state = 'ok'; SYNC.at = new Date().toISOString(); CFG.lastSync = SYNC.at; saveCfg();
     render();
     if(!silent) toast(r.state ? '저장소 기록을 불러왔습니다.' : '저장소에 아직 기록이 없습니다. 저장하면 만들어집니다.', 'ok');
@@ -2769,7 +2771,10 @@ async function syncNow(silent){
   try{
     var r = await remoteState();
     if(r.state){ ST = mergeState(ST, r.state); saveLocal(true); }
+    applyStateSettings();
+    await pullGenesisKeys(true);
     await pushState();
+    await syncGenesisKeys(true);
     SYNC.state = 'ok'; SYNC.at = new Date().toISOString(); CFG.lastSync = SYNC.at; saveCfg();
     render();
     if(!silent) toast('폰·PC 기록을 맞췄습니다.', 'ok');
