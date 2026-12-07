@@ -1666,7 +1666,7 @@ function insSheet(id){
   DRAFT = { kind:'ins', id:id || null, photos:(r ? (r.photos || []).filter(function(p){ return ST.photos[p]; }).map(function(p){ return { id:p, data:ST.photos[p] }; }) : []) };
   var b = '<form class="form" id="insForm" autocomplete="off" onsubmit="return false">';
   b += '<div class="frow"><div class="field"><label for="ifInsurer">보험사 <span class="req">*</span></label><select id="ifInsurer">' + INSURERS.map(function(x){ return '<option' + ((r ? r.insurer : 'DB손해보험') === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>';
-  b += '<div class="field"><label for="ifProduct">상품명</label><input type="text" id="ifProduct" value="' + esc(r ? r.product : '') + '" placeholder="예: 프로미카다이렉트개인용"></div></div>';
+  b += '<div class="field"><label for="ifProduct">상품명</label><input type="text" id="ifProduct" value="' + esc(r ? r.product : '') + '" placeholder="예: 다이렉트 자동차보험"></div></div>';
   b += '<div class="frow"><div class="field"><label for="ifStart">가입 시작일 <span class="req">*</span></label><input type="date" id="ifStart" value="' + esc(r ? r.start : '') + '"></div>';
   b += '<div class="field"><label for="ifEnd">만기일 <span class="req">*</span></label><input type="date" id="ifEnd" value="' + esc(r ? r.end : '') + '"></div></div>';
   b += '<div class="frow"><div class="field"><label for="ifTotal">영수 보험료 (원)</label><input type="number" id="ifTotal" inputmode="numeric" min="0" step="10" value="' + (r && r.total ? r.total : '') + '" placeholder="예: 268240"></div>';
