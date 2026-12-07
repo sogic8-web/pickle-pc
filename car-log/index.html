@@ -168,6 +168,8 @@ h1,h2,h3,h4,p{margin:0}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
 @media (min-width:640px){.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
 @media (min-width:1040px){.stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (min-width:900px){.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.empty .btn{display:flex;max-width:320px;margin-left:auto;margin-right:auto}
 .stat{position:relative;padding:13px 13px 12px;border-radius:15px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow);min-width:0}
 .stat .lbl{font-size:11.5px;color:var(--sub);font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat .lbl svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;opacity:.8}
@@ -1163,7 +1165,7 @@ function viewFuel(){
   var h = '<div class="page-title"><div><h1>주유기록</h1><p>주유소·유종·금액을 남기면 연비와 회사별 통계가 자동으로 계산됩니다.</p></div>';
   h += '<div class="head-actions"><button class="btn primary" data-act="add-fuel">' + ic('plus') + '주유 기록</button></div></div>';
 
-  h += '<div class="stats">';
+  h += '<div class="stats four">';
   h += statCard('', '주유 건수', 'list', fmtNum(list.length), '건', list.length !== all.length ? '전체 ' + all.length + '건' : '기록 전체', null);
   h += statCard('fuel', '주유 합계', 'wallet', fmtNum(sum), '원', '평균 ' + (list.length ? fmtNum(sum / list.length) + '원/건' : '-'), null);
   h += statCard('', '주유량', 'drop', fmtNum(liters, 1), 'L', liters ? '평균 단가 ' + fmtNum(sum / liters) + '원/L' : '-', null);
@@ -1203,7 +1205,7 @@ function viewMaint(){
   h += '<div class="sec-head" style="margin-top:0"><h2>' + ic('wrench', 'ico') + '소모품 교체 주기</h2><span class="side num">현재 ' + fmtNum(currentOdo()) + ' km</span></div>';
   h += '<div class="card pad">' + consHtml(consumables()) + '</div>';
 
-  h += '<div class="stats" style="margin-top:14px">';
+  h += '<div class="stats four" style="margin-top:14px">';
   h += statCard('', '정비 건수', 'list', fmtNum(list.length), '건', list.length !== all.length ? '전체 ' + all.length + '건' : '기록 전체', null);
   h += statCard('maint', '정비 합계', 'wallet', fmtNum(sum), '원', list.length ? '평균 ' + fmtNum(sum / list.length) + '원/건' : '-', null);
   h += statCard('', '마지막 정비', 'calendar', all.length ? fmtDate(all[0].date) : '-', '', all.length ? all[0].category : '기록 없음', null);
