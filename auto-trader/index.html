@@ -1707,10 +1707,23 @@ python trader.py --serve</div>
      마커를 남겨 이후 사용자가 직접 고른 값은 건드리지 않는다. */
   var LS_MIG = 'kisTrader.migrations.v1';
   var MIG_TRADE4 = 'trade4-20261207';
-  function migrateTradeSettings(src) {
-    var done = {};
-    try { done = JSON.parse(localStorage.getItem(LS_MIG) || '{}') || {}; } catch (e) { done = {}; }
-    if (done[MIG_TRADE4]) return false;
+  function migDone() {
+    try { return JSON.parse(localStorage.getItem(LS_MIG) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function migMark() {
+    var done = migDone(); done[MIG_TRADE4] = 1;
+    try { localStorage.setItem(LS_MIG, JSON.stringify(done)); } catch (e) { /* quota */ }
+  }
+  /* 저장소(state.json)에도 '이미 새 기준으로 정리했다'는 표시를 남긴다 — 폰과 PC가
+     서로 옛 값을 되살리지 않도록, 마이그레이션 여부를 기기가 아니라 저장소 기준으로 본다. */
+  function migState() {
+    var o = {};
+    if (migDone()[MIG_TRADE4]) o[MIG_TRADE4] = 1;
+    return o;
+  }
+  function migrateTradeSettings(src, remoteMarked) {
+    if (src === 'local' && migDone()[MIG_TRADE4]) return false;
+    if (src === 'remote' && remoteMarked) { migMark(); return false; }
     var changed = 0;
     var sf = S.profiles && S.profiles.safe;
     if (sf && sf.settings && Number(sf.settings.hard) === 2) { sf.settings.hard = PROFILES.safe.settings.hard; changed++; }
@@ -1718,10 +1731,7 @@ python trader.py --serve</div>
     if (ag && ag.entry && Number(ag.entry.chase) === 15) { ag.entry.chase = PROFILES.aggressive.entry.chase; changed++; }
     /* 이 기기 설정만 보고 판단한 경우(변경 0건)에는 마커를 찍지 않아
        동기화로 옛 값이 나중에 들어와도 한 번은 고쳐진다. */
-    if (changed || src === 'remote') {
-      done[MIG_TRADE4] = 1;
-      try { localStorage.setItem(LS_MIG, JSON.stringify(done)); } catch (e) { /* quota */ }
-    }
+    if (changed || src === 'remote') migMark();
     return changed > 0;
   }
   function saveProfilesOnly() {
@@ -6887,6 +6897,7 @@ python trader.py --serve</div>
         active: S.liveProfile
       },
       profiles: pack,
+      mig: migState(),
       paper: paper
     };
   }
@@ -6942,7 +6953,8 @@ python trader.py --serve</div>
       relay: (data.relay && typeof data.relay === 'object') ? { mode: data.relay.mode === 'cloud' ? 'cloud' : 'bridge', url: String(data.relay.url || '') } : null,
       lock: data.lock && data.lock.hash && data.lock.salt ? { salt: String(data.lock.salt), hash: String(data.lock.hash), setAt: Number(data.lock.setAt) || 0 } : null,
       live: (data.live && typeof data.live === 'object' && data.live.capitals && typeof data.live.capitals === 'object')
-        ? { capitals: data.live.capitals, snapshots: (data.live.snapshots && typeof data.live.snapshots === 'object') ? data.live.snapshots : null } : null
+        ? { capitals: data.live.capitals, snapshots: (data.live.snapshots && typeof data.live.snapshots === 'object') ? data.live.snapshots : null } : null,
+      mig: (data.mig && typeof data.mig === 'object') ? data.mig : null
     };
   }
 
@@ -6959,7 +6971,7 @@ python trader.py --serve</div>
           if (saved.criteria) S.profiles[k].criteria = Object.assign(S.profiles[k].criteria, saved.criteria);
           if (saved.entry) S.profiles[k].entry = Object.assign(S.profiles[k].entry, saved.entry);
         });
-        migChanged = migrateTradeSettings('remote');
+        migChanged = migrateTradeSettings('remote', !!(remote.mig && remote.mig[MIG_TRADE4]));
       }
       if (PROFILE_ORDER.indexOf(remote.active.paper) >= 0) S.paperProfile = remote.active.paper;
       /* 실전 성향별 운영금액 — 다른 기기에서 바꾼 금액을 이 기기에도 맞춘다. */
@@ -7017,8 +7029,7 @@ python trader.py --serve</div>
     } finally {
       applyingRemote = false;
     }
-    /* 마이그레이션으로 바뀌었으면 이 기기 값이 저장소에도 남게 한다. */
-    if (migChanged) markDirty();
+    return migChanged;
   }
 
   /* ---- 상태 표시 ---- */
@@ -7116,7 +7127,7 @@ python trader.py --serve</div>
       var rTs = remote.updatedAt || 0;
       var lTs = sync.updatedAt || 0;
       if (opts.force || !lTs || rTs > lTs + 800) {
-        applyRemoteState(remote);
+        var migrated = applyRemoteState(remote);
         sync.updatedAt = rTs || Date.now();
         sync.lastSyncAt = Date.now();
         sync.lastPushAt = rTs;
@@ -7124,7 +7135,8 @@ python trader.py --serve</div>
         sync.hash = hashStr(stateFingerprint(syncPayload()));
         saveSyncMeta();
         setSyncStatus('synced');
-        res = { ok: true, applied: true, updatedAt: rTs };
+        /* 설정 마이그레이션으로 값이 바뀌었으면 정리된 값을 저장소에도 올린다. */
+        res = { ok: true, applied: true, migrated: !!migrated, updatedAt: rTs };
       } else {
         sync.lastSyncAt = Date.now();
         saveSyncMeta();
@@ -7215,7 +7227,11 @@ python trader.py --serve</div>
         if (res && res.error) toast('⚠️ ' + res.error, 'warn');
         return;
       }
-      if (res.applied) { toast('☁️ 다른 기기의 최신 기록을 불러왔습니다'); return; }
+      if (res.applied) {
+        toast('☁️ 다른 기기의 최신 기록을 불러왔습니다');
+        if (res.migrated) return pushRemote({ force: true });
+        return;
+      }
       return pushRemote({}).then(function (p) {
         if (p && p.pushed) toast('☁️ 폰·태블릿 저장소에 저장했습니다');
         else if (p && p.skipped) toast('☁️ 이미 최신 상태입니다 · ' + timeAgo(sync.lastSyncAt));
@@ -7303,6 +7319,7 @@ python trader.py --serve</div>
     pullRemote({}).then(function (res) {
       if (res && res.applied) {
         toast('☁️ 다른 기기의 최신 가상매매 기록을 불러왔습니다');
+        if (res.migrated) pushRemote({ force: true });
       } else if (res && res.empty) {
         /* 저장소에 아직 기록이 없으면 이 기기 기록을 첫 기록으로 올린다 */
         pushRemote({ force: true });
