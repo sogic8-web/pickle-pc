@@ -1621,7 +1621,7 @@ python trader.py --serve</div>
       key: 'safe', label: '안전형', emoji: '🛡️', tag: '우량주 중심 · 방어적 수익',
       entryName: '우량주 추세 매수',
       desc: '재무가 튼튼한 우량주만, 추세를 확인하고 눌림목에서 분할 매수합니다.',
-      settings: { capital: 10000000, posPct: 20, maxPos: 5, tp: 10, tpPart: 50, trail: 7, hard: 6, daily: 2.5, fee: 0.015, tickSec: 5 },
+      settings: { capital: 10000000, posPct: 20, maxPos: 5, tp: 10, tpPart: 50, trail: 7, hard: 3, daily: 2.5, fee: 0.015, tickSec: 5 },
       criteria: { maxDebt: 150, minCur: 110, minIcr: 3, requireOp: true, excludeFin: false },
       entry: { rsiLow: 35, rsiHigh: 62, chase: 6, requireTrend: true, marketHalt: -1.0, dayDrop: -3.0, volBonus: 0, volMin: 33, baseNeed: 3 }
     },
@@ -1631,9 +1631,13 @@ python trader.py --serve</div>
       desc: '변동성이 큰 종목의 단기 돌파·과매도 반등을 넓게 잡아 큰 수익을 노립니다.',
       settings: { capital: 10000000, posPct: 25, maxPos: 4, tp: 18, tpPart: 50, trail: 11, hard: 10, daily: 5, fee: 0.015, tickSec: 5 },
       criteria: { maxDebt: 250, minCur: 70, minIcr: 0.5, requireOp: false, excludeFin: false },
-      entry: { rsiLow: 25, rsiHigh: 72, chase: 15, requireTrend: false, marketHalt: -2.5, dayDrop: -5.0, volBonus: 1, volMin: 33, baseNeed: 2 }
+      entry: { rsiLow: 25, rsiHigh: 72, chase: 7, requireTrend: false, marketHalt: -2.5, dayDrop: -5.0, volBonus: 1, volMin: 33, baseNeed: 2 }
     }
   };
+  /* 국내 주식 매도 비용 — 위탁 수수료 0.015%(편도)에 증권거래세·농특세 약 0.185%를 더해
+     한 바퀴(매수+매도)에 약 0.215%가 든다. 트레일링 익절 바닥선과 실현손익 계산에 같이 쓴다. */
+  var KR_SELL_TAX_PCT = 0.185;
+  var TRAIL_MIN_PROFIT_PCT = 1.0;
   var PROFILE_ORDER = ['safe', 'aggressive'];
   function profOf(p) { return PROFILES[p] || PROFILES.safe; }
   function profOf(acc) { return PROFILES[(acc && acc.profile) || (typeof acc === 'string' ? acc : 'safe')] || PROFILES.safe; }
@@ -1696,6 +1700,38 @@ python trader.py --serve</div>
   function profSettings(p) { return (S.profiles && S.profiles[p] ? S.profiles[p] : defaultProfiles()[p] || PROFILES[p]).settings; }
   function profCriteria(p) { return (S.profiles && S.profiles[p] ? S.profiles[p] : defaultProfiles()[p] || PROFILES[p]).criteria; }
   function profEntry(p) { return (S.profiles && S.profiles[p] ? S.profiles[p] : defaultProfiles()[p] || PROFILES[p]).entry; }
+
+  /* ---------------- 설정 마이그레이션 ----------------
+     2026-12-07 거래 기준 4가지 개선분. 저장된(또는 동기화로 받은) 옛 값을 새 기준으로
+     한 번만 옮긴다 — · 안전형 하드 손절 -2% → -3% · 위험형 추격 매수 +15% → +7%
+     마커를 남겨 이후 사용자가 직접 고른 값은 건드리지 않는다. */
+  var LS_MIG = 'kisTrader.migrations.v1';
+  var MIG_TRADE4 = 'trade4-20261207';
+  function migrateTradeSettings(src) {
+    var done = {};
+    try { done = JSON.parse(localStorage.getItem(LS_MIG) || '{}') || {}; } catch (e) { done = {}; }
+    if (done[MIG_TRADE4]) return false;
+    var changed = 0;
+    var sf = S.profiles && S.profiles.safe;
+    if (sf && sf.settings && Number(sf.settings.hard) === 2) { sf.settings.hard = PROFILES.safe.settings.hard; changed++; }
+    var ag = S.profiles && S.profiles.aggressive;
+    if (ag && ag.entry && Number(ag.entry.chase) === 15) { ag.entry.chase = PROFILES.aggressive.entry.chase; changed++; }
+    /* 이 기기 설정만 보고 판단한 경우(변경 0건)에는 마커를 찍지 않아
+       동기화로 옛 값이 나중에 들어와도 한 번은 고쳐진다. */
+    if (changed || src === 'remote') {
+      done[MIG_TRADE4] = 1;
+      try { localStorage.setItem(LS_MIG, JSON.stringify(done)); } catch (e) { /* quota */ }
+    }
+    return changed > 0;
+  }
+  function saveProfilesOnly() {
+    try {
+      var pack = {};
+      PROFILE_ORDER.forEach(function (k) { pack[k] = S.profiles[k]; });
+      pack.active = { paper: S.paperProfile, live: S.liveProfile };
+      localStorage.setItem(LS_PROF, JSON.stringify(pack));
+    } catch (e) { /* quota */ }
+  }
 
   /* ---------------- 실전 운영금액 (성향별) ----------------
      실전매매 운영금액은 🛡️ 안전형·🔥 위험형 각각 따로 저장한다(S.account.liveCapitals).
@@ -1812,6 +1848,7 @@ python trader.py --serve</div>
         if (PROFILE_ORDER.indexOf(act.paper) >= 0) S.paperProfile = act.paper;
         if (PROFILE_ORDER.indexOf(act.live) >= 0) S.liveProfile = act.live;
       }
+      if (migrateTradeSettings('local')) saveProfilesOnly();
       var a = JSON.parse(localStorage.getItem(LS_ACC) || 'null');
       if (a && typeof a === 'object') S.account = Object.assign(S.account, a);
       ensureLiveCapitals();
@@ -2923,10 +2960,13 @@ python trader.py --serve</div>
     qty = Math.min(qty, pos.qty);
     if (qty < 1) return 0;
     var gross = qty * price;
-    var proceeds = gross * (1 - cfg.fee / 100);
+    /* 매도 비용 = 위탁 수수료 + 증권거래세 · 매수 때 낸 수수료까지 실현손익에 반영한다. */
+    var sellCost = gross * (cfg.fee + KR_SELL_TAX_PCT) / 100;
+    var buyFee = pos.avg * qty * cfg.fee / 100;
+    var proceeds = gross - sellCost;
     acc.cash += proceeds;
     acc.daySell += gross;
-    var pnl = (price - pos.avg) * qty - gross * cfg.fee / 100;
+    var pnl = (price - pos.avg) * qty - sellCost - buyFee;
     var pnlPct = (price / pos.avg - 1) * 100;
     acc.stats.realized += pnl;
     acc.stats.sells += 1;
@@ -2976,7 +3016,7 @@ python trader.py --serve</div>
         pos.tpDone = true;
         continue;
       }
-      if (drawdown >= cfg.trail && retPct > 0.5) {
+      if (drawdown >= cfg.trail && retPct > TRAIL_MIN_PROFIT_PCT) {
         doSell(acc, pos, price, pos.qty, '트레일링', '고점 ' + fmt(price / (1 - drawdown / 100)) + '원 대비 ' + fmt2(drawdown) + '% 하락 — 이익 보호 매도');
         continue;
       }
@@ -3061,7 +3101,7 @@ python trader.py --serve</div>
     }
     cands.sort(function (a, b) { return b.score - a.score; });
     var bought = 0;
-    var need = en.baseNeed - (acc.positions.length === 0 && en.requireTrend ? 1 : 0);   // 첫 진입은 조금 더 관대하게
+    var need = en.baseNeed;
     for (i = 0; i < cands.length && slots > 0; i++) {
       var c = cands[i];
       if (c.score < need) break;
@@ -5316,8 +5356,11 @@ python trader.py --serve</div>
     var avg = own.avg || h.avg_price || price;
     var name = own.name || h.name || cloudName(code, E);
     qty = Math.max(1, Math.min(Math.round(qty), own.qty || h.qty || 1));
-    var fee = price * qty * 0.00015;
-    var pnl = (price - avg) * qty - fee;
+    /* 실현손익은 실제 계좌처럼 매수·매도 수수료와 증권거래세를 모두 뺀 값으로 남긴다. */
+    var feePct = (Number(profSettings(E.profile).fee) || 0.015) / 100;
+    var sellCost = price * qty * (feePct + KR_SELL_TAX_PCT / 100);
+    var buyFee = avg * qty * feePct;
+    var pnl = (price - avg) * qty - sellCost - buyFee;
     var pctv = avg ? (price / avg - 1) * 100 : 0;
     E.pending[code] = { side: 'sell', qty: qty, at: Date.now(), price: price, session: (mkt && mkt.session) || 'REGULAR' };
     return cloudOrder('sell', code, qty, price, mkt).then(function (j) {
@@ -5426,7 +5469,7 @@ python trader.py --serve</div>
         E.tpDone[code] = true;
         return;
       }
-      if (dd >= cfg.trail && ret > 0.5) {
+      if (dd >= cfg.trail && ret > TRAIL_MIN_PROFIT_PCT) {
         cloudSell(E, h, price, o.qty, '트레일링', '고점 ' + fmt(peak) + '원 대비 ' + fmt2(dd) + '% 하락 — 이익 보호 매도', mkt);
       }
     });
@@ -5467,7 +5510,7 @@ python trader.py --serve</div>
     var sel = ensureSelection(engineAcc(E));
     E.selection = E.acc.selection;
     if (!sel) return;
-    var need = en.baseNeed - (ownCount === 0 && en.requireTrend ? 1 : 0);
+    var need = en.baseNeed;
     sel.picks.forEach(function (pick, pi) {
       if (slots <= 0) return;
       if (cloudOwned(E, pick.code) || cloudOwnedByOther(E, pick.code) || cloudLongLock(E, pick.code)) return;
@@ -6906,6 +6949,7 @@ python trader.py --serve</div>
   /* ---- 원격 → 이 기기 (기존 localStorage 구조를 그대로 쓴다) ---- */
   function applyRemoteState(remote) {
     applyingRemote = true;
+    var migChanged = false;
     try {
       if (remote.profiles) {
         PROFILE_ORDER.forEach(function (k) {
@@ -6915,6 +6959,7 @@ python trader.py --serve</div>
           if (saved.criteria) S.profiles[k].criteria = Object.assign(S.profiles[k].criteria, saved.criteria);
           if (saved.entry) S.profiles[k].entry = Object.assign(S.profiles[k].entry, saved.entry);
         });
+        migChanged = migrateTradeSettings('remote');
       }
       if (PROFILE_ORDER.indexOf(remote.active.paper) >= 0) S.paperProfile = remote.active.paper;
       /* 실전 성향별 운영금액 — 다른 기기에서 바꾼 금액을 이 기기에도 맞춘다. */
@@ -6972,6 +7017,8 @@ python trader.py --serve</div>
     } finally {
       applyingRemote = false;
     }
+    /* 마이그레이션으로 바뀌었으면 이 기기 값이 저장소에도 남게 한다. */
+    if (migChanged) markDirty();
   }
 
   /* ---- 상태 표시 ---- */
@@ -7605,14 +7652,15 @@ python trader.py --serve</div>
     cloud: CLOUD, cloudHealth: cloudHealth, cloudConnect: cloudConnect, cloudStatus: cloudStatus,
     cloudStart: cloudStart, cloudStop: cloudStop, cloudPause: cloudPause, cloudResume: cloudResume,
     cloudTick: cloudTick, cloudReport: cloudReport, cloudEng: cloudEng, cloudActive: cloudActive,
-    cloudBuy: cloudBuy, cloudSell: cloudSell,
+    cloudBuy: cloudBuy, cloudSell: cloudSell, cloudDecide: cloudDecide,
     cloudSave: cloudSave, restoreLiveEngines: restoreLiveEngines,
     cloudHandle: cloudHandle, workerCode: WORKER_CODE, relayUrl: relayUrl, isCloudMode: isCloudMode,
     autoScan: { step: autoScanStep, rescan: autoRescan, meta: autoScanMeta, cadence: autoScanCadence, cfg: AUTOSCAN },
     syncPayload: syncPayload, renderDesk: renderDesk, setTab: setTab, probeBridge: probeBridge,
     liveCapOf: liveCapOf, setLiveCap: setLiveCap, liveRunningNow: liveRunningNow,
     snapLive: snapLive, snapRows: snapDailyRows, snapMonths: snapMonthlyRows, snapSet: snapSave,
-    livePhaseNow: livePhaseNow, renderAccounts: renderAccounts
+    livePhaseNow: livePhaseNow, renderAccounts: renderAccounts,
+    profSettings: profSettings, profEntry: profEntry, doSell: doSell, migrateTradeSettings: migrateTradeSettings
   };
 
   init();
