@@ -2206,8 +2206,9 @@ function genRedirectUrl(){
   return o + base;
 }
 function genRedirectHost(){
-  var hst = String(location.hostname || '');
-  return hst || 'sogic8-web.github.io';
+  var o = String(location.origin || '');
+  if(!o || o === 'null') o = 'https://sogic8-web.github.io';
+  return o;
 }
 function genErrText(code){
   return GEN_ERR[String(code)] || ('제네시스 API 오류 ' + code);
