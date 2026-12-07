@@ -367,6 +367,36 @@ h1,h2,h3,h4,p{margin:0}
   .head-actions{width:100%}
   .head-actions .btn{flex:1 1 auto}
 }
+
+/* ---------------- 제네시스 공식 연동 ---------------- */
+.gen-card{margin-top:12px;padding:14px 15px}
+.gen-head{display:flex;align-items:center;gap:8px;min-width:0}
+#genSettings{scroll-margin-top:78px}
+.gen-badge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:750;color:var(--navy);letter-spacing:.02em;min-width:0}
+.gen-badge svg{width:15px;height:15px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.gen-pill{margin-left:auto;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;background:#eef2f7;color:var(--sub);flex:0 0 auto}
+.gen-pill.on{background:var(--ok-soft);color:#0a7d5d}
+.gen-pill.err{background:var(--danger-soft);color:#a53232}
+.gen-pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.gen-body{margin-top:8px;font-size:12.5px;color:var(--ink2);line-height:1.55}
+.gen-body b{color:var(--ink);font-weight:750}
+.gen-meta{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:6px;font-size:11.5px;color:var(--sub);word-break:break-word}
+.gen-acts{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.gen-acts .btn{flex:0 0 auto}
+.gen-url{display:flex;align-items:center;gap:6px;background:#f7f9fc;border:1px solid var(--line2);border-radius:10px;padding:7px 8px;min-width:0}
+.gen-url .lb{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--sub)}
+.gen-url code{flex:1 1 auto;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gen-url .btn{flex:0 0 auto}
+.gen-step{display:flex;gap:9px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.gen-step:last-of-type{border-bottom:0}
+.gen-step .n{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;margin-top:1px}
+.gen-step .t{font-size:12.5px;font-weight:750;color:var(--ink);line-height:1.4}
+.gen-step .d{font-size:11.5px;color:var(--sub);line-height:1.55;margin-top:3px;word-break:break-word}
+.gen-step .d code{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;background:#f1f4f9;border-radius:5px;padding:1px 4px;word-break:break-all}
+@media (max-width:600px){
+  .gen-acts .btn{width:100%;flex:1 1 100%}
+  .gen-url .lb{display:none}
+}
 </style>
 </head>
 <body>
@@ -418,6 +448,106 @@ h1,h2,h3,h4,p{margin:0}
 <input type="file" id="pickImage" accept="image/*" hidden>
 <input type="file" id="pickJson" accept="application/json,.json" hidden>
 
+<script type="text/plain" id="genWorkerSrc">
+// Pickle 클라우드 중계기 (Cloudflare Worker) · KIS + 제네시스 통합본
+// - 한국투자증권 Open API : /live/... , /paper/...
+// - 제네시스 디벨로퍼스      : /genesis/accounts|dev|prd/... , /genesis/agree
+// 받은 요청을 정해진 주소로 그대로 전달만 하며, 어떤 키도 저장하지 않습니다.
+// Settings → Runtime → Compatibility date 가 2024-09-02 이후면 8081 포트도 호출됩니다.
+
+const HOSTS = {
+  live:  'https://openapi.koreainvestment.com:9443',
+  paper: 'https://openapivts.koreainvestment.com:29443',
+};
+
+const GEN = {
+  accounts: 'https://accounts.genesis.com',
+  dev: 'https://dev-kr-ccapi.genesis.com:8081',
+  prd: 'https://prd.kr-ccapi.genesis.com',
+};
+
+const PASS = ['content-type', 'authorization', 'appkey', 'appsecret', 'tr_id', 'custtype', 'hashkey'];
+
+function cors(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin || '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'content-type, authorization, appkey, appsecret, tr_id, custtype, hashkey',
+    'Access-Control-Max-Age': '86400',
+  };
+}
+
+function json(body, status, origin) {
+  return new Response(JSON.stringify(body), {
+    status: status || 200,
+    headers: Object.assign(cors(origin), { 'content-type': 'application/json; charset=utf-8' }),
+  });
+}
+
+export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+    const origin = request.headers.get('Origin') || '*';
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
+    if (url.pathname === '/' || url.pathname === '/health') {
+      return json({ ok: true, service: 'pickle-relay', hosts: Object.keys(HOSTS), genesis: Object.keys(GEN), version: 'relay-2' }, 200, origin);
+    }
+
+    // 1) 한국투자증권
+    const k = url.pathname.match(/^\/(live|paper)(\/.*)$/);
+    if (k) return proxy(HOSTS[k[1]] + k[2] + url.search, request, origin);
+
+    // 2) 제네시스 개인정보 제공 동의 페이지 주소만 회수 (302 Location)
+    if (url.pathname === '/genesis/agree') {
+      const token = url.searchParams.get('token') || '';
+      const state = url.searchParams.get('state') || '';
+      const hostKey = url.searchParams.get('host') === 'prd' ? 'prd' : 'dev';
+      const target = GEN[hostKey] + '/api/v1/car-service/terms/agreement';
+      let res = await fetch(target + '?token=' + encodeURIComponent(token) + '&state=' + encodeURIComponent(state), {
+        method: 'GET',
+        headers: { authorization: 'Bearer ' + token },
+        redirect: 'manual',
+      });
+      if (!(res.status >= 300 && res.status < 400)) {
+        res = await fetch(target, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: 'token=' + encodeURIComponent('Bearer ' + token) + '&state=' + encodeURIComponent(state),
+          redirect: 'manual',
+        });
+      }
+      const location = res.headers.get('location') || '';
+      return json({ ok: !!location, status: res.status, location: location, host: hostKey }, 200, origin);
+    }
+
+    // 3) 제네시스 계정·차량 데이터
+    const g = url.pathname.match(/^\/genesis\/(accounts|dev|prd)(\/.*)$/);
+    if (g) return proxy(GEN[g[1]] + g[2] + url.search, request, origin);
+
+    return json({ ok: false, error: 'use /live/... /paper/... /genesis/{accounts|dev|prd}/...' }, 404, origin);
+  },
+};
+
+async function proxy(target, request, origin) {
+  const headers = new Headers();
+  for (const name of PASS) {
+    const v = request.headers.get(name);
+    if (v) headers.set(name, v);
+  }
+  const init = { method: request.method, headers };
+  if (request.method !== 'GET' && request.method !== 'HEAD') init.body = await request.text();
+  let res;
+  try {
+    res = await fetch(target, init);
+  } catch (e) {
+    return json({ ok: false, error: 'relay fetch failed: ' + e.message, target }, 502, origin);
+  }
+  const out = new Headers(cors(origin));
+  out.set('content-type', res.headers.get('content-type') || 'application/json; charset=utf-8');
+  return new Response(res.body, { status: res.status, headers: out });
+}
+</script>
+
 <script>
 'use strict';
 /* =========================================================================
@@ -426,7 +556,7 @@ h1,h2,h3,h4,p{margin:0}
    - MY GENESIS 캡처 AI 인식(km), 사진 첨부(압축), 비공개 저장소 동기화
    ========================================================================= */
 
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 var LS_DATA = 'pickleCarLog.v1.data';
 var LS_CFG  = 'pickleCarLog.v1.cfg';
 var TOKEN_KEY = 'picklePc.token.v1';
@@ -957,6 +1087,7 @@ function viewDash(){
   h += '<button class="btn gold ocr" data-act="ocr" data-target="vehicle">' + ic('camera') + '<span>제네시스 앱 캡처로 <span class="em">km 자동 입력</span></span></button>';
   h += '<button class="btn ghost" data-act="edit-vehicle">' + ic('edit') + '차량 정보</button>';
   h += '</div></div></section>';
+  h += genCardHtml();
 
   /* period */
   h += '<section class="card period">';
@@ -2009,6 +2140,452 @@ function applyOcr(){
 function ocrAttachOn(){ var c = $('#ocrAttach'); return !!(c && c.checked); }
 
 /* =========================================================================
+   제네시스 디벨로퍼스 공식 연동 (OAuth 2.0 · 차량 데이터 API)
+   -------------------------------------------------------------------------
+   · 공식 규격: developers.genesis.com/web/v1/genesis/guide_api
+     - 로그인: https://accounts.genesis.com/api/authorize/ccsp/oauth?client_id&host&state
+     - 토큰  : POST https://accounts.genesis.com/api/account/ccsp/user/oauth2/token
+               (Basic client_id:client_secret, grant_type=authorization_code|refresh_token)
+     - 차량  : GET /api/v1/car/profile/carlist                    → cars[].carId
+     - 주행  : GET /api/v1/car/status/{carId}/odometer            → odometers[].value
+     - 가능  : GET /api/v1/car/status/{carId}/dte                 → value
+     - 동의  : /api/v1/car-service/terms/agreement
+   · 브라우저는 제네시스 서버 CORS를 통과하지 못하므로 Cloudflare Worker 중계기를 거칩니다.
+   · Client Secret·토큰은 이 기기 localStorage(pickleCarLog.v1.cfg)에만 저장됩니다.
+   ========================================================================= */
+var GEN_ACCOUNTS_URL = 'https://accounts.genesis.com';
+var GEN_RELAY_DEFAULT = 'https://kis-relay.sogic8.workers.dev';
+var GEN_HOSTS = { dev:'https://dev-kr-ccapi.genesis.com:8081', prd:'https://prd.kr-ccapi.genesis.com' };
+var GEN_ERR = {
+  '4002':'요청 값이 올바르지 않습니다',
+  '4011':'인증 헤더가 올바르지 않습니다',
+  '4012':'세션이 만료되었습니다',
+  '4014':'프로젝트에 서비스 약관이 등록되지 않았습니다 (developers@genesis.com 문의)',
+  '4016':'Client 인증 값이 올바르지 않습니다',
+  '4043':'제네시스 커넥티드 서비스 미가입 계정입니다',
+  '4045':'데이터가 없습니다 (장기 미운행 또는 단말 전송 오류)',
+  '4046':'연동된 차량이 없습니다 (콘솔 → 내 차량 등록 필요)',
+  '4120':'선 호출이 필요한 API가 있습니다 (개인정보 제공 동의)',
+  '5005':'개인정보 제3자 제공에 동의해야 데이터를 받을 수 있습니다',
+  '5006':'API 호출 권한이 없습니다',
+  '5007':'등록된 서비스가 아닙니다',
+  '5008':'서비스 정보가 올바르지 않습니다',
+  '5032':'데이터 조회가 지원되지 않는 차량입니다',
+  '5041':'제네시스 서버 응답이 지연되고 있습니다'
+};
+function genCfg(create){
+  if(!CFG.gen || typeof CFG.gen !== 'object'){ if(!create) return null; CFG.gen = {}; }
+  var g = CFG.gen;
+  g.clientId = String(g.clientId || '').trim();
+  g.clientSecret = String(g.clientSecret || '').trim();
+  g.relay = String(g.relay || '').trim();
+  g.host = g.host === 'prd' ? 'prd' : 'dev';
+  g.auto = g.auto !== false;
+  g.accessToken = String(g.accessToken || '');
+  g.refreshToken = String(g.refreshToken || '');
+  g.tokenExp = +g.tokenExp || 0;
+  g.carId = String(g.carId || '');
+  g.carName = String(g.carName || '');
+  g.state = String(g.state || '');
+  g.lastErr = String(g.lastErr || '');
+  g.lastErrCode = String(g.lastErrCode || '');
+  return g;
+}
+function genConnected(){ var g = genCfg(); return !!(g && (g.accessToken || g.refreshToken)); }
+function genRelay(){
+  var g = genCfg(true);
+  return String(g.relay || GEN_RELAY_DEFAULT).trim().replace(/\/+$/, '');
+}
+function genRedirectUrl(){
+  var p = String(location.pathname || '');
+  var i = p.indexOf('/car-log');
+  var base = i >= 0 ? p.slice(0, i + '/car-log'.length) + '/' : '/pickle-pc/car-log/';
+  var o = String(location.origin || '');
+  if(!o || o === 'null') o = 'https://sogic8-web.github.io';
+  return o + base;
+}
+function genRedirectHost(){
+  var hst = String(location.hostname || '');
+  return hst || 'sogic8-web.github.io';
+}
+function genErrText(code){
+  return GEN_ERR[String(code)] || ('제네시스 API 오류 ' + code);
+}
+function genTime(iso){
+  if(!iso) return '';
+  try{
+    var d = new Date(iso);
+    return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }catch(e){ return String(iso).slice(0, 16); }
+}
+function copyText(txt, okMsg){
+  function fb(){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+      document.body.removeChild(ta);
+      toast(okMsg || '복사했습니다.', 'ok', 3600);
+    }catch(e){ toast('복사하지 못했습니다. 길게 눌러 직접 복사해 주세요.', 'err'); }
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ toast(okMsg || '복사했습니다.', 'ok', 3600); }).catch(fb);
+  }else fb();
+}
+function workerCode(){
+  var el = document.getElementById('genWorkerSrc');
+  return el ? String(el.textContent || '').replace(/^\s+|\s+$/g, '') : '';
+}
+
+/* ---------- 대시보드 카드 ---------- */
+function genCardHtml(){
+  var g = genCfg();
+  var on = !!(g && (g.accessToken || g.refreshToken));
+  var h = '<section class="card gen-card">';
+  h += '<div class="gen-head"><span class="gen-badge">' + ic('cloud') + '제네시스 공식 연동</span>';
+  h += '<span class="gen-pill ' + (on ? (g.lastErr ? 'err' : 'on') : '') + '"><span class="dot"></span>' + (on ? (g.lastErr ? '확인 필요' : '연결됨') : '미연결') + '</span></div>';
+  if(on){
+    h += '<div class="gen-body"><b>' + esc(g.carName || '내 차량') + '</b> — 시동을 끌 때마다 올라온 누적주행거리·주행가능거리를 그대로 받아옵니다.</div>';
+    h += '<div class="gen-meta"><span>최근 ' + (g.lastSync ? esc(genTime(g.lastSync)) : '없음') + '</span>' + (g.lastErr ? '<span style="color:#a53232">' + esc(g.lastErr) + '</span>' : '') + '</div>';
+  }else{
+    h += '<div class="gen-body">제네시스 디벨로퍼스와 연결하면 앱 캡처 없이 <b>주행거리·주행가능거리</b>를 자동으로 받아옵니다. 앱 캡처 인식은 그대로 쓸 수 있습니다.</div>';
+  }
+  h += '<div class="gen-acts">';
+  var needAgree = on && (g.lastErrCode === '5005' || g.lastErrCode === '4120');
+  if(needAgree) h += '<button class="btn primary sm" data-act="gen-agree">' + ic('check') + '동의 페이지 열기</button>';
+  if(on) h += '<button class="btn ' + (needAgree ? 'white' : 'primary') + ' sm" id="genPullBtn" data-act="gen-pull">' + ic('refresh') + '지금 주행거리 가져오기</button>';
+  h += '<button class="btn ' + (on ? 'soft' : 'primary') + ' sm" data-act="gen-open">' + ic('key') + (on ? '연동 설정' : '제네시스 연동 설정') + '</button>';
+  h += '</div></section>';
+  return h;
+}
+
+/* ---------- 안내 시트 ---------- */
+function genesisSheet(){
+  var g = genCfg(true);
+  var redirect = genRedirectUrl();
+  var h = '';
+  h += '<div class="banner" style="margin-bottom:10px">' + ic('info') + '<div><b>제네시스 디벨로퍼스 연동은 한 번만 설정하면 됩니다.</b><br>아래 6단계를 순서대로 하면 시동을 끌 때마다 주행거리가 자동으로 들어옵니다.</div></div>';
+  h += '<div class="gen-step"><span class="n">1</span><div><div class="t">디벨로퍼스 가입 · 프로젝트 만들기</div><div class="d">developers.genesis.com → 회원가입 → 서비스 콘솔 → 개발 프로젝트 생성. 여기서 <b>Client ID</b>와 <b>Client Secret</b>이 발급됩니다.</div></div></div>';
+  h += '<div class="gen-step"><span class="n">2</span><div><div class="t">Redirect URL 등록</div><div class="d">콘솔 → 설정에서 <b>계정 API Redirect URL</b>과 <b>데이터 API Redirect URL</b> 모두 아래 주소로 넣습니다.<br><code>' + esc(redirect) + '</code><br>host 값은 <code>' + esc(genRedirectHost()) + '</code> 입니다.<div class="btn-row" style="margin-top:5px"><button class="btn white sm" data-act="gen-copy-redirect">' + ic('check') + '주소 복사</button></div></div></div></div>';
+  h += '<div class="gen-step"><span class="n">3</span><div><div class="t">내 차량 등록(활성화)</div><div class="d">콘솔 → 내 차량 등록에서 본인 명의 커넥티드 계약 차량(GV80 · 142구3169)을 활성화합니다. 활성화한 차량만 API로 조회됩니다.</div></div></div>';
+  h += '<div class="gen-step"><span class="n">4</span><div><div class="t">중계기(Cloudflare Worker) 업데이트</div><div class="d">자동매매에 쓰는 <b>kis-relay</b> Worker에 제네시스 주소를 더합니다.<br>Cloudflare → Workers &amp; Pages → kis-relay → <b>Edit code</b> → 아래 코드를 붙여넣고 <b>Deploy</b>. (Settings → Runtime의 Compatibility date가 <b>2024-09-02 이후</b>여야 8081 포트를 부를 수 있습니다.)<div class="btn-row" style="margin-top:5px"><button class="btn white sm" data-act="gen-copy-worker">' + ic('cloud') + 'Worker 코드 복사</button></div></div></div></div>';
+  h += '<div class="gen-step"><span class="n">5</span><div><div class="t">설정에 입력하고 로그인</div><div class="d">차계부 <b>설정</b>에 Client ID·Client Secret·중계기 URL을 넣고 <b>제네시스 로그인 연결</b>을 누르면 제네시스 통합계정 로그인 창이 열립니다. 로그인 후 차량 접근 권한을 동의해 주세요.</div></div></div>';
+  h += '<div class="gen-step"><span class="n">6</span><div><div class="t">개인정보 제3자 제공 동의</div><div class="d">데이터 API는 개인정보 제공 동의가 있어야 응답합니다. 가져오기에서 <b>5005</b> 안내가 나오면 <b>동의 페이지 열기</b>로 동의를 마치고 다시 가져오세요.</div></div></div>';
+  h += '<div class="note" style="margin-top:12px"><b>키는 공개되지 않습니다.</b> Client Secret과 토큰은 이 기기 브라우저(localStorage)에만 저장되고 공개 사이트·GitHub 저장소에는 올라가지 않습니다. 다른 기기(폰·태블릿)에서도 쓰려면 그 기기에서 한 번 더 입력해 주세요.</div>';
+  h += '<div class="note" style="margin-top:8px">공식 규격 · <code>accounts.genesis.com</code>(로그인·토큰) · <code>' + esc(GEN_HOSTS[g.host]) + '</code>(차량 데이터)</div>';
+  sheet('제네시스 공식 연동 안내', h, '<button class="btn soft" data-act="close-sheet">닫기</button><span class="spacer"></span><button class="btn primary" data-act="gen-open">' + ic('key') + '설정 열기</button>');
+}
+
+/* ---------- 중계기 ---------- */
+async function genHealth(){
+  var res = await fetch(genRelay() + '/', { method:'GET' });
+  var j = null; try{ j = await res.json(); }catch(e){}
+  return { ok: res.ok, status: res.status, json: j || {} };
+}
+async function genTestRelay(){
+  var out = $('#genTestOut');
+  if(out) out.innerHTML = '<div class="ocr-status"><span class="spin"></span>중계기를 확인하고 있습니다…</div>';
+  try{
+    var r = await genHealth();
+    var j = r.json || {};
+    var hasGen = !!(j.genesis && j.genesis.length);
+    var cls = hasGen ? '' : 'warn';
+    var title = j.ok ? (hasGen ? '중계기 정상 · 제네시스 경로 포함' : '중계기는 살아 있지만 제네시스 경로가 없습니다') : '중계기 응답을 읽지 못했습니다';
+    var meta = [j.service || '', (j.hosts && j.hosts.length) ? 'KIS ' + j.hosts.join(', ') : '', hasGen ? '제네시스 ' + j.genesis.join(', ') : ''].filter(Boolean).join(' · ');
+    var hint = hasGen ? '이제 [제네시스 로그인 연결]을 눌러 보세요.' : '[Worker 코드 복사]로 중계기를 먼저 업데이트해 주세요.';
+    if(out) out.innerHTML = '<div class="banner ' + cls + '" style="margin-top:8px">' + ic(hasGen ? 'check' : 'warn') + '<div><b>' + esc(title) + '</b><br>' + esc(meta) + '<br>' + esc(hint) + '</div></div>';
+  }catch(e){
+    if(out) out.innerHTML = '<div class="banner err" style="margin-top:8px">' + ic('warn') + '<div><b>중계기에 연결하지 못했습니다</b><br>' + esc(e.message || '주소를 확인해 주세요.') + '</div></div>';
+  }
+}
+
+/* ---------- OAuth ---------- */
+async function genTokenPost(form){
+  var g = genCfg(true);
+  if(!g.clientId || !g.clientSecret) throw new Error('Client ID·Secret을 먼저 입력해 주세요');
+  var res = await fetch(genRelay() + '/genesis/accounts/api/account/ccsp/user/oauth2/token', {
+    method: 'POST',
+    headers: { 'Authorization': 'Basic ' + b64e(g.clientId + ':' + g.clientSecret), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form
+  });
+  var txt = await res.text();
+  var j = null; try{ j = JSON.parse(txt); }catch(e){}
+  if(!j){
+    throw new Error('토큰 응답을 읽지 못했습니다 (HTTP ' + res.status + ') · 중계기 주소를 확인해 주세요');
+  }
+  if(!res.ok || j.error){
+    var msg = j.error_description || j.error || ('HTTP ' + res.status);
+    var e = new Error('토큰 요청 실패 · ' + msg);
+    e.status = res.status;
+    throw e;
+  }
+  return j;
+}
+function genSaveToken(j){
+  var g = genCfg(true);
+  g.accessToken = String(j.access_token || '');
+  if(j.refresh_token) g.refreshToken = String(j.refresh_token);
+  var exp = n(j.expires_in);
+  g.tokenExp = Date.now() + (exp && exp > 60 ? exp : 3600) * 1000 - 90000;
+  g.connectedAt = new Date().toISOString();
+  g.lastErr = ''; g.lastErrCode = '';
+  saveCfg();
+}
+async function genExchangeCode(code){
+  var j = await genTokenPost('grant_type=authorization_code&code=' + encodeURIComponent(code) + '&redirect_uri=' + encodeURIComponent(genRedirectUrl()));
+  if(!j.access_token) throw new Error('토큰 응답에 access_token이 없습니다');
+  genSaveToken(j);
+}
+async function genRefreshToken(){
+  var g = genCfg(true);
+  if(!g.refreshToken) throw new Error('갱신 토큰이 없습니다. [제네시스 로그인 연결]로 다시 로그인해 주세요.');
+  var j = await genTokenPost('grant_type=refresh_token&refresh_token=' + encodeURIComponent(g.refreshToken));
+  if(!j.access_token) throw new Error('토큰 갱신 응답이 비어 있습니다');
+  genSaveToken(j);
+}
+async function genEnsureToken(){
+  var g = genCfg(true);
+  if(g.accessToken && g.tokenExp && Date.now() < g.tokenExp) return;
+  if(g.refreshToken) { await genRefreshToken(); return; }
+  if(g.accessToken) return;
+  throw new Error('로그인이 필요합니다. [제네시스 로그인 연결]을 눌러 주세요.');
+}
+
+/* ---------- 차량 데이터 ---------- */
+async function genApiOnce(g, hostKey, path, search, allowRefresh){
+  var res = await fetch(genRelay() + '/genesis/' + hostKey + path + (search || ''), {
+    method: 'GET',
+    headers: { 'Authorization': 'Bearer ' + g.accessToken, 'Content-Type': 'application/json' }
+  });
+  var txt = await res.text();
+  var j = null; try{ j = JSON.parse(txt); }catch(e){}
+  if(!j){
+    var ne = new Error('중계기가 ' + hostKey + ' 서버에 연결하지 못했습니다 (HTTP ' + res.status + ')');
+    ne.network = true;
+    throw ne;
+  }
+  if(j.errCode){
+    var code = String(j.errCode);
+    if((code === '4011' || code === '4012') && allowRefresh && g.refreshToken){
+      await genRefreshToken();
+      return genApiOnce(g, hostKey, path, search, false);
+    }
+    var er = new Error(genErrText(code));
+    er.code = code;
+    er.raw = j;
+    throw er;
+  }
+  if(!res.ok){
+    var e3 = new Error('HTTP ' + res.status);
+    e3.status = res.status;
+    if(res.status === 502 || res.status === 503) e3.network = true;
+    throw e3;
+  }
+  return j;
+}
+async function genApiGet(path, search){
+  var g = genCfg(true);
+  await genEnsureToken();
+  var order = g.host === 'prd' ? ['prd', 'dev'] : ['dev', 'prd'];
+  var last = null;
+  for(var i = 0; i < order.length; i++){
+    try{ return await genApiOnce(g, order[i], path, search, true); }
+    catch(e){
+      last = e;
+      if(e.network) continue;
+      throw e;
+    }
+  }
+  throw last || new Error('요청에 실패했습니다');
+}
+async function genPickCar(){
+  var g = genCfg(true);
+  var j = await genApiGet('/api/v1/car/profile/carlist');
+  var cars = (j && j.cars) || [];
+  if(!cars.length) throw new Error('연동된 차량이 없습니다. 콘솔 → 내 차량 등록에서 차량을 활성화해 주세요.');
+  var pick = cars[0];
+  for(var i = 0; i < cars.length; i++){ if(g.carId && cars[i].carId === g.carId) pick = cars[i]; }
+  g.carId = String(pick.carId || '');
+  g.carName = String(pick.carNickname || pick.carSellname || pick.carName || '');
+  saveCfg();
+  return pick;
+}
+function genKm(v, unit){
+  var x = n(v);
+  if(x == null) return null;
+  var u = n(unit);
+  if(u === 3) x = x * 1.609344;
+  else if(u === 2) x = x / 1000;
+  else if(u === 0) x = x / 3.28084;
+  return Math.round(x);
+}
+function genApply(odoKm, dteKm){
+  var v = ST.vehicle;
+  var date = todayISO();
+  v.history = Array.isArray(v.history) ? v.history : [];
+  if(odoKm != null){ v.odo = odoKm; v.odoAt = date; }
+  if(dteKm != null){ v.range = dteKm; v.rangeAt = date; }
+  var prev = v.history[v.history.length - 1];
+  if(!prev || String(prev.date) !== date || n(prev.odo) !== odoKm || n(prev.range) !== dteKm){
+    v.history.push({ date: date, odo: odoKm, range: dteKm, src: '제네시스 API' });
+  }
+}
+async function genPull(silent){
+  var g = genCfg();
+  if(!g || !(g.accessToken || g.refreshToken)){
+    if(!silent){ toast('먼저 제네시스 로그인을 연결해 주세요.', 'err'); genOpenSettings(); }
+    return false;
+  }
+  var btn = $('#genPullBtn');
+  if(btn){ btn.disabled = true; btn.innerHTML = ic('refresh') + '가져오는 중…'; }
+  try{
+    if(!g.carId) await genPickCar();
+    var j = await genApiGet('/api/v1/car/status/' + encodeURIComponent(g.carId) + '/odometer');
+    var list = (j && j.odometers) || [];
+    var last = list.length ? list[list.length - 1] : null;
+    var odoKm = last ? genKm(last.value, last.unit) : null;
+    if(odoKm == null) throw new Error('누적주행거리 응답이 비어 있습니다');
+    var dteKm = null;
+    try{
+      var d = await genApiGet('/api/v1/car/status/' + encodeURIComponent(g.carId) + '/dte');
+      if(d && d.value != null) dteKm = genKm(d.value, d.unit);
+    }catch(e2){ /* 주행가능거리는 제공되지 않을 수 있음 */ }
+    g.lastSync = new Date().toISOString();
+    g.lastErr = ''; g.lastErrCode = ''; g.lastOdo = odoKm; g.lastDte = dteKm == null ? g.lastDte : dteKm;
+    saveCfg();
+    genApply(odoKm, dteKm);
+    saveLocal();
+    render();
+    if(!silent) toast('제네시스에서 ' + fmtNum(odoKm) + ' km' + (dteKm != null ? ' · 주행가능 ' + fmtNum(dteKm) + ' km' : '') + ' 를 가져왔습니다', 'ok', 3600);
+    return true;
+  }catch(e){
+    g.lastErr = String(e.message || e);
+    g.lastErrCode = String(e.code || '');
+    g.lastSyncAttempt = new Date().toISOString();
+    saveCfg();
+    render();
+    if(!silent){
+      if(g.lastErrCode === '5005' || g.lastErrCode === '4120'){
+        toast('개인정보 제3자 제공 동의가 필요합니다. [동의 페이지 열기]를 눌러 주세요.', 'warn', 5600);
+      }else{
+        toast('가져오기 실패: ' + g.lastErr, 'err', 5200);
+      }
+    }
+    return false;
+  }
+}
+async function genAgree(){
+  var g = genCfg();
+  if(!g || !g.accessToken){ toast('먼저 제네시스 로그인을 연결해 주세요.', 'err'); return; }
+  try{
+    await genEnsureToken();
+    var state = 'ag' + Math.random().toString(36).slice(2, 10);
+    var url = genRelay() + '/genesis/agree?host=' + encodeURIComponent(g.host) + '&token=' + encodeURIComponent(g.accessToken) + '&state=' + encodeURIComponent(state);
+    var res = await fetch(url, { method:'GET', headers:{ 'Authorization': 'Bearer ' + g.accessToken } });
+    var j = null; try{ j = await res.json(); }catch(e){}
+    var loc = (j && j.location) || '';
+    if(loc){
+      var w = window.open(loc, '_blank');
+      if(!w) location.href = loc;
+      toast('동의 페이지를 열었습니다. 동의를 마치면 이 화면으로 돌아와 [지금 주행거리 가져오기]를 눌러 주세요.', 'ok', 5600);
+    }else{
+      toast((j && (j.errMsg || j.error)) || '동의 페이지 주소를 받지 못했습니다. 콘솔의 데이터 API Redirect URL 등록을 확인해 주세요.', 'warn', 5600);
+    }
+  }catch(e){
+    toast('동의 페이지를 열지 못했습니다: ' + (e.message || ''), 'err', 5000);
+  }
+}
+function genConnect(){
+  readSettingsInputs();
+  var g = genCfg(true);
+  if(!g.clientId || !g.clientSecret){ toast('Client ID와 Client Secret을 먼저 입력해 주세요.', 'err', 4200); return; }
+  if(!/^https:\/\//.test(genRelay())){ toast('중계기 주소는 https://로 시작해야 합니다.', 'err', 4200); return; }
+  var state = 'pc' + Math.random().toString(36).slice(2, 12);
+  g.state = state;
+  saveCfg();
+  var u = GEN_ACCOUNTS_URL + '/api/authorize/ccsp/oauth?client_id=' + encodeURIComponent(g.clientId) +
+    '&host=' + encodeURIComponent(genRedirectHost()) + '&state=' + encodeURIComponent(state);
+  location.href = u;
+}
+function genDisconnect(){
+  var g = genCfg();
+  if(!g) return;
+  g.accessToken = ''; g.refreshToken = ''; g.tokenExp = 0;
+  g.carId = ''; g.carName = ''; g.state = '';
+  g.lastSync = ''; g.lastErr = ''; g.lastErrCode = ''; g.lastOdo = 0; g.lastDte = 0; g.userId = '';
+  saveCfg();
+  closeAllSheets();
+  render();
+  toast('제네시스 연동을 해제했습니다. (Client ID·Secret은 남겨 두었습니다)', 'ok', 3600);
+}
+function genOpenSettings(){
+  closeAllSheets();
+  settingsSheet();
+  setTimeout(function(){
+    var el = $('#stGenId');
+    if(el){ try{ el.scrollIntoView({ behavior:'smooth', block:'center' }); el.focus({ preventScroll:true }); }catch(e){} }
+  }, 260);
+}
+function genQueryVal(name){
+  var m = new RegExp('[?&]' + name + '=([^&]*)').exec(String(location.search || ''));
+  if(!m) return '';
+  try{ return decodeURIComponent(m[1].replace(/\+/g, ' ')); }catch(e){ return m[1]; }
+}
+async function genHandleCallback(){
+  var code = genQueryVal('code');
+  var st = genQueryVal('state');
+  var userId = genQueryVal('userId');
+  var errCode = genQueryVal('result') || genQueryVal('error');
+  var errMsg = genQueryVal('message') || genQueryVal('error_description');
+  if(!code && !userId && !errCode) return false;
+  try{ history.replaceState(null, '', location.pathname + (location.hash || '')); }catch(e){}
+  var g = genCfg(true);
+  if(errCode){
+    toast('제네시스 로그인 실패: ' + (errMsg || errCode), 'err', 5600);
+    render();
+    return true;
+  }
+  if(userId){
+    g.userId = String(userId);
+    g.agreedAt = new Date().toISOString();
+    saveCfg();
+    if(!code){ toast('개인정보 제공 동의가 확인되었습니다. [지금 주행거리 가져오기]를 눌러 주세요.', 'ok', 4800); render(); return true; }
+  }
+  if(!code){ return true; }
+  if(g.state && st && st !== g.state){
+    toast('로그인 상태 값이 맞지 않아 연결을 중단했습니다. 다시 시도해 주세요.', 'err', 5200);
+    return true;
+  }
+  g.state = '';
+  saveCfg();
+  try{
+    await genExchangeCode(code);
+    await genPickCar();
+    toast('제네시스 계정에 연결되었습니다. 주행거리를 가져오는 중…', 'ok', 2600);
+    var ok = await genPull(true);
+    if(ok) toast('연결 완료 · ' + (g.carName || '내 차량') + ' 주행거리를 가져왔습니다', 'ok', 4200);
+    else toast('연결되었습니다. ' + (g.lastErr || '주행거리는 다음에 가져옵니다.'), g.lastErrCode === '5005' ? 'warn' : 'err', 6000);
+  }catch(e){
+    g.lastErr = String(e.message || e);
+    g.lastErrCode = String(e.code || '');
+    saveCfg();
+    toast('연결하지 못했습니다: ' + g.lastErr, 'err', 6200);
+  }
+  render();
+  return true;
+}
+async function genAutoPull(){
+  var g = genCfg();
+  if(!g || !g.auto) return;
+  if(!g.accessToken && !g.refreshToken) return;
+  if(g.lastSync){
+    var t = new Date(g.lastSync).getTime();
+    if(isFinite(t) && (Date.now() - t) < 10 * 60 * 1000) return;
+  }
+  await genPull(true);
+}
+
+/* =========================================================================
    비공개 저장소 동기화 (pickle-workspace/car-log/state.json)
    ========================================================================= */
 function ghToken(){
@@ -2171,6 +2748,12 @@ function readSettingsInputs(){
   var a = $('#stAuto'); if(a) CFG.autoSync = !!a.checked;
   var g = $('#stGroq'); if(g) CFG.keys.groq = String(g.value || '').trim();
   var m = $('#stGemini'); if(m) CFG.keys.gemini = String(m.value || '').trim();
+  var gn = genCfg(true);
+  var gi = $('#stGenId'); if(gi) gn.clientId = String(gi.value || '').trim();
+  var gs = $('#stGenSecret'); if(gs) gn.clientSecret = String(gs.value || '').trim();
+  var gr = $('#stGenRelay'); if(gr) gn.relay = String(gr.value || '').trim();
+  var gh = $('#stGenHost'); if(gh) gn.host = gh.value === 'prd' ? 'prd' : 'dev';
+  var ga = $('#stGenAuto'); if(ga) gn.auto = !!ga.checked;
   saveCfg();
 }
 function settingsSheet(){
@@ -2178,7 +2761,35 @@ function settingsSheet(){
   var photos = Object.keys(ST.photos || {}).length;
   var total = (ST.fuel || []).length + (ST.maint || []).length + (ST.ins || []).length;
   var b = '';
-  b += '<div class="sec-label">기기 간 동기화</div>';
+  var gn = genCfg(true);
+  var genOn = !!(gn.accessToken || gn.refreshToken);
+  b += '<div class="sec-label" id="genSettings">제네시스 공식 연동</div>';
+  if(genOn){
+    b += '<div class="banner" style="margin-bottom:8px">' + ic('check') + '<div><b>연결됨' + (gn.carName ? ' · ' + esc(gn.carName) : '') + '</b><br>' +
+      (gn.lastSync ? '최근 ' + esc(genTime(gn.lastSync)) : '아직 가져온 기록이 없습니다') +
+      (gn.lastOdo ? ' · ' + fmtNum(gn.lastOdo) + ' km' : '') +
+      (gn.lastErr ? '<br><span style="color:#a53232">' + esc(gn.lastErr) + '</span>' : '') + '</div></div>';
+  }else{
+    b += '<div class="banner warn" style="margin-bottom:8px">' + ic('info') + '<div><b>아직 연결하지 않았습니다</b><br>제네시스 디벨로퍼스 Client ID·Secret과 중계기 주소를 넣으면 시동을 끌 때마다 올라온 주행거리를 자동으로 가져옵니다.</div></div>';
+  }
+  b += '<div class="gen-url"><span class="lb">Redirect URL</span><code id="genRedirectTxt">' + esc(genRedirectUrl()) + '</code><button class="btn white sm" data-act="gen-copy-redirect">' + ic('check') + '복사</button></div>';
+  b += '<div class="tiny muted" style="margin-top:5px;line-height:1.55">콘솔 → 설정의 <b>계정 API Redirect URL</b>과 <b>데이터 API Redirect URL</b> 모두 이 주소로 등록하고, host 값은 <b>' + esc(genRedirectHost()) + '</b> 입니다.</div>';
+  b += '<div class="field" style="margin-top:10px"><label for="stGenId">Client ID</label><input type="text" id="stGenId" value="' + esc(gn.clientId) + '" placeholder="예: a1b2c3d4-..." autocomplete="off" spellcheck="false"></div>';
+  b += '<div class="field" style="margin-top:8px"><label for="stGenSecret">Client Secret <span class="tiny muted" style="font-weight:500">이 기기에만 저장</span></label><input type="password" id="stGenSecret" value="' + esc(gn.clientSecret) + '" placeholder="Client Secret" autocomplete="off"></div>';
+  b += '<div class="field" style="margin-top:8px"><label for="stGenRelay">중계기 URL <span class="tiny muted" style="font-weight:500">Cloudflare Worker</span></label><input type="url" id="stGenRelay" value="' + esc(gn.relay || GEN_RELAY_DEFAULT) + '" placeholder="https://kis-relay.….workers.dev" autocomplete="off" spellcheck="false"><div class="hint">자동매매에 쓰는 중계기에 제네시스 주소만 더하면 하나로 씁니다. 아래 [Worker 코드 복사]로 바꿔 붙여넣으세요.</div></div>';
+  b += '<div class="field" style="margin-top:8px"><label for="stGenHost">데이터 서버</label><select id="stGenHost"><option value="dev"' + (gn.host !== 'prd' ? ' selected' : '') + '>개발 · dev-kr-ccapi (8081)</option><option value="prd"' + (gn.host === 'prd' ? ' selected' : '') + '>상용 · prd.kr-ccapi</option></select><div class="hint">공식 규격서 예제는 개발 서버입니다. 연결이 안 되면 상용으로 바꿔 보세요.</div></div>';
+  b += '<label class="check" style="margin-top:10px"><input type="checkbox" id="stGenAuto"' + (gn.auto ? ' checked' : '') + '><span>앱을 열 때 주행거리 자동으로 가져오기<small>토큰이 만료되면 갱신 토큰으로 자동 연장합니다</small></span></label>';
+  b += '<div class="btn-row" style="margin-top:10px"><button class="btn primary sm" data-act="gen-connect">' + ic('key') + (genOn ? '다시 로그인' : '제네시스 로그인 연결') + '</button>' +
+    '<button class="btn white sm" data-act="gen-pull">' + ic('refresh') + '지금 가져오기</button></div>';
+  b += '<div class="btn-row" style="margin-top:8px"><button class="btn white sm" data-act="gen-help">' + ic('info') + '연동 안내</button>' +
+    '<button class="btn white sm" data-act="gen-copy-worker">' + ic('cloud') + 'Worker 코드 복사</button>' +
+    '<button class="btn white sm" data-act="gen-test">' + ic('check') + '중계기 확인</button>' +
+    (genOn && gn.lastErrCode === '5005' ? '<button class="btn white sm" data-act="gen-agree">' + ic('check') + '동의 페이지 열기</button>' : '') +
+    (genOn ? '<button class="btn danger sm" data-act="gen-disconnect">' + ic('close') + '연결 해제</button>' : '') + '</div>';
+  b += '<div id="genTestOut"></div>';
+  b += '<div class="note" style="margin-top:10px"><b>Client Secret은 공개되지 않습니다.</b> 이 기기 브라우저(localStorage)에만 저장되고 공개 사이트·GitHub 저장소에는 올라가지 않습니다. 폰·태블릿에서도 쓰려면 그 기기에서 한 번 더 입력해 주세요.</div>';
+
+  b += '<div class="sec-label" style="margin-top:18px">기기 간 동기화</div>';
   b += '<div class="field"><label for="stToken">GitHub 토큰 · 비공개 저장소</label>' +
     '<input type="password" id="stToken" value="' + esc(CFG.token || '') + '" placeholder="ghp_… (비우면 피클 PC 토큰 자동 사용)" autocomplete="off">' +
     '<div class="hint">' + (tok ? (CFG.token ? '이 기기 전용 토큰을 쓰고 있습니다.' : '같은 사이트의 피클 PC 토큰(picklePc.token.v1)을 그대로 씁니다.') : '토큰이 없으면 이 기기에만 저장됩니다.') + '</div></div>';
@@ -2363,6 +2974,15 @@ var ACTIONS = {
     render();
   },
   'settings': function(){ settingsSheet(); },
+  'gen-open': function(){ closeAllSheets(); settingsSheet(); setTimeout(function(){ var el = $('#stGenId'); if(el){ try{ el.scrollIntoView({ behavior:'smooth', block:'center' }); el.focus({ preventScroll:true }); }catch(e){} } }, 260); },
+  'gen-help': function(){ genesisSheet(); },
+  'gen-connect': function(){ genConnect(); },
+  'gen-pull': function(){ genPull(false); },
+  'gen-agree': function(){ genAgree(); },
+  'gen-test': function(){ genTestRelay(); },
+  'gen-disconnect': function(){ genDisconnect(); },
+  'gen-copy-redirect': function(){ copyText(genRedirectUrl(), 'Redirect URL을 복사했습니다.'); },
+  'gen-copy-worker': function(){ copyText(workerCode(), 'Worker 코드를 복사했습니다. Cloudflare → kis-relay → Edit code에 붙여넣고 Deploy 하세요.'); },
   'edit-vehicle': function(){ vehicleSheet(); },
   'save-vehicle': function(){ saveVehicle(); },
   'add-fuel': function(){ fuelSheet(null); },
@@ -2463,6 +3083,7 @@ function init(){
   loadAll();
   PICK.fy = 'all'; PICK.fc = 'all'; PICK.my = 'all'; PICK.mc = 'all';
   render();
+  genHandleCallback().then(function(){ genAutoPull(); });
   if(ghToken()){
     SYNC.state = 'ok'; SYNC.at = CFG.lastSync || '';
     renderSyncChip();
