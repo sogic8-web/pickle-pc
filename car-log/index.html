@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f2a44">
-<title>GV80 차계부 · 제네시스 New GV80 2.5T</title>
+<title>내 차계부 · 차량 관리</title>
 <meta name="description" content="주유·정비·보험 기록과 월별·연간 지출, 주유소별 통계, 제네시스 앱 캡처 km 인식까지 한곳에서 관리하는 차계부">
 <style>
 :root{
@@ -405,7 +405,7 @@ h1,h2,h3,h4,p{margin:0}
   <div class="topbar-inner">
     <button class="brand" data-act="go" data-tab="dash" aria-label="차계부 홈">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.4 15.6h17.2M5.2 15.6c0-1.1.9-2 2-2s2 .9 2 2M15.6 15.6c0-1.1.9-2 2-2s2 .9 2 2M6.4 11.4l1.3-3.1c.3-.7 1-1.2 1.8-1.2h6.4c.8 0 1.5.4 1.8 1.2l1.4 3.3c.7.2 1.3.9 1.3 1.7v2.3H3.4v-2.3c0-.8.5-1.5 1.2-1.7z"/><path d="M8.4 11.2h7.4"/></svg></span>
-      <span class="brand-txt"><b>GV80 차계부</b><small id="brandSub">제네시스 New GV80 2.5T · 142구3169</small></span>
+      <span class="brand-txt"><b>차계부</b><small id="brandSub">차량 관리 · 내 차계부</small></span>
     </button>
     <nav class="tabs" id="tabs" aria-label="주 메뉴">
       <button class="tab on" data-act="go" data-tab="dash">요약</button>
@@ -551,7 +551,7 @@ async function proxy(target, request, origin) {
 <script>
 'use strict';
 /* =========================================================================
-   GV80 차계부 · v1.0.0
+   차계부 · v1.0.0
    - 주유 / 정비 / 보험 기록, 월별·연간 지출, 주유소별 통계, 교체 주기
    - MY GENESIS 캡처 AI 인식(km), 사진 첨부(압축), 비공개 저장소 동기화
    ========================================================================= */
@@ -683,23 +683,11 @@ function seedState(){
   return {
     schema: SCHEMA, version: 1, updatedAt: t,
     vehicle: {
-      model: '제네시스 New GV80 2.5T', plate: '142구3169', year: '2024', fuel: '고급휘발유',
-      odo: 23921, odoAt: '2026-12-07', range: 651, rangeAt: '2026-12-07',
-      history: [{ date:'2026-12-07', odo:23921, range:651, src:'MY GENESIS 캡처' }]
+      model: '', plate: '', year: '', fuel: '',
+      odo: 0, odoAt: '', range: 0, rangeAt: '',
+      history: []
     },
-    fuel: [], maint: [],
-    ins: [
-      { id:'ins_dbfire_2024', insurer:'DB손해보험', product:'프로미카다이렉트개인용',
-        start:'2024-12-18', end:'2025-12-18', total:282120, paid:282120,
-        policyNo:'2-2024-6589401-000',
-        terms:'만48~56세 부부한정 · 주행거리 후할인 · 블랙박스 · 안전운전UBI 95점 · 커넥티드카 · 첨단안전장치(차선이탈·전방·후측방) · 다른자동차운전',
-        photos:[], updatedAt: 1, seeded:true },
-      { id:'ins_dbfire_2025', insurer:'DB손해보험', product:'프로미카다이렉트개인용',
-        start:'2025-12-18', end:'2026-12-18', total:268240, paid:210930,
-        policyNo:'2202****8060000',
-        terms:'영수보험료 268,240원 · 전계약 주행거리 정산보험료 57,310원 차감 후 실납입 210,930원',
-        photos:[], updatedAt: 1, seeded:true }
-    ],
+    fuel: [], maint: [], ins: [],
     deleted: [], photos: {}
   };
 }
@@ -744,10 +732,10 @@ function normalizeState(d){
   var s = deep(d || {});
   if(!s.vehicle || typeof s.vehicle !== 'object') s.vehicle = seedState().vehicle;
   var v = s.vehicle;
-  v.model = String(v.model || '제네시스 New GV80 2.5T');
-  v.plate = String(v.plate || '142구3169');
-  v.year = String(v.year || '2024');
-  v.fuel = String(v.fuel || '고급휘발유');
+  v.model = String(v.model || '');
+  v.plate = String(v.plate || '');
+  v.year = String(v.year || '');
+  v.fuel = String(v.fuel || '');
   v.odo = n(v.odo) || 0;
   v.range = n(v.range) || 0;
   v.odoAt = String(v.odoAt || '').slice(0, 10);
@@ -1026,7 +1014,7 @@ function render(){
   if(!ST) return;
   var v = ST.vehicle;
   var sub = $('#brandSub');
-  if(sub) sub.textContent = v.model + ' · ' + v.plate;
+  if(sub) sub.textContent = (v.model || '차량명 미등록') + (v.plate ? ' · ' + v.plate : '');
   $$('#tabs .tab, #tabbar button').forEach(function(b){
     b.classList.toggle('on', b.getAttribute('data-tab') === VIEW);
   });
@@ -1078,9 +1066,10 @@ function viewDash(){
   var h = '';
   /* hero */
   h += '<section class="hero card"><div class="hero-inner">';
-  h += '<div class="hero-top"><div><span class="plate">' + esc(v.plate) + '</span>';
-  h += '<h1>' + esc(v.model) + '</h1>';
-  h += '<div class="hero-sub">' + esc(v.year) + '년식 · ' + esc(v.fuel) + ' · 주행거리 ' + esc(fmtDate(v.odoAt) || '기록 전') + ' 기준</div></div>';
+  h += '<div class="hero-top"><div><span class="plate">' + esc(v.plate || '번호판 미등록') + '</span>';
+  h += '<h1>' + esc(v.model || '차량명 미등록') + '</h1>';
+  var heroMeta = [v.year ? esc(v.year) + '년식' : '', esc(v.fuel || '유종 미등록'), '주행거리 ' + esc(fmtDate(v.odoAt) || '기록 전') + ' 기준'].filter(Boolean).join(' · ');
+  h += '<div class="hero-sub">' + heroMeta + '</div></div>';
   h += ddayHtml() + '</div>';
   h += '<div class="hero-mid">';
   h += '<div><div class="odo"><span class="odo-num num" id="heroOdo">' + fmtNum(curOdo) + '</span><span class="odo-unit">km</span></div><div class="odo-cap">현재 주행거리</div></div>';
@@ -1562,7 +1551,7 @@ function fuelSheet(id){
   b += '<div class="field"><label for="ffLiters">주유량 (L) <span class="tiny muted" style="font-weight:500">금액÷단가로 자동 계산</span></label><input type="number" id="ffLiters" inputmode="decimal" min="0" step="0.01" value="' + (r && r.liters ? r.liters : '') + '" placeholder="자동"><div class="hint" id="ffCalc"></div></div>';
   b += '<label class="check"><input type="checkbox" id="ffFull"' + (!r || r.full ? ' checked' : '') + '><span>만충 주유<small>만충끼리 모아 구간 연비(km/L)를 계산합니다.</small></span></label>';
   b += '<div class="sec-label">주행거리</div>';
-  b += '<div class="field"><label for="ffOdo">계기판 주행거리 (km)</label><div class="inline"><input type="number" id="ffOdo" inputmode="numeric" min="0" step="1" value="' + (r && r.odometer ? r.odometer : '') + '" placeholder="예: 23921"><button type="button" class="btn white" data-act="ocr" data-target="fuel">' + ic('camera') + '캡처 인식</button></div><div class="hint">MY GENESIS 앱 화면을 올리면 AI가 숫자를 읽어 채워 드립니다.</div></div>';
+  b += '<div class="field"><label for="ffOdo">계기판 주행거리 (km)</label><div class="inline"><input type="number" id="ffOdo" inputmode="numeric" min="0" step="1" value="' + (r && r.odometer ? r.odometer : '') + '" placeholder="예: 12,345"><button type="button" class="btn white" data-act="ocr" data-target="fuel">' + ic('camera') + '캡처 인식</button></div><div class="hint">MY GENESIS 앱 화면을 올리면 AI가 숫자를 읽어 채워 드립니다.</div></div>';
   b += '<div class="field"><label for="ffMemo">메모</label><textarea id="ffMemo" placeholder="예: 고속도로 주행 후 만충">' + esc(r ? r.memo : '') + '</textarea></div>';
   b += '<div class="field"><label>영수증 · 주유기 사진</label>';
   b += '<button type="button" class="upload" data-act="pick-photo" data-input="phFuel"><span class="up-ico">' + ic('image') + '</span><span><b>사진 첨부</b><small>영수증·주유기 화면 · 최대 4장 · 자동 압축</small></span></button>';
@@ -1636,9 +1625,9 @@ function maintSheet(id){
   var b = '<form class="form" id="maintForm" autocomplete="off" onsubmit="return false">';
   b += '<div class="frow"><div class="field"><label for="mfDate">날짜 <span class="req">*</span></label><input type="date" id="mfDate" value="' + esc(r ? r.date : todayISO()) + '" max="' + todayISO() + '"></div>';
   b += '<div class="field"><label for="mfCat">정비 항목 <span class="req">*</span></label><select id="mfCat">' + MAINT_CATS.map(function(c){ return '<option' + ((r ? r.category : '엔진오일·오일필터') === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div></div>';
-  b += '<div class="field"><label for="mfShop">정비소 · 서비스센터</label><input type="text" id="mfShop" value="' + esc(r ? r.shop : '') + '" placeholder="예: 제네시스 대전서비스센터"></div>';
+  b += '<div class="field"><label for="mfShop">정비소 · 서비스센터</label><input type="text" id="mfShop" value="' + esc(r ? r.shop : '') + '" placeholder="예: 서비스센터"></div>';
   b += '<div class="frow"><div class="field"><label for="mfCost">비용 (원)</label><input type="number" id="mfCost" inputmode="numeric" min="0" step="10" value="' + (r && r.cost ? r.cost : '') + '" placeholder="예: 120000"></div>';
-  b += '<div class="field"><label for="mfOdo">주행거리 (km)</label><input type="number" id="mfOdo" inputmode="numeric" min="0" step="1" value="' + (r && r.odometer ? r.odometer : '') + '" placeholder="예: 23921"></div></div>';
+  b += '<div class="field"><label for="mfOdo">주행거리 (km)</label><input type="number" id="mfOdo" inputmode="numeric" min="0" step="1" value="' + (r && r.odometer ? r.odometer : '') + '" placeholder="예: 12,345"></div></div>';
   b += '<div class="field"><label>MY GENESIS 캡처로 km 채우기</label><button type="button" class="btn white block" data-act="ocr" data-target="maint">' + ic('camera') + '앱 캡처에서 주행거리 인식</button></div>';
   b += '<div class="field"><label for="mfMemo">메모</label><textarea id="mfMemo" placeholder="예: 엔진오일 5W-30 교환, 오일필터 동시 교체">' + esc(r ? r.memo : '') + '</textarea></div>';
   b += '<div class="field"><label>정비 사진 · 영수증</label>';
@@ -1682,8 +1671,8 @@ function insSheet(id){
   b += '<div class="field"><label for="ifEnd">만기일 <span class="req">*</span></label><input type="date" id="ifEnd" value="' + esc(r ? r.end : '') + '"></div></div>';
   b += '<div class="frow"><div class="field"><label for="ifTotal">영수 보험료 (원)</label><input type="number" id="ifTotal" inputmode="numeric" min="0" step="10" value="' + (r && r.total ? r.total : '') + '" placeholder="예: 268240"></div>';
   b += '<div class="field"><label for="ifPaid">실납입 보험료 (원)</label><input type="number" id="ifPaid" inputmode="numeric" min="0" step="10" value="' + (r && r.paid ? r.paid : '') + '" placeholder="예: 210930"><div class="hint">비우면 영수 보험료와 같게 계산합니다.</div></div></div>';
-  b += '<div class="field"><label for="ifPolicy">증권번호</label><input type="text" id="ifPolicy" value="' + esc(r ? r.policyNo : '') + '" placeholder="예: 2202****8060000"></div>';
-  b += '<div class="field"><label for="ifTerms">특약 · 메모</label><textarea id="ifTerms" placeholder="예: 만48~56세 부부한정, 주행거리 후할인, 안전운전UBI 95점">' + esc(r ? r.terms : '') + '</textarea></div>';
+  b += '<div class="field"><label for="ifPolicy">증권번호</label><input type="text" id="ifPolicy" value="' + esc(r ? r.policyNo : '') + '" placeholder="예: 1234-5678-9012"></div>';
+  b += '<div class="field"><label for="ifTerms">특약 · 메모</label><textarea id="ifTerms" placeholder="예: 부부한정, 주행거리 후할인, 안전운전UBI">' + esc(r ? r.terms : '') + '</textarea></div>';
   b += '<div class="field"><label>증권 · 가입증명서 사진</label>';
   b += '<button type="button" class="upload" data-act="pick-photo" data-input="phIns"><span class="up-ico">' + ic('image') + '</span><span><b>사진 첨부</b><small>증권·가입증명서 · 최대 4장 · 자동 압축</small></span></button>';
   b += '<input type="file" id="phIns" accept="image/*" multiple hidden><div class="up-thumbs" id="draftThumbs"></div></div>';
@@ -1778,8 +1767,8 @@ function doDelete(kind, id){
 var OCR_PROMPT = 'Read this screenshot of the Hyundai Genesis "MY GENESIS" car app.\n' +
   'Return ONLY minified JSON with this shape: {"odometer": <number>, "range": <number>, "unit": "km"}\n' +
   'Rules:\n' +
-  '- odometer = total distance driven shown with km (for example 23,921km).\n' +
-  '- range = the large remaining driving distance estimate (for example 651km).\n' +
+  '- odometer = total distance driven shown with km (for example 12,345km).\n' +
+  '- range = the large remaining driving distance estimate (for example 480km).\n' +
   '- Numbers only: no commas, no units, no text. If a value is not visible, use null.\n' +
   '- Do not guess values that are not printed in the image.';
 var REMOTE_KEYS = null, REMOTE_KEYS_AT = '', REMOTE_KEYS_SHA = '';
@@ -2056,8 +2045,8 @@ function paintOcr(){
         ? '자동 인식이 되지 않았습니다. 화면을 보며 숫자를 넣거나 다시 시도해 보세요. (설정에서 AI 키를 넣으면 보완 인식)'
         : '자동 인식이 되지 않았습니다: ' + esc(OCRCTX.error) + '<br>화면을 보며 직접 입력해도 됩니다.';
       h += '<div class="banner ' + (OCRCTX.error === 'no_key' ? 'warn' : 'err') + '" style="margin-top:12px">' + ic('warn') + '<div>' + msg + '</div></div>';
-      h += '<div class="ocr-res"><div class="field"><label for="ocrOdo">누적 주행거리 (km)</label><input type="number" id="ocrOdo" inputmode="numeric" placeholder="예: 23921"></div>' +
-           '<div class="field"><label for="ocrRange">주행 가능거리 (km)</label><input type="number" id="ocrRange" inputmode="numeric" placeholder="예: 651"></div></div>';
+      h += '<div class="ocr-res"><div class="field"><label for="ocrOdo">누적 주행거리 (km)</label><input type="number" id="ocrOdo" inputmode="numeric" placeholder="예: 12,345"></div>' +
+           '<div class="field"><label for="ocrRange">주행 가능거리 (km)</label><input type="number" id="ocrRange" inputmode="numeric" placeholder="예: 480"></div></div>';
       h += '<div class="btn-row" style="margin-top:12px"><button class="btn white sm" data-act="ocr-retry">' + ic('refresh') + '다시 선택</button>' +
            '<button class="btn soft sm" data-act="close-sheet">닫기</button><span class="spacer" style="flex:1"></span>' +
            '<button class="btn primary" data-act="ocr-use">' + ic('check') + '이 값 사용</button></div>';
@@ -2289,7 +2278,7 @@ function genesisSheet(){
   h += '<div class="banner" style="margin-bottom:10px">' + ic('info') + '<div><b>제네시스 디벨로퍼스 연동은 한 번만 설정하면 됩니다.</b><br>아래 6단계를 순서대로 하면 시동을 끌 때마다 주행거리가 자동으로 들어옵니다.</div></div>';
   h += '<div class="gen-step"><span class="n">1</span><div><div class="t">디벨로퍼스 가입 · 프로젝트 만들기</div><div class="d">developers.genesis.com → 회원가입 → 서비스 콘솔 → 개발 프로젝트 생성. 여기서 <b>Client ID</b>와 <b>Client Secret</b>이 발급됩니다.</div></div></div>';
   h += '<div class="gen-step"><span class="n">2</span><div><div class="t">Redirect URL 등록</div><div class="d">콘솔 → 설정에서 <b>계정 API Redirect URL</b>과 <b>데이터 API Redirect URL</b> 모두 아래 주소로 넣습니다.<br><code>' + esc(redirect) + '</code><br>host 값은 <code>' + esc(genRedirectHost()) + '</code> 입니다.<div class="btn-row" style="margin-top:5px"><button class="btn white sm" data-act="gen-copy-redirect">' + ic('check') + '주소 복사</button></div></div></div></div>';
-  h += '<div class="gen-step"><span class="n">3</span><div><div class="t">내 차량 등록(활성화)</div><div class="d">콘솔 → 내 차량 등록에서 본인 명의 커넥티드 계약 차량(GV80 · 142구3169)을 활성화합니다. 활성화한 차량만 API로 조회됩니다.</div></div></div>';
+  h += '<div class="gen-step"><span class="n">3</span><div><div class="t">내 차량 등록(활성화)</div><div class="d">콘솔 → 내 차량 등록에서 본인 명의 커넥티드 계약 차량(본인 명의 차량)을 활성화합니다. 활성화한 차량만 API로 조회됩니다.</div></div></div>';
   h += '<div class="gen-step"><span class="n">4</span><div><div class="t">중계기(Cloudflare Worker) 업데이트</div><div class="d">자동매매에 쓰는 <b>kis-relay</b> Worker에 제네시스 주소를 더합니다.<br>Cloudflare → Workers &amp; Pages → kis-relay → <b>Edit code</b> → 아래 코드를 붙여넣고 <b>Deploy</b>. (Settings → Runtime의 Compatibility date가 <b>2024-09-02 이후</b>여야 8081 포트를 부를 수 있습니다.)<div class="btn-row" style="margin-top:5px"><button class="btn white sm" data-act="gen-copy-worker">' + ic('cloud') + 'Worker 코드 복사</button></div></div></div></div>';
   h += '<div class="gen-step"><span class="n">5</span><div><div class="t">설정에 입력하고 로그인</div><div class="d">차계부 <b>설정</b>에 Client ID·Client Secret·중계기 URL을 넣고 <b>제네시스 로그인 연결</b>을 누르면 제네시스 통합계정 로그인 창이 열립니다. 로그인 후 차량 접근 권한을 동의해 주세요.</div></div></div>';
   h += '<div class="gen-step"><span class="n">6</span><div><div class="t">개인정보 제3자 제공 동의</div><div class="d">데이터 API는 개인정보 제공 동의가 있어야 응답합니다. 가져오기에서 <b>5005</b> 안내가 나오면 <b>동의 페이지 열기</b>로 동의를 마치고 다시 가져오세요.</div></div></div>';
@@ -2713,7 +2702,7 @@ async function pushState(){
   if(body.length > 9 * 1024 * 1024) throw new Error('사진 용량이 너무 커 동기화를 건너뜁니다 (9MB 초과)');
   var cur = await remoteState();
   var payload = {
-    message: 'chore(car-log): GV80 차계부 동기화 — ' + todayISO() + ' (주유 ' + ST.fuel.length + ' · 정비 ' + ST.maint.length + ' · 보험 ' + ST.ins.length + ')',
+    message: 'chore(car-log): 차계부 동기화 — ' + todayISO() + ' (주유 ' + ST.fuel.length + ' · 정비 ' + ST.maint.length + ' · 보험 ' + ST.ins.length + ')',
     content: b64e(JSON.stringify(ST, null, 1)),
     branch: GH.branch
   };
@@ -3100,26 +3089,26 @@ function exportCsv(kind){
     (ST.fuel || []).slice().sort(byDateDesc).forEach(function(r){
       rows.push([r.date, r.station, r.stationName, r.fuelType, r.amount, r.price, r.liters, r.odometer, r.full ? 'Y' : 'N', segs[r.id] ? segs[r.id].kmpl.toFixed(1) : '', r.memo]);
     });
-    name = 'GV80_주유기록_' + todayISO() + '.csv';
+    name = '차계부_주유기록_' + todayISO() + '.csv';
   }else if(kind === 'maint'){
     rows.push(['날짜','항목','정비소','주행거리(km)','비용(원)','메모','사진수']);
     (ST.maint || []).slice().sort(byDateDesc).forEach(function(r){
       rows.push([r.date, r.category, r.shop, r.odometer, r.cost, r.memo, (r.photos || []).length]);
     });
-    name = 'GV80_정비기록_' + todayISO() + '.csv';
+    name = '차계부_정비기록_' + todayISO() + '.csv';
   }else{
     rows.push(['보험사','상품명','시작일','만기일','영수보험료(원)','실납입(원)','증권번호','특약·메모','사진수']);
     (ST.ins || []).slice().sort(function(a, b){ return String(b.start || '').localeCompare(String(a.start || '')); }).forEach(function(r){
       rows.push([r.insurer, r.product, r.start, r.end, r.total, r.paid, r.policyNo, r.terms, (r.photos || []).length]);
     });
-    name = 'GV80_보험기록_' + todayISO() + '.csv';
+    name = '차계부_보험기록_' + todayISO() + '.csv';
   }
   if(rows.length < 2){ toast('내보낼 기록이 없습니다.', 'warn'); return; }
   var csv = rows.map(function(r){ return r.map(csvCell).join(','); }).join('\r\n');
   if(download(name, '\uFEFF' + csv, 'text/csv;charset=utf-8')) toast('CSV 파일을 내려받았습니다.', 'ok');
 }
 function exportJson(){
-  var name = 'GV80_차계부_백업_' + todayISO() + '.json';
+  var name = '차계부_백업_' + todayISO() + '.json';
   if(download(name, JSON.stringify(ST, null, 1), 'application/json')) toast('백업 파일을 내려받았습니다.', 'ok');
 }
 function importSheet(text){

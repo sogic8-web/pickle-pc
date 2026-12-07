@@ -48,11 +48,11 @@
     {
       "id": "rec_2026_1118",
       "examDate": "2026-11-18",
-      "hospital": "한국건강관리협회 대전충남지부 건강증진의원",
+      "hospital": "○○병원 건강증진센터",
       "examType": "국가건강검진(단체)",
       "verdict": "정상B(경계)",
       "items": [
-        { "section": "기초 및 신체계측", "name": "체중", "value": "75.5", "unit": "kg", "ref": "" }
+        { "section": "기초 및 신체계측", "name": "체중", "value": "70.0", "unit": "kg", "ref": "" }
       ],
       "notes": [{ "title": "종합소견", "body": "…" }],
       "attachments": [{ "name": "….pdf", "mime": "application/pdf", "path": "health/files/…" }]
