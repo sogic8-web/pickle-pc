@@ -556,7 +556,7 @@ async function proxy(target, request, origin) {
    - MY GENESIS 캡처 AI 인식(km), 사진 첨부(압축), 비공개 저장소 동기화
    ========================================================================= */
 
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var LS_DATA = 'pickleCarLog.v1.data';
 var LS_CFG  = 'pickleCarLog.v1.cfg';
 var TOKEN_KEY = 'picklePc.token.v1';
@@ -759,6 +759,13 @@ function normalizeState(d){
   });
   if(!Array.isArray(s.deleted)) s.deleted = [];
   if(!s.photos || typeof s.photos !== 'object') s.photos = {};
+  if(!s.settings || typeof s.settings !== 'object') s.settings = {};
+  var gs = s.settings.genesis;
+  if(!gs || typeof gs !== 'object'){
+    s.settings.genesis = { relay:'', host:'dev', auto:true };
+  }else{
+    s.settings.genesis = { relay:String(gs.relay || ''), host:gs.host === 'prd' ? 'prd' : 'dev', auto:gs.auto !== false };
+  }
   s.schema = SCHEMA;
   return s;
 }
@@ -1775,7 +1782,8 @@ var OCR_PROMPT = 'Read this screenshot of the Hyundai Genesis "MY GENESIS" car a
   '- range = the large remaining driving distance estimate (for example 651km).\n' +
   '- Numbers only: no commas, no units, no text. If a value is not visible, use null.\n' +
   '- Do not guess values that are not printed in the image.';
-var REMOTE_KEYS = null, REMOTE_KEYS_AT = '';
+var REMOTE_KEYS = null, REMOTE_KEYS_AT = '', REMOTE_KEYS_SHA = '';
+var GEN_KEY_FIELDS = ['groq', 'gemini', 'genesisClientId', 'genesisClientSecret'];
 
 function b64e(str){ return btoa(unescape(encodeURIComponent(String(str)))); }
 function b64d(b64){
@@ -1792,21 +1800,33 @@ async function resolveKey(engine){
   }catch(e){}
   return '';
 }
+/* shared/api-keys.json 원본 읽기 — 영어 회화 앱의 groq·gemini·openai 키와 제네시스 키가 한 파일에 있다.
+   다른 앱이 넣은 값은 건드리지 않도록, 쓰기 전에 항상 최신 파일과 sha를 먼저 읽는다. */
+async function readKeysFile(){
+  if(!ghToken()) throw new Error('토큰 없음');
+  var j = await ghJson('/repos/' + GH.owner + '/' + GH.repo + '/contents/' + GH.keys + '?ref=' + GH.branch + '&t=' + Date.now());
+  if(j.__404) return { file:null, sha:null };
+  if(!j.content) return { file:null, sha:j.sha || null };
+  var file = null;
+  try{ file = JSON.parse(b64d(j.content)); }catch(e){ throw new Error('키 파일을 읽지 못했습니다'); }
+  return { file: file && typeof file === 'object' ? file : {}, sha: j.sha || null };
+}
+function decodeKeysFile(file){
+  var enc = String((file && file.encoded) || '').toLowerCase() === 'base64';
+  var out = { updatedAt: String((file && file.updatedAt) || '') };
+  GEN_KEY_FIELDS.forEach(function(k){
+    var v = String(((file && file.keys) || {})[k] || '').trim();
+    out[k] = v ? (enc ? b64d(v) : v) : '';
+  });
+  return out;
+}
 async function loadRemoteKeys(force){
   if(!ghToken()) throw new Error('토큰 없음');
   if(REMOTE_KEYS && !force) return REMOTE_KEYS;
-  var j = await ghJson('/repos/' + GH.owner + '/' + GH.repo + '/contents/' + GH.keys + '?ref=' + GH.branch + '&t=' + Date.now());
-  if(j.__404 || !j.content) throw new Error('키 파일이 없습니다');
-  var file = {};
-  try{ file = JSON.parse(b64d(j.content)); }catch(e){ throw new Error('키 파일을 읽지 못했습니다'); }
-  var enc = String(file.encoded || '').toLowerCase() === 'base64';
-  var out = {};
-  ['groq', 'gemini'].forEach(function(k){
-    var v = String((file.keys || {})[k] || '').trim();
-    out[k] = v ? (enc ? b64d(v) : v) : '';
-  });
-  REMOTE_KEYS = out; REMOTE_KEYS_AT = String(file.updatedAt || '');
-  return out;
+  var r = await readKeysFile();
+  if(!r.file) throw new Error('키 파일이 없습니다');
+  REMOTE_KEYS = decodeKeysFile(r.file); REMOTE_KEYS_AT = REMOTE_KEYS.updatedAt; REMOTE_KEYS_SHA = r.sha || '';
+  return REMOTE_KEYS;
 }
 function parseOcr(text){
   var t = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
@@ -2512,7 +2532,7 @@ async function genAgree(){
     toast('동의 페이지를 열지 못했습니다: ' + (e.message || ''), 'err', 5000);
   }
 }
-function genConnect(){
+async function genConnect(){
   readSettingsInputs();
   var g = genCfg(true);
   if(!g.clientId || !g.clientSecret){ toast('Client ID와 Client Secret을 먼저 입력해 주세요.', 'err', 4200); return; }
@@ -2520,6 +2540,9 @@ function genConnect(){
   var state = 'pc' + Math.random().toString(36).slice(2, 12);
   g.state = state;
   saveCfg();
+  syncGenSettingsToState();
+  /* 로그인 창으로 넘어가기 전에 키를 비공개 저장소에 올려 둔다 (최대 2.5초 기다림) */
+  await Promise.race([syncGenesisKeys(true), new Promise(function(res){ setTimeout(res, 2500); })]);
   var u = GEN_ACCOUNTS_URL + '/api/authorize/ccsp/oauth?clientId=' + encodeURIComponent(g.clientId) +
     '&host=' + encodeURIComponent(genRedirectHost()) + '&state=' + encodeURIComponent(state);
   location.href = u;
@@ -2668,6 +2691,13 @@ function mergeState(local, remote){
   });
   out.deleted = Object.keys(del).map(function(id){ return { id:id, at:del[id] }; });
   out.photos = Object.assign({}, remote.photos || {}, out.photos || {});
+  var lg = (out.settings && out.settings.genesis) || {}, rg = (remote.settings && remote.settings.genesis) || {};
+  out.settings = out.settings || {};
+  out.settings.genesis = {
+    relay: String(lg.relay || rg.relay || ''),
+    host: (lg.host === 'prd' || rg.host === 'prd') ? 'prd' : 'dev',
+    auto: (lg.auto === false || rg.auto === false) ? false : true
+  };
   var lv = out.vehicle || {}, rv = remote.vehicle || {};
   var v = Object.assign({}, rv, lv);
   if((n(rv.odo) || 0) > 0 && (!lv.odoAt || String(rv.odoAt || '') > String(lv.odoAt || ''))){
@@ -2758,6 +2788,138 @@ function schedulePush(){
 }
 
 /* =========================================================================
+   제네시스 Client ID·Secret 비공개 저장소 동기화 (shared/api-keys.json)
+   -------------------------------------------------------------------------
+   · GitHub 토큰(picklePc.token.v1)이 연결되어 있으면 제네시스 디벨로퍼스 키를
+     비공개 저장소 sogic8-web/pickle-workspace 의 shared/api-keys.json 에
+     Base64로 인코딩해 둔다 → 폰·태블릿·PC에서 한 번만 입력하면 된다.
+   · CRITICAL: 쓰기 전에 항상 최신 파일과 sha를 읽어 groq·gemini·openai 등
+     다른 앱이 넣은 키와 파일의 다른 필드를 그대로 둔 채 병합한다.
+   · 빈 값으로는 원격 키를 지우지 않는다(이 기기에서만 지워진다).
+   ========================================================================= */
+async function pushSharedKeys(patch, silent){
+  if(!ghToken()) return { pushed:false, noToken:true };
+  try{
+    var cur = await readKeysFile();
+    var file = JSON.parse(JSON.stringify(cur.file || {}));
+    var keys = Object.assign({}, (file && file.keys) || {});
+    var enc = String(file.encoded || '').toLowerCase() === 'base64';
+    if(!enc){   /* 예전에 평문으로 저장된 파일은 한 번만 Base64로 바꿔 쓴다 */
+      Object.keys(keys).forEach(function(k){ var v = String(keys[k] || '').trim(); if(v) keys[k] = b64e(v); });
+    }
+    var changed = false;
+    Object.keys(patch || {}).forEach(function(k){
+      var v = String(patch[k] == null ? '' : patch[k]).trim();
+      if(!v) return;                       /* 빈 값은 원격 값을 덮어쓰지 않는다 */
+      var stored = b64e(v);
+      if(keys[k] !== stored){ keys[k] = stored; changed = true; }
+    });
+    if(!changed && cur.file && cur.file.keys) return { pushed:false, unchanged:true, updatedAt:String(file.updatedAt || '') };
+    file.version = file.version || 1;
+    file.encoded = 'base64';
+    file.updatedAt = new Date().toISOString();
+    file.keys = keys;
+    var payload = {
+      message:'chore(shared): 제네시스 Client ID·Secret 동기화',
+      content: b64e(JSON.stringify(file, null, 1)),
+      branch: GH.branch
+    };
+    if(cur.sha) payload.sha = cur.sha;
+    var path = '/repos/' + GH.owner + '/' + GH.repo + '/contents/' + GH.keys;
+    try{
+      await ghJson(path, { method:'PUT', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
+    }catch(e){
+      if(e.status === 409){
+        var again = await readKeysFile();
+        if(again.sha) payload.sha = again.sha; else delete payload.sha;
+        await ghJson(path, { method:'PUT', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
+      }else throw e;
+    }
+    REMOTE_KEYS = null;
+    return { pushed:true, at:file.updatedAt };
+  }catch(e){
+    if(!silent) toast('제네시스 키를 저장소에 올리지 못했습니다. ' + (e.status === 403 || e.status === 401 ? '토큰 권한(Contents)을 확인해 주세요.' : (e.message || '')), 'err', 5200);
+    return { pushed:false, error: e.status || e.message };
+  }
+}
+async function pullGenesisKeys(silent){
+  var g = genCfg(true);
+  if(!ghToken()) return { loaded:false };
+  try{
+    var r = await loadRemoteKeys(true);
+    var remoteAt = String(r.updatedAt || '');
+    var localAt = String(g.keysAt || '');
+    var newer = !localAt || remoteAt > localAt;
+    var got = [];
+    if(r.genesisClientId && (!g.clientId || newer) && g.clientId !== r.genesisClientId){
+      g.clientId = r.genesisClientId; got.push('Client ID');
+    }
+    if(r.genesisClientSecret && (!g.clientSecret || newer) && g.clientSecret !== r.genesisClientSecret){
+      g.clientSecret = r.genesisClientSecret; got.push('Client Secret');
+    }
+    if(remoteAt && newer) g.keysAt = remoteAt;
+    if(got.length){
+      saveCfg();
+      if(!silent) toast('저장소에서 제네시스 ' + got.join('·') + '을 불러왔습니다.', 'ok', 3600);
+    }
+    return { loaded:got.length > 0, got:got, at:remoteAt };
+  }catch(e){
+    return { loaded:false, error: e.status || e.message };
+  }
+}
+async function syncGenesisKeys(silent){
+  var g = genCfg();
+  if(!g) return { pushed:false };
+  var patch = {};
+  if(g.clientId) patch.genesisClientId = g.clientId;
+  if(g.clientSecret) patch.genesisClientSecret = g.clientSecret;
+  if(!Object.keys(patch).length) return { pushed:false, empty:true };
+  if(!ghToken()){
+    if(!silent) toast('GitHub 토큰이 없어 제네시스 키를 이 기기에만 저장했습니다.', 'warn', 4600);
+    return { pushed:false, noToken:true };
+  }
+  var r = await pushSharedKeys(patch, silent);
+  if(r.pushed){
+    g.keysAt = r.at; saveCfg();
+    if(!silent) toast('제네시스 키를 비공개 저장소에 저장했습니다. 다른 기기에서도 자동으로 들어옵니다.', 'ok', 4200);
+  }else if(r.unchanged && !silent){
+    toast('제네시스 키는 이미 저장소와 같습니다.', 'ok', 3000);
+  }
+  return r;
+}
+/* 비밀값이 아닌 제네시스 설정(중계기·데이터 서버·자동 가져오기)은 기록과 함께 상태 파일에 둔다 */
+function syncGenSettingsToState(){
+  var g = genCfg(true);
+  if(!ST.settings || typeof ST.settings !== 'object') ST.settings = {};
+  ST.settings.genesis = { relay:String(g.relay || ''), host:g.host === 'prd' ? 'prd' : 'dev', auto:g.auto !== false };
+  saveLocal(true);
+  schedulePush();
+}
+function applyStateSettings(){
+  var gs = ST.settings && ST.settings.genesis;
+  if(!gs) return false;
+  var g = genCfg(true), raw = (CFG.gen || {}), changed = false;
+  if(!g.relay && gs.relay){ g.relay = String(gs.relay); changed = true; }
+  if(gs.host === 'prd' && g.host !== 'prd'){ g.host = 'prd'; changed = true; }
+  if(raw.auto === undefined && typeof gs.auto === 'boolean'){ g.auto = gs.auto; changed = true; }
+  if(changed){ saveCfg(); return true; }
+  return false;
+}
+async function saveSettings(){
+  readSettingsInputs();
+  syncGenSettingsToState();
+  closeSheet();
+  render();
+  var r = await syncGenesisKeys(true);
+  if(r && r.pushed) toast('설정을 저장했습니다. · 제네시스 키를 비공개 저장소에 저장했습니다.', 'ok', 4200);
+  else if(r && r.unchanged) toast('설정을 저장했습니다. (제네시스 키는 이미 저장소와 같습니다)', 'ok', 3600);
+  else if(r && r.noToken) toast('설정을 저장했습니다. · GitHub 토큰이 없어 제네시스 키는 이 기기에만 저장됩니다.', 'warn', 4600);
+  else if(r && r.error) toast('설정은 저장했습니다. 다만 제네시스 키를 저장소에 올리지 못했습니다: ' + r.error, 'err', 5200);
+  else toast('설정을 저장했습니다.', 'ok');
+  render();
+}
+
+/* =========================================================================
    설정 · 데이터 내보내기
    ========================================================================= */
 function readSettingsInputs(){
@@ -2787,12 +2949,17 @@ function settingsSheet(){
       (gn.lastOdo ? ' · ' + fmtNum(gn.lastOdo) + ' km' : '') +
       (gn.lastErr ? '<br><span style="color:#a53232">' + esc(gn.lastErr) + '</span>' : '') + '</div></div>';
   }else{
-    b += '<div class="banner warn" style="margin-bottom:8px">' + ic('info') + '<div><b>아직 연결하지 않았습니다</b><br>제네시스 디벨로퍼스 Client ID·Secret과 중계기 주소를 넣으면 시동을 끌 때마다 올라온 주행거리를 자동으로 가져옵니다.</div></div>';
+    var keyReady = !!(gn.clientId && gn.clientSecret);
+    b += '<div class="banner' + (keyReady ? '' : ' warn') + '" style="margin-bottom:8px">' + ic(keyReady ? 'check' : 'info') + '<div><b>' + (keyReady ? '키는 준비되었습니다 · 로그인만 하면 됩니다' : '아직 연결하지 않았습니다') + '</b><br>' +
+      (keyReady ? '아래 [제네시스 로그인 연결]로 한 번 로그인하면 시동을 끌 때마다 주행거리를 자동으로 가져옵니다.' : '제네시스 디벨로퍼스 Client ID·Secret과 중계기 주소를 넣으면 시동을 끌 때마다 올라온 주행거리를 자동으로 가져옵니다.') + '</div></div>';
   }
   b += '<div class="gen-url"><span class="lb">Redirect URL</span><code id="genRedirectTxt">' + esc(genRedirectUrl()) + '</code><button class="btn white sm" data-act="gen-copy-redirect">' + ic('check') + '복사</button></div>';
   b += '<div class="tiny muted" style="margin-top:5px;line-height:1.55">콘솔 → 설정의 <b>계정 API Redirect URL</b>과 <b>데이터 API Redirect URL</b> 모두 이 주소로 등록하고, host 값은 <b>' + esc(genRedirectHost()) + '</b> 입니다.</div>';
   b += '<div class="field" style="margin-top:10px"><label for="stGenId">Client ID</label><input type="text" id="stGenId" value="' + esc(gn.clientId) + '" placeholder="예: a1b2c3d4-..." autocomplete="off" spellcheck="false"></div>';
-  b += '<div class="field" style="margin-top:8px"><label for="stGenSecret">Client Secret <span class="tiny muted" style="font-weight:500">이 기기에만 저장</span></label><input type="password" id="stGenSecret" value="' + esc(gn.clientSecret) + '" placeholder="Client Secret" autocomplete="off"></div>';
+  b += '<div class="field" style="margin-top:8px"><label for="stGenSecret">Client Secret <span class="tiny muted" style="font-weight:500">' + (tok ? '비공개 저장소에 자동 저장' : '이 기기에만 저장') + '</span></label><input type="password" id="stGenSecret" value="' + esc(gn.clientSecret) + '" placeholder="Client Secret" autocomplete="off"></div>';
+  b += '<div class="tiny muted" id="genKeySync" style="margin-top:5px;line-height:1.55">' + (tok
+    ? (gn.keysAt ? '저장소 동기화 ' + esc(String(gn.keysAt).replace('T', ' ').slice(0, 16)) + ' · 설정을 저장하면 최신 값으로 다시 맞춥니다' : '설정을 저장하면 Client ID·Secret을 비공개 저장소에 함께 저장합니다. 다른 기기에서도 자동으로 들어옵니다.')
+    : 'GitHub 토큰이 없어 이 기기에만 저장됩니다. 토큰을 연결하면 폰·태블릿과 자동으로 맞춥니다.') + '</div>';
   b += '<div class="field" style="margin-top:8px"><label for="stGenRelay">중계기 URL <span class="tiny muted" style="font-weight:500">Cloudflare Worker</span></label><input type="url" id="stGenRelay" value="' + esc(gn.relay || GEN_RELAY_DEFAULT) + '" placeholder="https://kis-relay.….workers.dev" autocomplete="off" spellcheck="false"><div class="hint">자동매매에 쓰는 중계기에 제네시스 주소만 더하면 하나로 씁니다. 아래 [Worker 코드 복사]로 바꿔 붙여넣으세요.</div></div>';
   b += '<div class="field" style="margin-top:8px"><label for="stGenHost">데이터 서버</label><select id="stGenHost"><option value="dev"' + (gn.host !== 'prd' ? ' selected' : '') + '>개발 · dev-kr-ccapi (8081)</option><option value="prd"' + (gn.host === 'prd' ? ' selected' : '') + '>상용 · prd.kr-ccapi</option></select><div class="hint">공식 규격서 예제는 개발 서버입니다. 연결이 안 되면 상용으로 바꿔 보세요.</div></div>';
   b += '<label class="check" style="margin-top:10px"><input type="checkbox" id="stGenAuto"' + (gn.auto ? ' checked' : '') + '><span>앱을 열 때 주행거리 자동으로 가져오기<small>토큰이 만료되면 갱신 토큰으로 자동 연장합니다</small></span></label>';
@@ -2804,7 +2971,7 @@ function settingsSheet(){
     (genOn && gn.lastErrCode === '5005' ? '<button class="btn white sm" data-act="gen-agree">' + ic('check') + '동의 페이지 열기</button>' : '') +
     (genOn ? '<button class="btn danger sm" data-act="gen-disconnect">' + ic('close') + '연결 해제</button>' : '') + '</div>';
   b += '<div id="genTestOut"></div>';
-  b += '<div class="note" style="margin-top:10px"><b>Client Secret은 공개되지 않습니다.</b> 이 기기 브라우저(localStorage)에만 저장되고 공개 사이트·GitHub 저장소에는 올라가지 않습니다. 폰·태블릿에서도 쓰려면 그 기기에서 한 번 더 입력해 주세요.</div>';
+  b += '<div class="note" style="margin-top:10px"><b>Client Secret은 공개되지 않습니다.</b> GitHub 토큰이 연결되어 있으면 비공개 저장소(<b>pickle-workspace/shared/api-keys.json</b>)에 Base64로 인코딩해 저장하고, 토큰이 연결된 다른 기기(폰·태블릿·PC)에서 자동으로 불러옵니다. 공개 사이트(sogic8-web/pickle-pc)에는 들어가지 않습니다. 토큰이 없으면 이 기기(localStorage)에만 저장됩니다.</div>';
 
   b += '<div class="sec-label" style="margin-top:18px">기기 간 동기화</div>';
   b += '<div class="field"><label for="stToken">GitHub 토큰 · 비공개 저장소</label>' +
@@ -2882,12 +3049,18 @@ async function pullRemoteKeysUi(){
         got.push(name === 'groq' ? 'Groq' : 'Gemini');
       }
     });
+    var g = genCfg(true);
+    if(k.genesisClientId){ g.clientId = k.genesisClientId; got.push('제네시스 Client ID'); }
+    if(k.genesisClientSecret){ g.clientSecret = k.genesisClientSecret; got.push('제네시스 Secret'); }
+    if(k.updatedAt) g.keysAt = k.updatedAt;
     saveCfg();
     if(got.length){
-      var gi = $('#stGroq'), mi = $('#stGemini');
+      var gi = $('#stGroq'), mi = $('#stGemini'), idIn = $('#stGenId'), scIn = $('#stGenSecret');
       if(gi) gi.value = CFG.keys.groq || '';
       if(mi) mi.value = CFG.keys.gemini || '';
-      toast('저장소에서 ' + got.join(' · ') + ' 키를 불러왔습니다.', 'ok');
+      if(idIn) idIn.value = g.clientId || '';
+      if(scIn) scIn.value = g.clientSecret || '';
+      toast('저장소에서 ' + got.join(' · ') + ' 키를 불러왔습니다.', 'ok', 4200);
     }else{
       toast('저장소에 저장된 키가 없습니다.', 'warn');
     }
@@ -3034,7 +3207,7 @@ var ACTIONS = {
   'sync-now': function(){ syncNow(false); },
   'sync-pull': function(){ pullOnly(false); },
   'sync-push': function(){ pushOnly(false); },
-  'save-settings': function(){ readSettingsInputs(); closeSheet(); toast('설정을 저장했습니다.', 'ok'); render(); },
+  'save-settings': function(){ saveSettings(); },
   'test-key': function(){ testKeys(); },
   'pull-keys': function(){ pullRemoteKeysUi(); },
   'csv-fuel': function(){ exportCsv('fuel'); },
@@ -3109,11 +3282,16 @@ function init(){
         ST = mergeState(ST, r.state);
         saveLocal(true);
         SYNC.at = new Date().toISOString();
+        applyStateSettings();
         render();
       }
+      return pullGenesisKeys(false);
+    }).then(function(k){
+      if(k && k.loaded) render();
     }).catch(function(e){
       SYNC.state = 'error'; SYNC.msg = e.message;
       renderSyncChip();
+      return pullGenesisKeys(false);
     });
   }else{
     SYNC.state = 'local';
