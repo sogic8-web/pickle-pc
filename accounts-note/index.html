@@ -542,6 +542,7 @@ var TOKEN_KEY = 'picklePc.token.v1';
 var LS_CFG = 'accountsNote.v1.cfg';
 var LS_DATA = 'accountsNote.v1.data';
 var LS_MASK = 'accountsNote.v1.mask';
+var LS_DIRTY = 'accountsNote.v1.dirty';
 var GH = { owner:'sogic8-web', repo:'pickle-workspace', branch:'main', path:'accounts-note/state.json' };
 var SCHEMA = 'pickle.accounts-note.v1';
 var CATS = ['항공·여행','쇼핑·생활','금융·결제·포인트','공공·복지·직장','교통·차량','통신·IT·기기','엔터·미디어·교육·의료','기타'];
@@ -646,6 +647,7 @@ function loadLocal(){
   if(d) ST = normState(d);
 }
 
+function markDirty(){ store(LS_DIRTY, { at: now() }); }
 /* --------------------------- GitHub 동기화 --------------------------- */
 function token(){
   if(CFG && CFG.off) return '';
@@ -779,6 +781,7 @@ async function pushOnly(silent){
   setSync('busy');
   try{
     await pushState();
+    drop(LS_DIRTY);
     setSync('ok');
     clearBanner();
     renderSummary();
@@ -997,8 +1000,7 @@ function openEdit(id){
 }
 function saveEdit(){
   var name = $('#fName').value.trim();
-  if(!name){ toast('사이트 이름을 적어 주세요.', 'err'); $('#fName').focus(); return; }
-  var data = {
+  if(!name){ toast('사이트 이름을 적어 주세요.', 'err'); $('#fName').focus(); return; }  var data = {
     name: name,
     category: $('#fCat').value,
     loginId: $('#fLogin').value.trim(),
@@ -1019,6 +1021,7 @@ function saveEdit(){
   }
   ST.updatedAt = now();
   saveLocal();
+  markDirty();
   closeSheet($('#editSheet'));
   renderAll();
   schedulePush();
@@ -1047,6 +1050,7 @@ function doDelete(id){
   ST.updatedAt = now();
   delete reveal[id];
   saveLocal();
+  markDirty();
   closeSheet($('#viewSheet'));
   closeSheet($('#editSheet'));
   renderAll();
@@ -1364,6 +1368,7 @@ function togglePin(id){
   it.updatedAt = now();
   ST.updatedAt = now();
   saveLocal();
+  markDirty();
   renderAll();
   if(UI.viewId === id) openViewLocal();
   schedulePush();
@@ -1397,6 +1402,8 @@ async function boot(){
   if(ok){
     showWorkspace();
     if(!ST.items.length) toast('저장소에 아직 메모가 없습니다. 추가해 보세요.', null, 2600);
+    /* 지난번에 저장소로 못 보낸 변경이 있으면 이때 밀어 넣는다 */
+    if(read(LS_DIRTY)) pushOnly(true);
   } else if(ST.items.length){
     showWorkspace();
   } else {
