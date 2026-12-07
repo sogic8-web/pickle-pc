@@ -6093,17 +6093,35 @@ python trader.py --serve</div>
   }
   function snapDailyRows() {
     var b = CLOUD.snaps[snapBucketKey()] || {};
-    var keys = Object.keys(b).sort().filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k) && b[k]; });
-    var rows = keys.map(function (k) {
-      var s = b[k];
-      var real = snapRealizedOn(k);
-      return { key: k, dep: s.dep || 0, hold: s.hold || 0, eq: s.eq || 0, unr: s.unr || 0, real: real, total: (s.unr || 0) + real };
+    var keys = {};
+    Object.keys(b).forEach(function (k) { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && b[k]) keys[k] = true; });
+    /* 잔고 기록이 시작되기 전 날이라도 매매 기록이 있는 날은 실현손익만 보여 준다(추정값을 지어내지 않음). */
+    PROFILE_ORDER.forEach(function (k) {
+      ((CLOUD.eng[k] || {}).trades || []).forEach(function (t) {
+        var d = String(t.date || '');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d)) keys[d] = true;
+      });
     });
-    rows.forEach(function (r, i) {
-      var prev = i ? rows[i - 1].eq : null;
-      r.prev = prev;
-      r.delta = prev == null ? null : r.eq - prev;
-      var base = prev != null ? prev : (r.eq - r.total);
+    var rows = Object.keys(keys).sort().map(function (k) {
+      var s = b[k] || null;
+      var real = snapRealizedOn(k);
+      return {
+        key: k, hasSnap: !!s,
+        dep: s ? (s.dep || 0) : null,
+        hold: s ? (s.hold || 0) : null,
+        eq: s ? (s.eq || 0) : null,
+        unr: s ? (s.unr || 0) : null,
+        real: real,
+        total: (s ? (s.unr || 0) : 0) + real
+      };
+    });
+    var lastEq = null;
+    rows.forEach(function (r) {
+      r.prev = lastEq;
+      r.delta = (lastEq != null && r.eq != null) ? r.eq - lastEq : null;
+      if (r.eq != null) lastEq = r.eq;
+      if (r.unr == null) { r.rate = null; return; }
+      var base = r.prev != null ? r.prev : (r.eq - r.total);
       r.rate = base > 0 ? r.total / base * 100 : 0;
     });
     return rows;
@@ -6112,18 +6130,21 @@ python trader.py --serve</div>
     var daily = snapDailyRows(), map = {}, order = [];
     daily.forEach(function (r) {
       var m = r.key.slice(0, 7);
-      if (!map[m]) { map[m] = { key: m, dep: r.dep, hold: r.hold, eq: r.eq, unr: r.unr, real: 0, days: 0 }; order.push(m); }
+      if (!map[m]) { map[m] = { key: m, dep: null, hold: null, eq: null, unr: null, real: 0, days: 0 }; order.push(m); }
       var g = map[m];
-      /* 월말(마지막 날) 잔고·평가금액을 그 달 대표값으로 쓴다. */
-      g.dep = r.dep; g.hold = r.hold; g.eq = r.eq; g.unr = r.unr;
+      /* 월말(마지막 기록) 잔고·평가금액을 그 달 대표값으로 쓴다. */
+      if (r.eq != null) { g.dep = r.dep; g.hold = r.hold; g.eq = r.eq; }
+      if (r.unr != null) g.unr = r.unr;
       g.real += r.real; g.days += 1;
     });
-    var out = order.map(function (m) { var g = map[m]; g.total = g.unr + g.real; return g; });
-    out.forEach(function (g, i) {
-      var prev = i ? out[i - 1].eq : null;
-      g.prev = prev;
-      g.delta = prev == null ? null : g.eq - prev;
-      var base = prev != null ? prev : (g.eq - g.total);
+    var out = order.map(function (m) { var g = map[m]; g.total = (g.unr || 0) + g.real; return g; });
+    var lastEq = null;
+    out.forEach(function (g) {
+      g.prev = lastEq;
+      g.delta = (lastEq != null && g.eq != null) ? g.eq - lastEq : null;
+      if (g.eq != null) lastEq = g.eq;
+      if (g.unr == null) { g.rate = null; return; }
+      var base = g.prev != null ? g.prev : (g.eq - g.total);
       g.rate = base > 0 ? g.total / base * 100 : 0;
     });
     return out;
@@ -6132,7 +6153,10 @@ python trader.py --serve</div>
     if (period === 'month') return key.slice(0, 4) + '.' + key.slice(5, 7);
     return Number(key.slice(5, 7)) + '/' + key.slice(8, 10);
   }
-  function snapRateTxt(v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v || 0).toFixed(2) + '%'; }
+  function snapRateTxt(v) {
+    if (v == null) return '—';
+    return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v || 0).toFixed(2) + '%';
+  }
   function snapMoney(n, signed) {
     if (n == null) return '—';
     var t = compactWon(Math.abs(n));
@@ -6161,29 +6185,32 @@ python trader.py --serve</div>
       h += '<div class="notice info"><div>아직 저장된 기록이 없습니다. 실전 계좌를 연결하면 그날 잔고·보유 평가금액이 하루 한 줄로 자동 저장되고, 다음 날부터 일별·월별 표가 채워집니다.</div></div>';
     } else {
       /* ① 평가손익 · 실현손익 · 합계 */
-      var unrLast = rows[rows.length - 1].unr || 0;
+      var lastUnr = null, lastSnap = null, k1;
+      for (k1 = rows.length - 1; k1 >= 0; k1 -= 1) { if (rows[k1].unr != null) { lastUnr = rows[k1].unr; break; } }
+      for (k1 = rows.length - 1; k1 >= 0; k1 -= 1) { if (rows[k1].eq != null) { lastSnap = rows[k1]; break; } }
       var realSum = rows.reduce(function (a, r) { return a + r.real; }, 0);
-      var totSum = unrLast + realSum;
-      var firstBase = rows[0].prev != null ? rows[0].prev : (rows[0].eq - rows[0].total);
-      var totRate = firstBase > 0 ? totSum / firstBase * 100 : 0;
+      var totSum = (lastUnr || 0) + realSum;
+      var firstEq = null, k2;
+      for (k2 = 0; k2 < rows.length; k2 += 1) { if (rows[k2].eq != null) { firstEq = rows[k2]; break; } }
+      var baseEq = firstEq ? (firstEq.prev != null ? firstEq.prev : (firstEq.eq - firstEq.total)) : null;
+      var totRate = (lastUnr == null || baseEq == null || baseEq <= 0) ? null : totSum / baseEq * 100;
       h += '<div class="snap-wrap"><div class="snap-cap"><span class="n">1</span> ' + (period === 'month' ? '월별' : '일일') + ' 평가손익 합계표 <span class="hint">합계 = 평가손익 + 실현손익</span></div>';
       h += '<div class="tbl-wrap"><table class="tbl snap-tbl"><colgroup><col style="width:20%"><col style="width:22%"><col style="width:22%"><col style="width:22%"><col style="width:14%"></colgroup>';
       h += '<thead><tr><th>' + (period === 'month' ? '월' : '날짜') + '</th><th>평가손익</th><th>실현손익</th><th>합계</th><th>수익률</th></tr></thead><tbody>';
       rows.forEach(function (r) {
         h += '<tr' + (r.key === todayKey ? ' class="today"' : '') + '><td>' + snapLabel(r.key, period) + '</td>' +
-          '<td class="' + signCls(r.unr) + '">' + snapMoney(r.unr, true) + '</td>' +
+          '<td class="' + signCls(r.unr || 0) + '">' + snapMoney(r.unr, true) + '</td>' +
           '<td class="' + signCls(r.real) + '">' + snapMoney(r.real, true) + '</td>' +
           '<td class="' + signCls(r.total) + '"><b>' + snapMoney(r.total, true) + '</b></td>' +
-          '<td class="' + signCls(r.rate) + '">' + snapRateTxt(r.rate) + '</td></tr>';
+          '<td class="' + signCls(r.rate || 0) + '">' + snapRateTxt(r.rate) + '</td></tr>';
       });
       h += '</tbody><tfoot><tr><td>합계</td>' +
-        '<td class="' + signCls(unrLast) + '">' + snapMoney(unrLast, true) + '</td>' +
+        '<td class="' + signCls(lastUnr || 0) + '">' + snapMoney(lastUnr, true) + '</td>' +
         '<td class="' + signCls(realSum) + '">' + snapMoney(realSum, true) + '</td>' +
         '<td class="' + signCls(totSum) + '">' + snapMoney(totSum, true) + '</td>' +
-        '<td class="' + signCls(totRate) + '">' + snapRateTxt(totRate) + '</td></tr></tfoot></table></div></div>';
+        '<td class="' + signCls(totRate || 0) + '">' + snapRateTxt(totRate) + '</td></tr></tfoot></table></div></div>';
       /* ② 전체 평가금액 */
-      var last = rows[rows.length - 1];
-      var spanDelta = last.eq - firstBase;
+      var spanDelta = (lastSnap && baseEq != null) ? lastSnap.eq - baseEq : null;
       h += '<div class="snap-wrap"><div class="snap-cap"><span class="n">2</span> 전체 평가금액 합계표 <span class="hint">합계 행 = 최신 평가금액 · 기간 변동</span></div>';
       h += '<div class="tbl-wrap"><table class="tbl snap-tbl"><colgroup><col style="width:18%"><col style="width:21%"><col style="width:21%"><col style="width:22%"><col style="width:18%"></colgroup>';
       h += '<thead><tr><th>' + (period === 'month' ? '월' : '날짜') + '</th><th>예수금</th><th>보유평가</th><th>전체평가</th><th>증감</th></tr></thead><tbody>';
@@ -6192,14 +6219,14 @@ python trader.py --serve</div>
           '<td>' + snapMoney(r.dep) + '</td>' +
           '<td>' + snapMoney(r.hold) + '</td>' +
           '<td><b>' + snapMoney(r.eq) + '</b></td>' +
-          '<td class="' + signCls(r.delta == null ? 0 : r.delta) + '">' + (r.delta == null ? '—' : snapMoney(r.delta, true)) + '</td></tr>';
+          '<td class="' + signCls(r.delta || 0) + '">' + snapMoney(r.delta, true) + '</td></tr>';
       });
       h += '</tbody><tfoot><tr><td>최신</td>' +
-        '<td>' + snapMoney(last.dep) + '</td>' +
-        '<td>' + snapMoney(last.hold) + '</td>' +
-        '<td>' + snapMoney(last.eq) + '</td>' +
-        '<td class="' + signCls(spanDelta) + '">' + snapMoney(spanDelta, true) + '</td></tr></tfoot></table></div></div>';
-      h += '<div class="mini-note" style="margin-top:9px">' + (period === 'month' ? '월별은 그 달 마지막 날 잔고·평가금액과 한 달 실현손익을 합칩니다.' : '잔고를 조회할 때마다 그날 줄을 갱신합니다. 지난 날 줄은 그날 마지막 잔고입니다.') + ' 합계 행의 평가손익은 최신(보유 미실현) 값이고, 실현손익만 기간 합계입니다. · 실현손익은 매매 기록 기준이라 두 성향을 합쳐 셉니다.</div>';
+        '<td>' + snapMoney(lastSnap ? lastSnap.dep : null) + '</td>' +
+        '<td>' + snapMoney(lastSnap ? lastSnap.hold : null) + '</td>' +
+        '<td>' + snapMoney(lastSnap ? lastSnap.eq : null) + '</td>' +
+        '<td class="' + signCls(spanDelta || 0) + '">' + snapMoney(spanDelta, true) + '</td></tr></tfoot></table></div></div>';
+      h += '<div class="mini-note" style="margin-top:9px">' + (period === 'month' ? '월별은 그 달 마지막 날 잔고·평가금액과 한 달 실현손익을 합칩니다.' : '잔고를 조회할 때마다 그날 줄을 갱신합니다. 지난 날 줄은 그날 마지막 잔고입니다.') + ' 합계 행의 평가손익은 최신(보유 미실현) 값이고, 실현손익만 기간 합계입니다. · 실현손익은 매매 기록 기준이라 두 성향을 합쳐 셉니다. 잔고 기록(“—”)이 없는 날은 매매 기록의 실현손익만 표시합니다.</div>';
     }
     h += '</div></div>';
     return h;
