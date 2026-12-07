@@ -2519,7 +2519,7 @@ function genConnect(){
   var state = 'pc' + Math.random().toString(36).slice(2, 12);
   g.state = state;
   saveCfg();
-  var u = GEN_ACCOUNTS_URL + '/api/authorize/ccsp/oauth?client_id=' + encodeURIComponent(g.clientId) +
+  var u = GEN_ACCOUNTS_URL + '/api/authorize/ccsp/oauth?clientId=' + encodeURIComponent(g.clientId) +
     '&host=' + encodeURIComponent(genRedirectHost()) + '&state=' + encodeURIComponent(state);
   location.href = u;
 }
