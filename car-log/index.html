@@ -1279,9 +1279,12 @@ function removeRec(kind, id){
 }
 function pushHistory(date, odo, range){
   if(!ST.vehicle.history) ST.vehicle.history = [];
-  ST.vehicle.history = ST.vehicle.history.filter(function(x){ return String(x.date) !== String(date); });
-  ST.vehicle.history.push({ date:date, odo:odo, range:(range == null ? undefined : range), src:'기록' });
-  ST.vehicle.history.sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); });
+  var d = String(date || todayISO()).slice(0, 10);
+  /* 같은 날이라도 주행거리가 다르면 따로 남긴다(거리 계산의 기준점이 사라지지 않게) */
+  ST.vehicle.history = ST.vehicle.history.filter(function(x){ return !(String(x.date) === d && (n(x.odo) || 0) === (n(odo) || 0)); });
+  ST.vehicle.history.push({ date:d, odo:odo, range:(range == null ? undefined : range), src:'기록' });
+  ST.vehicle.history.sort(function(a, b){ return String(a.date).localeCompare(String(b.date)) || (n(a.odo) || 0) - (n(b.odo) || 0); });
+  if(ST.vehicle.history.length > 400) ST.vehicle.history = ST.vehicle.history.slice(-400);
 }
 function noteOdometer(date, odo){
   odo = n(odo);
@@ -2039,9 +2042,12 @@ function mergeHistory(a, b){
   var map = {};
   (a || []).concat(b || []).forEach(function(h){
     if(!h || !h.date) return;
-    if(!map[h.date] || (n(h.odo) || 0) > (n(map[h.date].odo) || 0)) map[h.date] = h;
+    var k = String(h.date) + '|' + (n(h.odo) || 0);
+    if(!map[k]) map[k] = h;
   });
-  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(x, y){ return String(x.date).localeCompare(String(y.date)); });
+  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(x, y){
+    return String(x.date).localeCompare(String(y.date)) || (n(x.odo) || 0) - (n(y.odo) || 0);
+  });
 }
 function mergeState(local, remote){
   if(!remote) return normalizeState(local);
