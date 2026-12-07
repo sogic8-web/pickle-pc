@@ -767,7 +767,7 @@ function loadAll(){
   var now = new Date();
   PICK.y = String(now.getFullYear());
   PICK.m = String(now.getMonth() + 1);
-  if(!ST.vehicle.odoAt) ST.vehicle.odoAt = todayISO();
+  if(!ST.vehicle.odoAt && (n(ST.vehicle.odo) || 0) > 0) ST.vehicle.odoAt = todayISO();
   saveLocal(true);
 }
 function saveLocal(quiet){
@@ -2689,7 +2689,11 @@ function mergeState(local, remote){
   };
   var lv = out.vehicle || {}, rv = remote.vehicle || {};
   var v = Object.assign({}, rv, lv);
-  if((n(rv.odo) || 0) > 0 && (!lv.odoAt || String(rv.odoAt || '') > String(lv.odoAt || ''))){
+  /* 이 기기에 차량 정보가 아직 없으면 저장소 값을 채운다(빈 값으로 저장소 값을 덮지 않는다) */
+  ['model','plate','year','fuel'].forEach(function(k){
+    if(!String(lv[k] == null ? '' : lv[k]).trim() && String(rv[k] == null ? '' : rv[k]).trim()) v[k] = rv[k];
+  });
+  if((n(rv.odo) || 0) > 0 && (!(n(lv.odo) || 0) || !lv.odoAt || String(rv.odoAt || '') > String(lv.odoAt || ''))){
     v.odo = rv.odo; v.odoAt = rv.odoAt;
     if(n(rv.range) > 0){ v.range = rv.range; v.rangeAt = rv.rangeAt; }
   }
