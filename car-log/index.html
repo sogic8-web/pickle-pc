@@ -1109,7 +1109,7 @@ function recHtml(row){
     h += '<div class="rec-sub">' + esc(fmtDate(r.date)) + ' · ' + esc(r.fuelType) + ' · ' + fmtNum(r.liters, 1) + 'L · ' + (r.price ? fmtNum(r.price) + '원/L' : '-') + ' · ' + (r.odometer ? fmtNum(r.odometer) + 'km' : 'km 미입력') + '</div>';
     if(r.memo) h += '<div class="rec-sub" style="color:var(--ink2)">' + esc(r.memo) + '</div>';
     h += photoThumbs(r.photos);
-    h += '</div><div class="rec-amt"><b>' + fmtNum(r.amount) + '원</b>' + (segs[r.id] ? '<small>' + fmtNum(segs[r.id].kmpl, 1) + ' km/L</small>' : '<small style="color:' + co.c + '">' + esc(r.station) + '</small>');
+    h += '</div><div class="rec-amt"><b>' + fmtNum(r.amount) + '원</b>' + (segs[r.id] ? '<small>' + fmtNum(segs[r.id].kmpl, 1) + ' km/L</small>' : (r.odometer ? '<small>' + fmtNum(r.odometer) + ' km</small>' : ''));
     h += recTools('fuel', r.id) + '</div>';
   }else if(row.kind === 'maint'){
     h += '<div class="rec-ico maint">' + ic('wrench') + '</div>';
