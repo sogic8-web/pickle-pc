@@ -1825,9 +1825,39 @@ function bindInstall(){
   syncInstallUI();
 }
 
+/* 서비스 워커: 등록 + 업데이트 확인.
+   새 버전이 활성화되면(controllerchange) 한 번만 자동 새로고침해 늘 최신 화면을 보여 준다. */
+var swReg = null, swReloading = false, swHadController = false;
+function reloadOnce(){
+  if(swReloading) return;
+  swReloading = true;
+  location.reload();
+}
+function checkForUpdate(){
+  if(!swReg || !swReg.update) return;
+  try{ swReg.update().catch(function(){}); }catch(e){}
+}
 function registerServiceWorker(){
   if(!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-  navigator.serviceWorker.register('sw.js', { scope:'./' }).catch(function(err){
+  swHadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    /* 첫 설치(컨트롤러 없음) 때는 새로고침하지 않는다 — 필요한 시점은 ‘새 버전으로 바뀐’ 때뿐 */
+    if(!swHadController) return;
+    reloadOnce();
+  });
+  navigator.serviceWorker.register('sw.js', { scope:'./' }).then(function(reg){
+    swReg = reg;
+    checkForUpdate();          // 진입할 때마다 새 버전 확인
+    if(reg.addEventListener){
+      reg.addEventListener('updatefound', function(){
+        var nw = reg.installing;
+        if(!nw) return;
+        nw.addEventListener('statechange', function(){
+          if(nw.state === 'installed' && navigator.serviceWorker.controller) reloadOnce();
+        });
+      });
+    }
+  }).catch(function(err){
     console.warn('Service Worker 등록 실패:', err && err.message);
   });
 }
@@ -1844,6 +1874,7 @@ function hardRefresh(){
   var nav = navigator.serviceWorker;
   if(nav && nav.getRegistration){
     nav.getRegistration().then(function(reg){
+      if(reg && !swReg) swReg = reg;
       return (reg && reg.update) ? reg.update().catch(function(){}) : null;
     }).then(function(){ go(); }).catch(function(){ go(); });
     setTimeout(go, 1500);   // 응답이 늦으면 그대로 새로고침
@@ -2822,8 +2853,9 @@ function bindSync(){
     if(window.confirm('이 기기에서 동기화 연결을 해제할까요? 북마크는 이 기기에 그대로 남습니다.')) disconnectSync();
   });
 
-  /* 자동 동기화 없음 — 페이지를 열거나 포커스가 돌아와도 GitHub에 요청하지 않는다.
-     폰·PC를 맞추는 일은 「🔄 동기화」 버튼을 눌렀을 때만 일어난다. */
+  /* GitHub에 올리는 일(자동 Push)은 하지 않는다.
+     진입·복귀 때는 pullFresh() 가 ‘더 새로운 원격 목록’만 조용히 받아 두고,
+     폰·PC를 실제로 맞추는 일은 「🔄 동기화」 버튼을 눌렀을 때 일어난다. */
   setInterval(function(){ if(sync.status === 'synced') renderSyncUI(); }, 30000);
 }
 
@@ -3129,6 +3161,7 @@ function openAddSheet(){
 function resetLauncherView(){
   if(editing) setEditing(false);
   activeCat = 'all';
+  bmCat = 'all';
   editingDirty = false;
   editingId = null;
   draft = null;
@@ -3136,7 +3169,49 @@ function resetLauncherView(){
   $$('.sheet').forEach(function(s){ if(!s.hidden) closeSheet(s.id); });
   try{ hideToast(); }catch(e){}
   render();
+  try{ renderBookmarks(); }catch(e){}
   window.scrollTo(0, 0);
+}
+
+/* 런처 창이 실수로 다른 화면에 가 있으면(예: 사이트가 이 창에서 열린 경우)
+   첫 화면으로 되돌린다. 바탕화면 아이콘을 눌렀을 때 마지막에 보던 사이트가
+   뜨지 않게 하는 마지막 안전장치다. */
+function ensureLauncherPath(){
+  if(location.protocol !== 'http:' && location.protocol !== 'https:') return;
+  if(location.pathname.indexOf('/pickle-pc/hub/') === 0) return;
+  var home = '/pickle-pc/hub/?home=1';
+  try{ location.replace(home); }catch(e){ location.href = home; }
+}
+
+/* 진입·복귀 때 GitHub에 저장된 최신 목록이 더 새로우면 조용히 받아 둔다.
+   - 아직 올리지 않은 내 변경(sync.dirty)이 있으면 절대 덮지 않는다.
+   - 이 자동 확인은 GitHub에 올리지 않는다(올리는 일은 「🔄 동기화」 버튼에서만).
+   - 실패는 조용히 넘긴다(안내는 수동 동기화에서). */
+var lastAutoPull = 0;
+async function pullFresh(force){
+  if(!sync.token || pulling || pushing) return;
+  var now = Date.now();
+  if(!force && now - lastAutoPull < 60000) return;   // 1분에 한 번까지만
+  lastAutoPull = now;
+  if(sync.dirty) return;
+  try{
+    var r = await ghSyncFetch('GET');
+    if(!r.ok) return;
+    var remote = remoteFromApi(r.json);
+    if(!remote) return;
+    var rTs = remote.data.updatedAt || 0;
+    var hasRemote = remote.data.bookmarks.length || remote.data.apps.length;
+    sync.sha = remote.sha;
+    saveSyncMeta();
+    if(hasRemote && rTs > (sync.updatedAt || 0) + 400){
+      applyRemote(remote.data, false);
+      sync.lastSyncAt = Date.now();
+      sync.lastPushAt = Math.max(sync.lastPushAt || 0, rTs);
+      sync.dirty = false;
+      saveSyncMeta();
+      setSyncStatus('synced');
+    }
+  }catch(e){ /* 자동 확인 실패는 무시 */ }
 }
 
 /* 런처 주소를 /pickle-pc/hub/ 하나로 맞춘다(…/index.html · ?쿼리 · #해시 제거). */
@@ -3154,20 +3229,48 @@ normalizeLauncherUrl();
 
 // 뒤로가기/탭 복귀로 페이지가 되살아날 때(bfcache)도 첫 화면으로.
 window.addEventListener('pageshow', function(e){
-  if(e.persisted) resetLauncherView();
+  if(e.persisted){
+    ensureLauncherPath();
+    resetLauncherView();
+    checkForUpdate();
+    pullFresh();
+  }
 });
 
-// 다른 앱에 다녀온 경우 등 1분 넘게 가려져 있다 돌아오면 첫 화면으로 돌린다.
-// (시트에 입력 중인 내용은 건드리지 않는다)
+// 다른 앱·사이트에 다녀와서 런처로 돌아오면 늘 첫 화면에서 다시 시작한다.
+// (시트에 뭔가 입력 중일 때는 입력을 잃지 않도록 건드리지 않는다)
 var hiddenAt = 0;
 document.addEventListener('visibilitychange', function(){
   if(document.visibilityState === 'hidden'){ hiddenAt = Date.now(); return; }
   var away = hiddenAt ? Date.now() - hiddenAt : 0;
   hiddenAt = 0;
-  if(away < 60000) return;
+  ensureLauncherPath();
+  checkForUpdate();
+  if(away < 1500) return;
   if($$('.sheet').some(function(s){ return !s.hidden; })) return;
   resetLauncherView();
+  pullFresh();
 });
+
+// 동적으로 만들어진 링크까지 모두 — 어떤 사이트든 런처 창 안에서 열지 않고
+// 새 탭(외부 브라우저)에서 연다. 런처 창은 언제나 /pickle-pc/hub/ 를 유지한다.
+document.addEventListener('click', function(e){
+  if(e.defaultPrevented || editing || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if(!a) return;
+  var raw = a.getAttribute('href') || '';
+  if(!raw || raw.charAt(0) === '#') return;
+  var url;
+  try{ url = new URL(a.href, location.href); }catch(err){ return; }
+  if(url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  if(url.origin === location.origin && url.pathname.indexOf('/pickle-pc/hub/') === 0) return;
+  e.preventDefault();
+  /* noopener 를 옵션 문자열로 주면 window.open 이 늘 null 을 돌려주므로,
+     창을 연 뒤 opener 를 끊는다(팝업 차단 여부는 반환값으로 판단). */
+  var w = window.open(url.href, '_blank');
+  if(w){ try{ w.opener = null; }catch(err){} }
+  else { try{ location.assign(url.href); }catch(err){} }
+}, true);
 
 loadState();
 loadBookmarks();
@@ -3178,9 +3281,11 @@ bind();
 bindInstall();
 bindBookmarks();
 bindSync();
+ensureLauncherPath();
 resetLauncherView();
 registerServiceWorker();
 initSync();
+pullFresh();   // 토큰이 연결돼 있으면 최신 목록을 조용히 확인(내 변경은 건드리지 않음)
 
 // 로컬 파일로 열었을 때 안내(스캔은 https에서만 동작)
 if(location.protocol === 'file:'){
