@@ -753,9 +753,10 @@ function periodStats(per){
   });
   var dist = 0;
   if(inPer.length){
-    var first = base != null ? base : inPer[0].odo;
-    var last = inPer[inPer.length - 1].odo;
-    dist = Math.max(0, last - first);
+    var minIn = inPer.reduce(function(a, b){ return Math.min(a, b.odo); }, inPer[0].odo);
+    var maxIn = inPer.reduce(function(a, b){ return Math.max(a, b.odo); }, inPer[0].odo);
+    var baseOdo = base != null ? base : minIn;
+    dist = Math.max(0, maxIn - baseOdo);
   }
   var segs = fuelSegments(), segDist = 0, segL = 0, segN = 0;
   fuel.forEach(function(r){
