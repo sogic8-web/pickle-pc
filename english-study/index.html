@@ -5280,7 +5280,7 @@ var GH_OWNER = 'sogic8-web', GH_REPO = 'pickle-workspace', GH_BRANCH = 'main';
 var GH_PATH = 'english-study/state.json';
 var GH_KEYS_PATH = 'shared/api-keys.json';     /* 앱 공용 API 키 — 비공개 저장소에 Base64로만 저장 */
 var SCHEMA = 'pickle.english.state.v1';
-var APP_VER = '1.4.1';
+var APP_VER = '1.4.2';
 var CFG_VER = 2;          /* 2: 자동 읽기·연속 회화 기본 ON (이전 설정은 켜진 것으로 옮깁니다) */
 
 var LEVELS = [
@@ -7206,7 +7206,7 @@ function ghPullKeys(){
       var body = {}; try{ body = JSON.parse(txt); }catch(e){ throw new Error('저장소 응답을 읽지 못했습니다.'); }
       var file = null; try{ file = JSON.parse(b64dec(body.content || '')); }catch(e){}
       var pk = keysFromFile(file);
-      return { keys: pk ? pk.keys : null, updatedAt: pk ? pk.updatedAt : '', sha: body.sha };
+      return { keys: pk ? pk.keys : null, updatedAt: pk ? pk.updatedAt : '', sha: body.sha, file: (file && typeof file === 'object') ? file : null };
     });
   });
 }
@@ -7255,8 +7255,13 @@ function pushKeys(silent){
   if(!hasAnyKey() && !Object.keys(keysMeta().deleted || {}).length) return Promise.resolve({ pushed:false, empty:true });
   return ghPullKeys().then(function(remote){
     var remoteKeys = (remote && remote.keys) || {};
+    var raw = (remote && remote.file) || {};
     var deleted = keysMeta().deleted || {};
-    var payload = { version:1, encoded:'base64', updatedAt:new Date().toISOString(), keys:{} };
+    /* 다른 앱(차계부 등)이 같은 파일에 넣은 키와 파일의 다른 필드를 지우지 않도록 원본을 그대로 이어받는다 */
+    var payload = Object.assign({}, raw, { version:1, encoded:'base64', updatedAt:new Date().toISOString(), keys: Object.assign({}, raw.keys || {}) });
+    if(String(raw.encoded || '').toLowerCase() !== 'base64'){
+      Object.keys(payload.keys).forEach(function(n){ var v = String(payload.keys[n] || '').trim(); if(v) payload.keys[n] = b64enc(v); });
+    }
     keyNames().forEach(function(n){
       var v = deleted[n] ? '' : (String(S.cfg.keys[n] || '').trim() || String(remoteKeys[n] || '').trim());
       payload.keys[n] = v ? b64enc(v) : '';   /* 빈 값으로 원격 키를 덮어쓰지 않음 */
