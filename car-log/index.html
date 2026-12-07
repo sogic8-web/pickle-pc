@@ -2156,6 +2156,7 @@ function ocrAttachOn(){ var c = $('#ocrAttach'); return !!(c && c.checked); }
 var GEN_ACCOUNTS_URL = 'https://accounts.genesis.com';
 var GEN_RELAY_DEFAULT = 'https://kis-relay.sogic8.workers.dev';
 var GEN_HOSTS = { dev:'https://dev-kr-ccapi.genesis.com:8081', prd:'https://prd.kr-ccapi.genesis.com' };
+var GEN_OK_HOST = '';
 var GEN_ERR = {
   '4002':'요청 값이 올바르지 않습니다',
   '4011':'인증 헤더가 올바르지 않습니다',
@@ -2376,7 +2377,15 @@ async function genApiOnce(g, hostKey, path, search, allowRefresh){
     throw er;
   }
   if(!res.ok){
-    var e3 = new Error('HTTP ' + res.status);
+    if((res.status === 401 || res.status === 403) && allowRefresh && g.refreshToken){
+      await genRefreshToken();
+      return genApiOnce(g, hostKey, path, search, false);
+    }
+    var msg = res.status === 401 ? '인증이 만료되었습니다. [제네시스 로그인 연결]로 다시 로그인해 주세요.'
+      : res.status === 403 ? '호출 권한이 없습니다 (콘솔의 차량 활성화·약관을 확인해 주세요)'
+      : res.status === 404 ? '요청 주소를 찾지 못했습니다 (중계기 Worker를 먼저 업데이트해 주세요)'
+      : 'HTTP ' + res.status;
+    var e3 = new Error(msg);
     e3.status = res.status;
     if(res.status === 502 || res.status === 503) e3.network = true;
     throw e3;
@@ -2387,12 +2396,19 @@ async function genApiGet(path, search){
   var g = genCfg(true);
   await genEnsureToken();
   var order = g.host === 'prd' ? ['prd', 'dev'] : ['dev', 'prd'];
+  if(GEN_OK_HOST && order[0] !== GEN_OK_HOST){
+    order = [GEN_OK_HOST].concat(order.filter(function(h){ return h !== GEN_OK_HOST; }));
+  }
   var last = null;
   for(var i = 0; i < order.length; i++){
-    try{ return await genApiOnce(g, order[i], path, search, true); }
+    try{
+      var out = await genApiOnce(g, order[i], path, search, true);
+      GEN_OK_HOST = order[i];
+      return out;
+    }
     catch(e){
       last = e;
-      if(e.network) continue;
+      if(e.network){ if(GEN_OK_HOST === order[i]) GEN_OK_HOST = ''; continue; }
       throw e;
     }
   }
