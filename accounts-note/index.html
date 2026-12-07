@@ -370,6 +370,7 @@ a{color:inherit}
           <svg viewBox="0 0 24 24"><path d="M10.2 13.8a4 4 0 0 0 5.7 0l2.4-2.4a4 4 0 0 0-5.7-5.7l-1.3 1.3"/><path d="M13.8 10.2a4 4 0 0 0-5.7 0l-2.4 2.4a4 4 0 0 0 5.7 5.7l1.3-1.3"/></svg>
           저장소에 연결
         </button>
+        <button class="btn soft block sm" id="savedTokenBtn" type="button" hidden style="height:38px">이 기기에 저장된 토큰으로 연결</button>
       </div>
       <p class="note">연결하면 <b>sogic8-web/pickle-workspace</b> 의 <code>accounts-note/state.json</code> 만 읽고 씁니다.</p>
       <div class="mini-actions">
@@ -512,7 +513,7 @@ a{color:inherit}
       <button class="btn white" id="setExportCsv" type="button"><svg viewBox="0 0 24 24"><path d="M12 4.2v11"/><path d="m7.6 11.4 4.4 4.4 4.4-4.4"/><path d="M5 19.8h14"/></svg>CSV 백업</button>
       <button class="btn danger" id="setDisconnect" type="button"><svg viewBox="0 0 24 24"><path d="M15.6 8.4 20 12l-4.4 3.6"/><path d="M20 12H9.4"/><path d="M12.6 4.6H5.4a1.8 1.8 0 0 0-1.8 1.8v11.2a1.8 1.8 0 0 0 1.8 1.8h7.2"/></svg>연결 해제</button>
     </div>
-    <p class="note" style="text-align:left;margin-top:2px">연결을 해제하면 이 브라우저에 저장된 토큰과 메모 사본이 지워집니다. 비공개 저장소의 파일은 그대로 남습니다.</p>
+    <p class="note" style="text-align:left;margin-top:2px">연결을 해제하면 이 앱의 토큰 설정과 메모 사본만 지워집니다. 비공개 저장소 파일과 피클 PC·런처의 공용 토큰은 그대로 둡니다.</p>
   </div>
 </section>
 
@@ -951,6 +952,9 @@ function showLocked(){
   $('#maskBtn').style.visibility = 'hidden';
   $('#syncChip').style.display = 'none';
   $('#brandSub').textContent = '비공개 저장소에 연결하면 내 메모가 열립니다';
+  var hasSaved = false;
+  try{ hasSaved = !!String(localStorage.getItem(TOKEN_KEY) || '').trim(); }catch(e){}
+  $('#savedTokenBtn').hidden = !hasSaved;
   renderSyncChip();
 }
 function showWorkspace(){
@@ -1223,8 +1227,8 @@ function bind(){
   $('#setExportJson').addEventListener('click', function(){ exportData('json'); });
   $('#setExportCsv').addEventListener('click', function(){ exportData('csv'); });
   $('#setDisconnect').addEventListener('click', function(){
-    $('#confirmTitle').textContent = '이 기기에서 연결을 해제할까요?';
-    $('#confirmText').textContent = '이 브라우저에 저장된 토큰 사본과 메모 사본이 지워집니다. 비공개 저장소의 파일은 그대로 남습니다.';
+    $('#confirmTitle').textContent = '이 사이트 메모에서 연결을 해제할까요?';
+    $('#confirmText').textContent = '이 앱에서 쓰는 토큰 설정과 메모 사본이 지워집니다. 비공개 저장소의 파일과 피클 PC·런처가 쓰는 공용 토큰은 그대로 둡니다.';
     $('#confirm').classList.add('on');
     $('#scrim').classList.add('on');
     $('#confirmYes').onclick = function(){ doDisconnect(); };
@@ -1247,6 +1251,13 @@ function bind(){
     }
   });
   $('#tokenInput').addEventListener('keydown', function(e){ if(e.key === 'Enter') $('#connectBtn').click(); });
+  $('#savedTokenBtn').addEventListener('click', async function(){
+    CFG = { token:'', off:false }; store(LS_CFG, CFG);
+    setSync('busy');
+    var ok = await pullOnly(true);
+    if(ok){ showWorkspace(); toast('메모 ' + ST.items.length + '건을 불러왔습니다.', 'ok', 2400); }
+    else toast('불러오지 못했습니다. 토큰 권한을 확인해 주세요.', 'err', 3200);
+  });
   $('#helpBtn').addEventListener('click', function(){
     toast('메모는 공개 페이지에 없고, 토큰이 있는 기기에서만 비공개 저장소에서 불러옵니다.', null, 3600);
   });
@@ -1350,12 +1361,19 @@ function doDisconnect(){
   closeSheet($('#editSheet'));
   CFG = { token:'', off:true };
   store(LS_CFG, CFG);
-  try{ localStorage.removeItem(TOKEN_KEY); }catch(e){}
   drop(LS_DATA);
+  drop(LS_DIRTY);
   ST = { items:[], deleted:[], updatedAt:0 };
   UI.loaded = false; UI.q = ''; UI.cat = 'all'; UI.pinnedOnly = false;
   var q = $('#q'); if(q) q.value = '';
   document.body.classList.remove('has-q');
+  /* 화면에 남은 개인정보 흔적까지 지운다 */
+  $('#list').innerHTML = '';
+  $('#chips').innerHTML = '';
+  $('#resultMeta').textContent = '';
+  $('#statTotal').textContent = '0';
+  $('#statShown').textContent = '0';
+  $('#statPinned').textContent = '0';
   setSync('off');
   clearBanner();
   showLocked();
