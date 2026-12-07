@@ -808,6 +808,30 @@ table.snap-tbl .u{font-size:9.5px;color:var(--muted2);font-weight:700}
   table.snap-tbl{font-size:11px}
   table.snap-tbl thead th,table.snap-tbl tbody td,table.snap-tbl tfoot td{padding-left:4px;padding-right:4px}
 }
+/* ---------- 보유 종목 분류 (계좌 총계 ↔ 성향 / 미분류) ---------- */
+.own-box{border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#0c1727,#0a1322);padding:11px 12px;margin:0 0 12px}
+.own-box.warn{border-color:rgba(245,179,50,.34);background:linear-gradient(180deg,rgba(245,179,50,.09),rgba(245,179,50,.02))}
+.own-box.ok{border-color:rgba(33,200,119,.28);background:linear-gradient(180deg,rgba(33,200,119,.07),rgba(33,200,119,.02))}
+.own-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px;font-weight:800;color:var(--text2);line-height:1.5}
+.own-eq{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.own-eq b{color:#fff;font-weight:900}
+.own-eq i{font-style:normal;color:var(--muted);font-weight:800}
+.own-sub{font-size:11.5px;color:var(--muted);font-weight:700;margin-top:4px;line-height:1.55}
+.own-sub b{color:var(--text2)}
+.own-list{display:flex;flex-direction:column;gap:6px;margin-top:9px;max-height:296px;overflow:auto;-webkit-overflow-scrolling:touch}
+.own-row{display:flex;align-items:center;gap:7px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.02);flex-wrap:wrap}
+.own-row .nm{font-weight:800;font-size:12.5px;color:var(--text)}
+.own-row .cd{font-size:10.5px;color:var(--muted2);font-family:var(--mono)}
+.own-row .q{font-size:11.5px;color:var(--muted);font-weight:800;font-variant-numeric:tabular-nums}
+.own-row .acts{margin-left:auto;display:flex;gap:5px}
+.own-btn{font-size:11px;font-weight:900;padding:5px 9px;border-radius:8px;border:1px solid var(--line2);background:var(--panel3);color:var(--text2);white-space:nowrap;transition:transform .1s,border-color .15s,background .15s}
+.own-btn.safe{border-color:rgba(33,200,119,.42);color:#8ce3b6;background:rgba(33,200,119,.08)}
+.own-btn.risk{border-color:rgba(240,80,110,.42);color:#ffa7b8;background:rgba(240,80,110,.08)}
+.own-btn:active{transform:scale(.96)}
+.own-mini{font-size:10.5px;font-weight:900;padding:3px 7px;border-radius:7px;margin-left:4px;border:1px solid var(--line2);background:var(--panel3);color:var(--text2)}
+.own-mini.safe{border-color:rgba(33,200,119,.42);color:#8ce3b6}
+.own-mini.risk{border-color:rgba(240,80,110,.42);color:#ffa7b8}
+@media(max-width:420px){ .own-row .nm{font-size:12px} .own-btn{padding:5px 8px;font-size:10.5px} .own-head{font-size:12px} }
 
 </style>
 <body>
@@ -1638,6 +1662,22 @@ python trader.py --serve</div>
      한 바퀴(매수+매도)에 약 0.215%가 든다. 트레일링 익절 바닥선과 실현손익 계산에 같이 쓴다. */
   var KR_SELL_TAX_PCT = 0.185;
   var TRAIL_MIN_PROFIT_PCT = 1.0;
+  /* 한국 주식 호가 단위(2023 개편 이후) — 지정가 주문 가격을 이 단위로 맞춘다. */
+  function krTickSize(price) {
+    var p = Math.abs(Number(price) || 0);
+    if (p < 2000) return 1;
+    if (p < 5000) return 5;
+    if (p < 20000) return 10;
+    if (p < 50000) return 50;
+    if (p < 200000) return 100;
+    if (p < 500000) return 500;
+    return 1000;
+  }
+  function krRoundTick(price) {
+    var p = Math.max(1, Math.round(Number(price) || 0));
+    var t = krTickSize(p);
+    return Math.max(t, Math.round(p / t) * t);
+  }
   var PROFILE_ORDER = ['safe', 'aggressive'];
   function profOf(p) { return PROFILES[p] || PROFILES.safe; }
   function profOf(acc) { return PROFILES[(acc && acc.profile) || (typeof acc === 'string' ? acc : 'safe')] || PROFILES.safe; }
@@ -3521,7 +3561,7 @@ python trader.py --serve</div>
     h += '<div class="kpi"><div class="k">총 평가자산</div><div class="v" id="' + m + '-kpiEquity">— <small>원</small></div><div class="d" id="' + m + '-kpiEquitySub">—</div></div>';
     h += '<div class="kpi"><div class="k">누적 순이익 / 수익률</div><div class="v" id="' + m + '-kpiPnl">— <small>원</small></div><div class="d" id="' + m + '-kpiPnlSub">—</div></div>';
     h += '<div class="kpi"><div class="k">승률</div><div class="v" id="' + m + '-kpiWin">—</div><div class="d" id="' + m + '-kpiWinSub">—</div></div>';
-    h += '<div class="kpi"><div class="k">보유 / 현금 비중</div><div class="v" id="' + m + '-kpiHold">—</div><div class="d" id="' + m + '-kpiHoldSub">—</div><div class="bar"><i id="' + m + '-cashBar" style="width:100%"></i></div></div>';
+    h += '<div class="kpi"><div class="k">' + (live ? '보유 종목 (성향 / 계좌)' : '보유 / 현금 비중') + '</div><div class="v" id="' + m + '-kpiHold">—</div><div class="d" id="' + m + '-kpiHoldSub">—</div><div class="bar"><i id="' + m + '-cashBar" style="width:100%"></i></div></div>';
     h += '</section>';
     h += '<div class="desk-grid">';
     h += '  <div class="stack">';
@@ -3530,7 +3570,7 @@ python trader.py --serve</div>
     h += '      <div class="chart-box" id="' + m + '-chartBox"><div class="chart-empty" id="' + m + '-chartEmpty">▶ 자동매매를 시작하면<br>평가자산 추이가 여기에 실시간으로 그려집니다</div><div class="chart-tip" id="' + m + '-chartTip"></div></div>';
     h += '      <div class="chart-axis" id="' + m + '-chartAxis"></div></div></div>';
     h += '    <div class="card hold-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> 보유 종목 <span class="chip accent" id="' + m + '-holdCount">0종목</span></h2><span class="hint">AI가 지키는 다음 방어선</span></div>';
-    h += '      <div class="card-b"><div class="hold-sum" id="' + m + '-holdSum"></div><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>';
+    h += '      <div class="card-b">' + (live ? '<div id="' + m + '-ownBox"></div>' : '') + '<div class="hold-sum" id="' + m + '-holdSum"></div><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>';
     h += '    <div class="card"><div class="card-h"><h2>매수 · 매도 내역 <span class="chip neutral" id="' + m + '-tradeCount">0건</span></h2><div class="btn-row"><div class="seg" id="' + m + '-tradeSeg"><button data-f="all" class="on">전체</button><button data-f="buy">매수</button><button data-f="sell">매도</button></div><button class="btn sm ghost" id="' + m + '-csv">CSV</button></div></div>';
     h += '      <div class="card-b"><div class="scroll-hint">표를 옆으로 밀면 사유·수익률까지 보입니다 →</div><div class="tbl-wrap scroll"><table class="tbl" id="' + m + '-tradeTable"><thead><tr><th>일시</th><th>종목</th><th class="c">구분</th><th class="r">단가</th><th class="r">수량</th><th class="r">실현손익</th><th class="r">수익률</th><th>AI 판단 사유</th></tr></thead><tbody></tbody></table></div></div></div>';
     h += '    <div class="card"><div class="card-h"><h2>일자별 요약</h2><div class="btn-row"><span class="hint" id="' + m + '-dayCount">0일</span><button class="btn sm ghost" id="' + m + '-dailyCsv">CSV</button></div></div>';
@@ -4301,6 +4341,64 @@ python trader.py --serve</div>
     return d;
   }
 
+  /* 계좌 잔고와 성향 보유를 한눈에 맞춘다 — 숫자가 언제나 계좌 총계 = 안전 + 위험 + 미분류로 더해진다. */
+  function ownBoxHTML(bd, cashPct) {
+    bd = bd || cloudOwnBreakdown();
+    var stamp = cloudStampText(bd.at);
+    var staleChip = (bd.stale && stamp) ? '<span class="chip warn">' + stamp + ' 기준 · 지금 잔고 아님</span>' : '';
+    if (!bd.total) {
+      if (!CLOUD.connected) {
+        return '<div class="own-box warn"><div class="own-head">🔌 계좌 잔고를 아직 읽지 못했습니다</div>' +
+          '<div class="own-sub">아래 목록은 이 기기에 기록된 <b>이 성향의 보유</b>만 보여 줍니다. ' +
+          '설정 탭에서 계좌를 연결하면 <b>계좌 전체 보유 종목</b>과 미분류 종목이 함께 나타납니다.</div></div>';
+      }
+      return '';
+    }
+    var h = '<div class="own-box ' + (bd.unowned ? 'warn' : 'ok') + '">';
+    h += '<div class="own-head"><span class="own-eq">계좌 보유 <b>' + bd.total + '종목</b></span>' +
+      '<span class="own-eq">= 🛡️ 안전형 <b>' + bd.safe + '</b> + 🔥 위험형 <b>' + bd.aggressive + '</b> + 미분류 <b>' + bd.unowned + '</b></span>' +
+      (typeof cashPct === 'number' && isFinite(cashPct) ? '<span class="chip neutral">현금 ' + Math.round(cashPct) + '%</span>' : '') +
+      staleChip + '</div>';
+    if (bd.unowned) {
+      h += '<div class="own-sub">아직 성향을 정하지 않은 <b>' + bd.unowned + '종목</b>입니다 — AI가 매매하지 않습니다. ' +
+        '성향을 고르면 그 전략이 익절·손절·트레일링으로 관리합니다.</div><div class="own-list">';
+      bd.items.forEach(function (x) {
+        h += '<div class="own-row"><span class="nm">' + esc(x.name || x.code) + '</span><span class="cd">' + esc(x.code) + '</span>' +
+          '<span class="q">' + fmt(x.qty) + '주</span><span class="acts">' +
+          '<button class="own-btn safe" type="button" data-own-assign="safe" data-code="' + esc(x.code) + '">🛡️ 안전형</button>' +
+          '<button class="own-btn risk" type="button" data-own-assign="aggressive" data-code="' + esc(x.code) + '">🔥 위험형</button>' +
+          '</span></div>';
+      });
+      h += '</div>';
+    } else {
+      h += '<div class="own-sub">✓ 계좌의 모든 보유 종목이 성향에 배정됐습니다.</div>';
+    }
+    if (bd.ghosts && bd.ghosts.length) {
+      h += '<div class="own-sub">이 기기에만 남은 기록 <b>' + bd.ghosts.length + '종목</b>은 계좌에 없습니다 — 잔고를 새로 읽으면 정리됩니다.</div>';
+    }
+    h += '</div>';
+    return h;
+  }
+  /* 1-터치 분류 버튼 */
+  function bindOwnAssign(root) {
+    if (!root) return;
+    $$('[data-own-assign]', root).forEach(function (b) {
+      if (b.__ownBound) return;
+      b.__ownBound = true;
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var code = b.getAttribute('data-code') || '';
+        var prof = b.getAttribute('data-own-assign') || '';
+        if (!code || !prof) return;
+        var nm = (cloudHeld(code) || {}).name || code;
+        if (!cloudAssign(code, prof)) return;
+        cloudSave();
+        toast('🏷️ ' + nm + ' → ' + profOf(prof).emoji + ' ' + profOf(prof).label + ' 종목으로 지정');
+        renderDesk('live');
+        renderAccounts();
+      });
+    });
+  }
   function renderLiveDesk() {
     var m = 'live';
     var d = liveData();
@@ -4469,16 +4567,25 @@ python trader.py --serve</div>
     var we = $('#' + m + '-kpiWin');
     if (we) { we.textContent = (d.winRate === null || d.winRate === undefined) ? '—' : Number(d.winRate).toFixed(0) + '%'; we.className = 'v ' + (d.winRate >= 50 ? 'up' : d.winRate === null || d.winRate === undefined ? '' : 'down'); }
     setText(m + '-kpiWinSub', d.report ? ('청산 ' + ((d.report.trades || []).filter(function (t) { return t.side === 'sell'; }).length) + '회 · 최대낙폭 ' + fmt2(d.report.mdd_pct || 0) + '%') : '익절·손절 청산 기준');
-    setHTML(m + '-kpiHold', acc.positions.length + ' <small>종목</small>');
+    var liveBd = cloudOwnBreakdown();
+    if (m === 'live' && isCloudMode()) {
+      setHTML(m + '-kpiHold', acc.positions.length + ' <small>/ ' + liveBd.total + ' 종목</small>');
+    } else {
+      setHTML(m + '-kpiHold', acc.positions.length + ' <small>종목</small>');
+    }
     var cashPct;
     if (isCloudMode()) {
       var investedNow = 0;
       (d.holdings || []).forEach(function (h) { investedNow += (h.market_value || h.qty * h.price || 0); });
       cashPct = d.operating > 0 ? Math.max(0, Math.min(100, (d.operating - investedNow) / d.operating * 100)) : 0;
     } else cashPct = eq ? d.deposit / eq * 100 : 0;
-    setText(m + '-kpiHoldSub', isCloudMode()
-      ? '현금 ' + Math.round(cashPct) + '% · 주식 ' + Math.round(100 - cashPct) + '% (이 성향 운영금액 기준)'
-      : '현금 ' + Math.round(cashPct) + '% · 주식 ' + Math.round(100 - cashPct) + '%');
+    setText(m + '-kpiHoldSub', (m === 'live' && isCloudMode())
+      ? (liveBd.total
+        ? '🛡️' + liveBd.safe + ' · 🔥' + liveBd.aggressive + ' · 미분류' + liveBd.unowned
+        : (CLOUD.connected ? '계좌 보유 없음' : '계좌 미연결'))
+      : (isCloudMode()
+        ? '현금 ' + Math.round(cashPct) + '% · 주식 ' + Math.round(100 - cashPct) + '% (이 성향 운영금액 기준)'
+        : '현금 ' + Math.round(cashPct) + '% · 주식 ' + Math.round(100 - cashPct) + '%'));
     var cb = $('#' + m + '-cashBar'); if (cb) cb.style.width = Math.round(cashPct) + '%';
 
     var src = srcLabel(d.mode === 'live' ? 'kis' : (S.bridge.mock ? 'mock' : (stSrc())), true);
@@ -4490,9 +4597,17 @@ python trader.py --serve</div>
         : (conn ? connWord() + ' 대기' : '계좌 연결 전'));
     setText(m + '-updated', S.bridge.status && S.bridge.status.server_time ? (connWord() + ' 시각 ' + S.bridge.status.server_time.replace('T', ' ')) : '—');
 
-    setText('live-holdCount', acc.positions.length + '종목');
+    var holdBox = $('#' + m + '-ownBox');
+    if (holdBox) {
+      /* 클라우드 중계에서만 계좌 잔고를 직접 읽는다 — 브리지는 리포트의 보유를 그대로 쓴다. */
+      holdBox.innerHTML = isCloudMode() ? ownBoxHTML(liveBd, cashPct) : '';
+      if (isCloudMode()) bindOwnAssign(holdBox);
+    }
+    setText('live-holdCount', acc.positions.length + '종목' + (isCloudMode() && liveBd.total ? ' / 계좌 ' + liveBd.total : ''));
     var holdChip2 = $('#live-holdChips');
-    if (holdChip2) holdChip2.textContent = '보유 ' + acc.positions.length + '종목';
+    if (holdChip2) holdChip2.textContent = (isCloudMode() && liveBd.total)
+      ? '계좌 보유 ' + liveBd.total + '종목 · 미분류 ' + liveBd.unowned
+      : '보유 ' + acc.positions.length + '종목';
     renderHoldings('live');
     // 실전 매매내역 / 피드 / 일자별
     var filter = S.ui.tradeFilter.live || 'all';
@@ -4552,6 +4667,7 @@ python trader.py --serve</div>
   }
   function acctProfileCard(k) {
     var E = CLOUD.eng[k], P = profOf(k);
+    var AB = cloudOwnBreakdown();
     var rep = cloudReport(E);
     var own = cloudOwnHoldings(E);
     var eq = rep.final_equity || 0;
@@ -4567,7 +4683,7 @@ python trader.py --serve</div>
       '<div class="' + phaseCls + '"><span class="' + dotCls + '"></span> <span>' + phaseTxt + '</span></div></div>';
     h += '<div class="apc-rows">';
     h += '<div class="apc-row"><span>운영금액</span><b>' + fmt(base) + '원</b></div>';
-    h += '<div class="apc-row"><span>보유 종목</span><b>' + own.length + '종목</b></div>';
+    h += '<div class="apc-row"><span>보유 종목</span><b>' + own.length + '종목' + (AB.total ? ' <span class="apc-pct">/ 계좌 ' + AB.total + '</span>' : '') + '</b></div>';
     h += '<div class="apc-row"><span>평가자산</span><b>' + fmt(eq) + '원</b></div>';
     h += '<div class="apc-row"><span>평가손익</span><b class="' + signCls(pnl) + '">' + signedWon(pnl) + '원 <span class="apc-pct">' + pct(pctv, 2) + '</span></b></div>';
     h += '<div class="apc-row"><span>실현손익</span><b class="' + signCls(rep.realized_pnl || 0) + '">' + signedWon(rep.realized_pnl || 0) + '원</b></div>';
@@ -4594,7 +4710,10 @@ python trader.py --serve</div>
     h += '<div class="acct-head">';
     h += '<div class="ctrl-kicker">🏦 전체계좌 · LIVE ACCOUNT OVERVIEW</div>';
     h += '<div class="acct-conn"><span class="chip ' + (conn ? 'ok' : 'bad') + '">' + (conn ? (modeWord + ' 연결됨') : '계좌 미연결') + '</span>' +
-      (conn ? '<span class="chip neutral">' + esc(C.account || '') + '</span>' : '<button class="btn sm primary" id="acctConnectBtn">⚙️ 계좌 연결</button>') + '</div>';
+      (conn ? '<span class="chip neutral">' + esc(C.account || '') + '</span>' : '<button class="btn sm primary" id="acctConnectBtn">⚙️ 계좌 연결</button>') +
+      (conn ? '<span class="chip neutral">전략 ' + esc(cloudSummaryText() || '모두 대기') + '</span>' : '') +
+      (CLOUD.holdAt ? '<button class="btn sm ghost" type="button" id="acctBalanceBtn" title="한국투자증권 잔고를 다시 읽어 보유 종목 수를 맞춥니다">↻ 잔고 새로 읽기</button>' : '') +
+      '</div>';
     h += '</div>';
 
     if (!conn) {
@@ -4612,8 +4731,16 @@ python trader.py --serve</div>
     var opOver = conn && (C.equity || 0) > 0 && opSum > C.equity;
     h += '<div class="kpi"><div class="k">두 전략 운영금액 합</div><div class="v">' + fmt(opSum) + ' <small>원</small></div><div class="d">🛡️ ' + compactWon(CLOUD.eng.safe.operating) + ' · 🔥 ' + compactWon(CLOUD.eng.aggressive.operating) + '</div></div>';
     var todayReal = (CLOUD.eng.safe.dayRealized || 0) + (CLOUD.eng.aggressive.dayRealized || 0);
-    h += '<div class="kpi"><div class="k">전략 상태</div><div class="v" style="font-size:15px">' + esc(runTxt) + '</div><div class="d">오늘 실현 ' + signedWon(todayReal) + '원 · 계좌 보유 ' + C.holdings.length + '종목</div></div>';
+    var AB = cloudOwnBreakdown();
+    h += '<div class="kpi"><div class="k">계좌 보유 종목</div><div class="v">' + (conn || AB.at ? AB.total : '—') + ' <small>종목</small></div><div class="d" title="오늘 실현 ' + signedWon(todayReal) + '원">' +
+      (conn || AB.at
+        ? ('🛡️ ' + AB.safe + ' · 🔥 ' + AB.aggressive + ' · 미분류 ' + AB.unowned)
+        : '연결 전') + '</div></div>';
     h += '</section>';
+    if (AB.stale && AB.at) {
+      h += '<div class="notice warn" style="margin:0 0 12px"><div>⏱️ 지금 보이는 보유 ' + AB.total + '종목은 <b>' + cloudStampText(AB.at) + ' 기준</b> 마지막 잔고입니다 — ' +
+        (conn ? '잔고를 다시 읽는 중입니다.' : '계좌를 연결하면 지금 잔고로 맞춥니다.') + ' (<b>↻ 잔고 새로 읽기</b>)</div></div>';
+    }
     if (opOver) {
       h += '<div class="notice warn" style="margin:0 0 12px"><div>⚠️ 두 전략 운영금액 합(' + fmt(opSum) + '원)이 계좌 평가금액(' + fmt(C.equity) + '원)보다 큽니다 — 실제로는 먼저 주문한 쪽이 예수금을 쓰고, 남은 금액까지만 주문됩니다. 운영금액을 나눠 두면 두 전략이 고르게 돕니다.</div></div>';
     }
@@ -4623,31 +4750,48 @@ python trader.py --serve</div>
     /* 일별·월별 평가손익 합계표 + 전체 평가금액 합계표 (실전 계좌만) */
     h += snapCardHTML();
 
-    /* 실전 보유 종목 합계 (성향 표시) */
-    var rows = [];
-    PROFILE_ORDER.forEach(function (k) {
-      cloudOwnHoldings(CLOUD.eng[k]).forEach(function (h2) { rows.push(Object.assign({ owner: k }, h2)); });
-    });
-    var owned = {};
-    rows.forEach(function (r) { owned[r.code] = true; });
-    C.holdings.forEach(function (h2) {
-      if (owned[h2.code]) return;
-      rows.push({
-        owner: '', code: h2.code, name: h2.name, qty: h2.qty, avg_price: h2.avg_price,
+    /* 실전 보유 종목 합계 — 행은 언제나 KIS 잔고(C.holdings) 그대로, 성향은 표시만 한다. */
+    var rows = (C.holdings || []).filter(function (h2) { return h2 && num(h2.qty, 0) > 0; }).map(function (h2) {
+      return {
+        owner: cloudOwnerOf(h2.code), code: h2.code, name: h2.name, qty: h2.qty, avg_price: h2.avg_price,
         price: h2.price, market_value: h2.market_value, unrealized: h2.unrealized, return_pct: h2.return_pct
-      });
+      };
     });
-    h += '<div class="card"><div class="card-h"><h2>실전 보유 종목 <span class="chip accent">' + rows.length + '종목</span></h2><span class="hint">성향별로 누가 들고 있는지 표시됩니다</span></div><div class="card-b"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>종목</th><th>성향</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가금액</th><th class="r">평가손익</th><th class="r">수익률</th></tr></thead><tbody>';
+    var hd = AB;
+    h += '<div class="card"><div class="card-h"><h2>실전 보유 종목 <span class="chip accent">' + rows.length + '종목</span></h2>' +
+      '<span class="hint">계좌 ' + hd.total + ' = 🛡️ ' + hd.safe + ' + 🔥 ' + hd.aggressive + ' + 미분류 ' + hd.unowned + (hd.stale && hd.at ? ' · ' + cloudStampText(hd.at) + ' 기준' : '') + '</span></div><div class="card-b">';
+    if (CLOUD.holdTruncated) {
+      h += '<div class="notice warn" style="margin:0 0 12px"><div>⚠️ 잔고가 한 번에 받는 단위(20건)를 넘어 <b>일부만</b> 읽었습니다 — 중계기 주소의 연속조회 지원이 필요합니다. 잠시 뒤 <b>↻ 잔고 새로 읽기</b>를 눌러 보세요.</div></div>';
+    }
+    if (!conn && !hd.at) {
+      h += '<div class="notice info" style="margin:0 0 12px"><div>계좌를 연결하면 한국투자증권의 실제 보유 종목을 그대로 가져옵니다.</div></div>';
+    } else if (hd.unowned) {
+      h += '<div class="notice warn" style="margin:0 0 12px"><div>🏷️ <b>미분류 ' + hd.unowned + '종목</b>은 아직 AI가 관리하지 않습니다 — 표의 <b>🛡️·🔥</b> 버튼을 누르면 그 성향이 익절·손절로 관리합니다.</div></div>';
+    }
+    h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>종목</th><th>성향</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가금액</th><th class="r">평가손익</th><th class="r">수익률</th></tr></thead><tbody>';
     h += rows.length ? rows.map(function (r) {
-      var ownWord = r.owner ? (profOf(r.owner).emoji + ' ' + profOf(r.owner).label) : '직접';
+      var ownWord = r.owner ? (profOf(r.owner).emoji + ' ' + profOf(r.owner).label) : '미분류';
+      var ownCell;
+      if (r.owner) {
+        ownCell = '<span class="chip ' + (r.owner === 'aggressive' ? 'bad' : 'ok') + '">' + ownWord + '</span>' +
+          '<button class="own-mini ' + (r.owner === 'safe' ? 'risk' : 'safe') + '" type="button" data-own-assign="' + (r.owner === 'safe' ? 'aggressive' : 'safe') + '" data-code="' + esc(r.code) + '" title="' + (r.owner === 'safe' ? '위험형으로 옮기기' : '안전형으로 옮기기') + '">' + (r.owner === 'safe' ? '🔥' : '🛡️') + '</button>';
+      } else {
+        ownCell = '<span class="chip warn">미분류</span>' +
+          '<button class="own-mini safe" type="button" data-own-assign="safe" data-code="' + esc(r.code) + '">🛡️</button>' +
+          '<button class="own-mini risk" type="button" data-own-assign="aggressive" data-code="' + esc(r.code) + '">🔥</button>';
+      }
       return '<tr><td><span class="nm">' + esc(r.name) + '</span><span class="cd">' + r.code + '</span></td>' +
-        '<td><span class="chip ' + (r.owner === 'aggressive' ? 'bad' : r.owner === 'safe' ? 'ok' : 'neutral') + '">' + ownWord + '</span></td>' +
+        '<td>' + ownCell + '</td>' +
         '<td class="r">' + fmt(r.qty) + '</td><td class="r">' + fmt(r.avg_price) + '</td><td class="r">' + fmt(r.price) + '</td>' +
         '<td class="r">' + compactWon(r.market_value || r.qty * r.price) + '</td>' +
         '<td class="r ' + signCls(r.unrealized || 0) + '">' + signedWon(r.unrealized || 0) + '</td>' +
         '<td class="r ' + signCls(r.return_pct || 0) + '">' + pct(r.return_pct || 0) + '</td></tr>';
     }).join('') : '<tr class="empty"><td colspan="8">' + (conn ? '아직 보유 종목이 없습니다' : '계좌를 연결하면 보유 종목이 나타납니다') + '</td></tr>';
-    h += '</tbody></table></div></div></div>';
+    h += '</tbody></table></div>';
+    if (hd.ghosts && hd.ghosts.length) {
+      h += '<div class="tbl-foot"><span class="mini-note">이 기기에만 남은 성향 기록 ' + hd.ghosts.length + '종목은 계좌에 없습니다 — 잔고를 새로 읽으면 정리됩니다</span></div>';
+    }
+    h += '</div></div>';
 
     /* 최근 실전 매매 (두 성향 합쳐서, 성향 표시) */
     var all = [];
@@ -4669,6 +4813,20 @@ python trader.py --serve</div>
     host.innerHTML = h;
     var cb = $('#acctConnectBtn');
     if (cb) cb.addEventListener('click', function () { setTab('settings'); });
+    var bb = $('#acctBalanceBtn');
+    if (bb) bb.addEventListener('click', function () {
+      if (!CLOUD.connected) return toast('계좌를 먼저 연결하세요', 'warn');
+      bb.disabled = true; bb.textContent = '읽는 중…';
+      cloudBalance({ log: true }).then(function () {
+        var b1 = cloudOwnBreakdown();
+        toast('↻ 잔고를 다시 읽었습니다 — 계좌 ' + b1.total + '종목 (🛡️' + b1.safe + ' · 🔥' + b1.aggressive + ' · 미분류 ' + b1.unowned + ')');
+        renderAccounts(); renderDesk('live'); updatePills();
+      }, function (err) {
+        toast('⚠️ 잔고를 읽지 못했습니다 — ' + ((err && err.message) || '잠시 뒤 다시 시도하세요'), 'warn');
+        renderAccounts();
+      });
+    });
+    bindOwnAssign(host);
     $$('#acct-snapSeg button').forEach(function (b) {
       b.addEventListener('click', function () {
         var v = b.dataset.v === 'month' ? 'month' : 'day';
@@ -5104,38 +5262,103 @@ python trader.py --serve</div>
   }
 
   /* ---------------- KIS 조회 (계좌 공통) ---------------- */
+  /* 주식잔고조회(TTTC8434R·VTTC8434R) 응답은 한 번에 20건까지만 온다.
+     → CTX_AREA_FK100/NK100(연속조회 키)으로 끝까지 받아야 계좌의 보유 종목 수가 실제와 맞는다.
+     · 보유 판정은 hldg_qty > 0 (ord_psbl_qty는 미체결·대출로 0이 될 수 있어 쓰지 않는다)
+     · 받은 목록은 이 기기에만 저장해, 계좌를 다시 연결하지 못한 상태에서도 마지막 확인분을 보여 준다 */
+  var LS_HOLD = 'kisTrader.holdings.v1';
+  function cloudBalanceSave() {
+    try {
+      localStorage.setItem(LS_HOLD, JSON.stringify({
+        at: CLOUD.holdAt || Date.now(), mode: CLOUD.mode,
+        items: CLOUD.holdings || [], dep: CLOUD.deposit || 0, eq: CLOUD.equity || 0
+      }));
+    } catch (e) { /* quota */ }
+  }
+  function cloudBalanceLoad() {
+    try {
+      var d = JSON.parse(localStorage.getItem(LS_HOLD) || 'null');
+      if (!d || !Array.isArray(d.items) || !d.items.length) return false;
+      if (d.mode && d.mode !== CLOUD.mode) return false;
+      CLOUD.holdings = d.items.filter(function (h) { return h && h.code && num(h.qty, 0) > 0; });
+      CLOUD.holdAt = Number(d.at) || 0;
+      CLOUD.holdStale = true;
+      if (!CLOUD.deposit) CLOUD.deposit = Number(d.dep) || 0;
+      if (!CLOUD.equity) CLOUD.equity = Number(d.eq) || 0;
+      return CLOUD.holdings.length > 0;
+    } catch (e) { return false; }
+  }
   function cloudBalance(opts) {
     var C = CLOUD;
     if (!C.connected) return Promise.resolve(null);
-    var q = {
-      CANO: C.acct1, ACNT_PRDT_CD: C.acct2 || '01', AFHR_FLPR_YN: 'N', OFL_YN: '',
-      INQR_DVSN: '02', UNPR_DVSN: '01', FUND_STTL_ICLD_YN: 'N', FNCG_AMT_AUTO_RDPT_YN: 'N',
-      PRCS_DVSN: '00', CTX_AREA_FK100: '', CTX_AREA_NK100: ''
-    };
-    return cloudApiCall('/uapi/domestic-stock/v1/trading/inquire-balance', {
-      method: 'GET', tr_id: C.mode === 'live' ? 'TTTC8434R' : 'VTTC8434R', query: q
-    }).then(function (j) {
-      var rows = j.output1 || [];
-      var holdings = [];
+    var trId = C.mode === 'live' ? 'TTTC8434R' : 'VTTC8434R';
+    var fk = '', nk = '', pages = 0, all = [], sum = {};
+    var PAGE_ROWS = 20;      /* 주식잔고조회 한 장에 오는 최대 건수 */
+    function fetchPage() {
+      var q = {
+        CANO: C.acct1, ACNT_PRDT_CD: C.acct2 || '01', AFHR_FLPR_YN: 'N', OFL_YN: '',
+        INQR_DVSN: '02', UNPR_DVSN: '01', FUND_STTL_ICLD_YN: 'N', FNCG_AMT_AUTO_RDPT_YN: 'N',
+        PRCS_DVSN: '00', CTX_AREA_FK100: fk, CTX_AREA_NK100: nk
+      };
+      return cloudApiCall('/uapi/domestic-stock/v1/trading/inquire-balance', {
+        method: 'GET', tr_id: trId, query: q
+      }).then(function (j) {
+        pages += 1;
+        var rows = j.output1 || [];
+        var s = (j.output2 && j.output2[0]) || {};
+        if (!sum.dnca_tot_amt && !sum.tot_evlu_amt) sum = s;   /* 합계는 1페이지 값이 기준 */
+        rows.forEach(function (r) { all.push(r); });
+        var nfk = String(s.ctx_area_fk100 || j.ctx_area_fk100 || '');
+        var nnk = String(s.ctx_area_nk100 || j.ctx_area_nk100 || '');
+        /* 한 장이 가득(=20건) 찾고 다음 장 열쇠가 있을 때만 다음 장을 받는다.
+           열쇠가 같은 값으로 다시 오면(서버가 다음 장을 주지 않음) 멈춘다 — 같은 종목을 두 번 세지 않는다. */
+        var full = rows.length >= PAGE_ROWS;
+        var more = full && pages < 10 && (nfk || nnk) && !(nfk === fk && nnk === nk);
+        if (!more) {
+          C.holdTruncated = !!(full && (nfk || nnk));   /* 다음 장 열쇠가 있는데 더 못 받은 경우 */
+          return all;
+        }
+        fk = nfk; nk = nnk;
+        return fetchPage();
+      }, function (err) {
+        /* 2장부터 실패해도 1장에서 받은 보유는 살린다 — 조회 실패로 보유 기록을 지우지 않는다. */
+        if (pages >= 1) return all;
+        throw err;
+      });
+    }
+    return fetchPage().then(function (rows) {
+      var holdings = [], at = {};
       rows.forEach(function (r) {
         var qty = num(r.hldg_qty, 0);
         if (qty <= 0) return;
         var code = String(r.pdno || '');
-        holdings.push({
+        if (!code) return;
+        var item = {
           code: code, name: r.prdt_name || (STK[code] ? STK[code].name : code),
           qty: qty, avg_price: num(r.pchs_avg_pric, 0), price: num(r.prpr, 0),
           market_value: num(r.evlu_amt, 0), unrealized: num(r.evlu_pfls_amt, 0),
-          return_pct: num(r.evlu_pfls_rt, 0)
-        });
-        if (!STK[code]) STK[code] = { code: code, name: r.prdt_name || code, sector: '', price: num(r.prpr, 0), vol: 0.3 };
+          return_pct: num(r.evlu_pfls_rt, 0), ord_psbl: num(r.ord_psbl_qty, qty)
+        };
+        if (at[code] != null) {       /* 같은 종목이 두 번 오면 수량이 큰 쪽만 남긴다(중복 집계 방지) */
+          if (holdings[at[code]].qty < qty) holdings[at[code]] = item;
+          return;
+        }
+        at[code] = holdings.length;
+        holdings.push(item);
+        if (!STK[code]) STK[code] = { code: code, name: item.name, sector: '', price: item.price, vol: 0.3 };
       });
-      var sum = (j.output2 && j.output2[0]) || {};
       C.holdings = holdings;
+      C.holdPages = pages;
       C.deposit = num(sum.dnca_tot_amt, 0) || num(sum.prvs_rcdl_exce_amt, 0);
+      /* 주문에 쓸 수 있는 현금 — 예수금 총액이 아니라 주문가능금액을 우선한다. */
+      C.orderable = num(sum.ord_psbl_cash, 0) || num(sum.prvs_rcdl_exce_amt, 0) || C.deposit;
       var mv = 0;
       holdings.forEach(function (h) { mv += (h.market_value || h.qty * h.price); });
       C.equity = num(sum.tot_evlu_amt, 0) || (C.deposit + mv);
       C.lastBalance = Date.now();
+      C.holdAt = Date.now();
+      C.holdStale = false;
+      cloudBalanceSave();
       holdings.forEach(function (h) {
         if (!h.price) return;
         var p = CLOUD.prices[h.code] || { ref: h.price, hist: [] };
@@ -5163,13 +5386,16 @@ python trader.py --serve</div>
       /* 전체계좌 일별 손익표 — 잔고를 받을 때마다 오늘(KST) 줄을 갱신 */
       snapLive();
       if (opts && opts.log) {
-        cloudLog('잔고 확인 — 예수금 ' + fmt(C.deposit) + '원 · 평가 ' + fmt(C.equity) + '원 · 보유 ' + holdings.length + '종목');
+        var bd0 = cloudOwnBreakdown();
+        cloudLog('잔고 확인 — 예수금 ' + fmt(C.deposit) + '원 · 평가 ' + fmt(C.equity) + '원 · 보유 ' + bd0.total + '종목' +
+          ' (🛡️' + bd0.safe + ' · 🔥' + bd0.aggressive + ' · 미분류 ' + bd0.unowned + ')' + (pages > 1 ? ' · ' + pages + '장 조회' : ''));
       }
       return C;
     });
   }
   /* 성향 기록이 비어 있는데 계좌에 보유가 있으면(앱을 새로 켜거나 예전 버전에서 넘어온 경우)
-     지금 돌고 있는 한 성향이 그 포지션을 이어받아 관리한다. */
+     지금 돌고 있는 한 성향이 그 포지션을 이어받아 관리한다. 두 성향이 모두 돌고 있으면
+     임의로 한쪽에 몰아주지 않고 '미분류'로 남겨 화면에서 직접 고르게 한다. */
   function cloudAdoptOrphans() {
     var ownsAny = PROFILE_ORDER.some(function (k) { return Object.keys(CLOUD.eng[k].own).length > 0; });
     if (ownsAny) return;
@@ -5279,7 +5505,8 @@ python trader.py --serve</div>
         CANO: C.acct1, ACNT_PRDT_CD: C.acct2 || '01', PDNO: code,
         ORD_DVSN: useMarket ? '01' : '00',
         ORD_QTY: String(Math.max(1, Math.round(qty))),
-        ORD_UNPR: useMarket ? '0' : String(Math.max(1, Math.round(price))),
+        /* 지정가 주문은 호가 단위에 맞춰야 거래소가 받는다(시장가·NXT 포함). */
+        ORD_UNPR: useMarket ? '0' : String(krRoundTick(price)),
         EXCG_ID_DVSN_CD: useMarket ? 'KRX' : (regular ? 'KRX' : 'NXT')
       };
       var tr = C.mode === 'live'
@@ -5309,6 +5536,67 @@ python trader.py --serve</div>
   function cloudHeld(code) {
     for (var i = 0; i < CLOUD.holdings.length; i++) if (CLOUD.holdings[i].code === code) return CLOUD.holdings[i];
     return null;
+  }
+  /* ---- 보유 종목의 주인(성향) 판정 ----
+     전체계좌의 숫자는 언제나 KIS 잔고(C.holdings)가 기준이다.
+     안전형·위험형 보유 수는 그 부분집합이고, 아직 어느 성향에도 배정되지 않은 종목은 '미분류'로 남긴다. */
+  function cloudOwnerOf(code) {
+    for (var i = 0; i < PROFILE_ORDER.length; i++) {
+      var k = PROFILE_ORDER[i], o = CLOUD.eng[k].own[code];
+      if (o && num(o.qty, 0) > 0) return k;
+    }
+    return '';
+  }
+  function cloudOwnBreakdown() {
+    var out = { total: 0, safe: 0, aggressive: 0, unowned: 0, items: [], at: CLOUD.holdAt || 0, stale: !!CLOUD.holdStale };
+    (CLOUD.holdings || []).forEach(function (h) {
+      if (!h || !(num(h.qty, 0) > 0)) return;
+      out.total += 1;
+      var owner = cloudOwnerOf(h.code);
+      if (owner === 'safe') out.safe += 1;
+      else if (owner === 'aggressive') out.aggressive += 1;
+      else { out.unowned += 1; out.items.push(h); }
+    });
+    /* 성향 기록에는 있는데 계좌에는 없는 종목(이 기기 기록만 남은 경우) */
+    out.ghosts = [];
+    PROFILE_ORDER.forEach(function (k) {
+      Object.keys(CLOUD.eng[k].own || {}).forEach(function (code) {
+        if (num(CLOUD.eng[k].own[code].qty, 0) > 0 && !cloudHeld(code)) out.ghosts.push(code);
+      });
+    });
+    return out;
+  }
+  function cloudAssign(code, profile) {
+    if (PROFILE_ORDER.indexOf(profile) < 0) return false;
+    var h = cloudHeld(code);
+    if (!h) return false;
+    var E = CLOUD.eng[profile];
+    PROFILE_ORDER.forEach(function (k) {
+      if (k !== profile && CLOUD.eng[k].own[code]) delete CLOUD.eng[k].own[code];
+    });
+    E.own[code] = {
+      code: code, name: h.name || cloudName(code, E), qty: num(h.qty, 0),
+      avg: num(h.avg_price, 0) || num(h.price, 0), at: Date.now()
+    };
+    if (!(E.peaks[code] > 0)) E.peaks[code] = num(h.price, 0) || num(h.avg_price, 0) || 0;
+    engineAcc(E);
+    cloudLog('보유 분류 — ' + (h.name || code) + ' ' + fmt(h.qty) + '주를 ' + profOf(profile).label +
+      ' 종목으로 지정했습니다' + (E.phase === 'idle' ? ' (아직 대기 중이라 시작하면 AI가 관리합니다)' : ''), E);
+    return true;
+  }
+  function cloudUnassign(code) {
+    var had = '';
+    PROFILE_ORDER.forEach(function (k) {
+      if (CLOUD.eng[k].own[code]) { had = k; delete CLOUD.eng[k].own[code]; }
+    });
+    if (!had) return false;
+    cloudLog('보유 분류 해제 — ' + (cloudName(code, CLOUD.eng[had])) + '을(를) 미분류로 돌렸습니다(이제 AI가 매매하지 않습니다)', CLOUD.eng[had]);
+    return true;
+  }
+  function cloudStampText(at) {
+    if (!at) return '';
+    var d = new Date(at);
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
   function cloudOwned(E, code) { return !!(E.own[code] && E.own[code].qty > 0); }
   function cloudOwnedByOther(E, code) {
@@ -5546,9 +5834,9 @@ python trader.py --serve</div>
       else { score -= 2; notes.push('기준가 대비 +' + fmt2(en.chase) + '% 초과 추격 회피'); }
       if (dayChg < en.dayDrop) { score -= 2; notes.push('당일 ' + fmt2(dayChg) + '% 급락'); }
       if (score < need) return;
-      var budget = Math.min(capBase * cfg.posPct / 100, CLOUD.deposit * 0.97, room);
+      var budget = Math.min(capBase * cfg.posPct / 100, (CLOUD.orderable || CLOUD.deposit) * 0.97, room);
       var qty = Math.floor(budget / p.price);
-      if (qty < 1) return;
+      if (!isFinite(qty) || qty < 1) return;
       var why = 'AI ' + (pi + 1) + '순위 선정 (' + fmt2(pick.score) + '점' +
         (pick.reasons && pick.reasons.length ? ' · ' + pick.reasons.join(' · ') : '') + ') + ' +
         (good.length ? good : notes).slice(0, 2).join(' · ') + ' — ' + P.label + ' 기준 통과';
@@ -5744,7 +6032,9 @@ python trader.py --serve</div>
       });
       var act = cloudActive();
       act.message = (C.mode === 'live' ? '실전' : '모의') + ' 계좌 연결됨 — ' + clockHM() + ' 기준';
-      cloudLog('계좌 연결 — ' + C.account + ' · 예수금 ' + fmt(C.deposit) + '원 · 평가 ' + fmt(C.equity) + '원 · 보유 ' + C.holdings.length + '종목', act);
+      var bdC = cloudOwnBreakdown();
+      cloudLog('계좌 연결 — ' + C.account + ' · 예수금 ' + fmt(C.deposit) + '원 · 평가 ' + fmt(C.equity) + '원 · 보유 ' + bdC.total + '종목' +
+        ' (🛡️' + bdC.safe + ' · 🔥' + bdC.aggressive + ' · 미분류 ' + bdC.unowned + ')', act);
       if (S.tab === 'accounts') renderAccounts();
       if (S.tab === 'live') renderDesk('live');
       updatePills();
@@ -6062,6 +6352,12 @@ python trader.py --serve</div>
           E.warmTried = s.warmTried && typeof s.warmTried === 'object' ? s.warmTried : {};
           E.autoScan = s.autoScan && typeof s.autoScan === 'object' ? s.autoScan : null;
         });
+        /* 매매 일련번호는 저장된 기록의 최대값에서 이어 간다(새로고침해도 최신 순서가 뒤집히지 않게). */
+        var maxSeq = 0;
+        PROFILE_ORDER.forEach(function (k) {
+          (CLOUD.eng[k].trades || []).forEach(function (t) { if (Number(t && t.seq) > maxSeq) maxSeq = Number(t.seq); });
+        });
+        CLOUD.tradeSeq = maxSeq;
         return;
       }
       /* 예전 버전(단일 엔진) 저장값 — 선택 성향 엔진으로 그대로 옮긴다. */
@@ -6289,6 +6585,7 @@ python trader.py --serve</div>
   function initCloud() {
     snapLoad();
     cloudLoad();
+    cloudBalanceLoad();      /* 마지막으로 확인한 계좌 잔고(이 기기 전용) — 연결 전에도 보유 수를 보여 준다 */
     PROFILE_ORDER.forEach(function (k) { engineAcc(CLOUD.eng[k]); });
     syncLiveCurve(cloudActive());
     document.addEventListener('visibilitychange', function () {
@@ -7677,6 +7974,8 @@ python trader.py --serve</div>
     liveCapOf: liveCapOf, setLiveCap: setLiveCap, liveRunningNow: liveRunningNow,
     snapLive: snapLive, snapRows: snapDailyRows, snapMonths: snapMonthlyRows, snapSet: snapSave,
     livePhaseNow: livePhaseNow, renderAccounts: renderAccounts,
+    cloudOwnBreakdown: cloudOwnBreakdown, cloudOwnerOf: cloudOwnerOf, cloudAssign: cloudAssign,
+    cloudUnassign: cloudUnassign, cloudBalance: cloudBalance, krRoundTick: krRoundTick,
     profSettings: profSettings, profEntry: profEntry, doSell: doSell, migrateTradeSettings: migrateTradeSettings
   };
 
