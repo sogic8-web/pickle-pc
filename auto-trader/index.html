@@ -608,18 +608,34 @@ table.tbl tfoot td .cd{color:var(--muted2)}
 .acct-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(140deg,rgba(255,255,255,.045),rgba(255,255,255,.01));margin-bottom:14px}
 .acct-title{margin:5px 0 6px;font-size:20px;font-weight:900;letter-spacing:-.02em;color:#fff}
 .acct-conn{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.acct-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin:14px 0}
-.acct-pcard{border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.028);padding:14px 15px}
-.acct-pcard.live{border-color:rgba(33,200,119,.32);background:linear-gradient(150deg,rgba(33,200,119,.09),rgba(255,255,255,.02))}
-.acct-pcard .apc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.acct-pcard .apc-t{font-size:15px;font-weight:900;color:#fff}
-.acct-pcard .apc-rows{display:flex;flex-direction:column;gap:6px}
-.acct-pcard .apc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted);font-weight:700}
-.acct-pcard .apc-row b{color:var(--text);font-variant-numeric:tabular-nums;font-weight:900}
-.acct-pcard .apc-row b.up{color:var(--up)} .acct-pcard .apc-row b.down{color:var(--down)}
-.acct-pcard .apc-pct{font-size:11px;opacity:.85}
-.acct-pcard .apc-foot{margin:10px 0;font-size:11px;color:var(--muted2);font-weight:700}
-.acct-pcard .btn{width:100%;justify-content:center}
+/* ⚡ 전략별 현황 — 안전형·위험형을 두 카드에서 한 카드 3열 비교로 (2026-12-08 기준님) */
+.strat-card .card-b{padding-top:9px}
+@media(max-width:760px){ .strat-card .card-h .hint{display:none} }
+.sc-head,.sc-row{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}
+.sc-head{padding-bottom:8px}
+.sc-head .sc-corner{font-size:10.5px;font-weight:800;color:var(--muted2);letter-spacing:.02em}
+.sc-col{display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:0}
+.sc-col .sc-t{font-size:13px;font-weight:900;color:#fff;white-space:nowrap;letter-spacing:-.01em}
+.sc-col .sc-pill{font-size:10.5px;font-weight:900;padding:3px 9px;gap:5px}
+.sc-row{padding:7px 0;border-top:1px solid rgba(34,50,76,.55);min-width:0}
+.sc-row .sc-k{font-size:11.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+.sc-row .sc-v{font-size:13px;font-weight:900;color:var(--text);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;line-height:1.35;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sc-row .sc-v.up{color:var(--up)} .sc-row .sc-v.down{color:var(--down)} .sc-row .sc-v.flat{color:var(--muted)}
+.sc-row .sc-v .sc-pct{display:block;font-size:10.5px;font-weight:800;opacity:.9}
+.sc-row .sc-v .sc-sub{font-size:10.5px;font-weight:800;color:var(--muted2)}
+.sc-acts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+.sc-acts .btn{width:100%;justify-content:center}
+/* 넓은 화면에서는 비교표를 가운데로 모아 두 값이 너무 멀어지지 않게 한다. */
+.strat-card .sc-head,.strat-card .sc-row,.strat-card .sc-acts{max-width:760px;margin-left:auto;margin-right:auto}
+@media(max-width:420px){
+  .sc-head,.sc-row{grid-template-columns:50px minmax(0,1fr) minmax(0,1fr);gap:7px}
+  .sc-col .sc-t{font-size:12.5px}
+  .sc-col .sc-pill{font-size:10px;padding:3px 8px}
+  .sc-row .sc-k{font-size:11px}
+  .sc-row .sc-v{font-size:12px}
+  .sc-acts{gap:7px}
+  .sc-acts .btn{padding:8px 6px;font-size:11.5px;gap:4px}
+}
 @media(max-width:900px){
   .acct-head{padding:12px}
   .acct-title{font-size:18px}
@@ -788,13 +804,14 @@ details.relay-code[open]{padding-bottom:12px}
 }
 
 /* ---------- 🏦 전체계좌: 일별·월별 손익 합계표 ---------- */
+.snap-card{margin-bottom:14px}
 .snap-card .card-h{align-items:center;gap:8px;row-gap:8px}
 .snap-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
 .snap-sum .ss{background:#0a1322;border:1px solid var(--line);border-radius:11px;padding:8px 10px;min-width:0}
 .snap-sum .ss .k{display:block;font-size:10.5px;color:var(--muted);font-weight:800;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .snap-sum .ss .v{display:block;font-size:13.5px;font-weight:900;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .snap-sum .ss .sb{display:block;font-size:9.5px;color:var(--muted2);font-weight:800;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.snap-cap{display:flex;align-items:center;gap:6px;margin:2px 0 7px;font-size:11.5px;font-weight:900;color:var(--text2)}
+.snap-cap{display:flex;align-items:center;gap:6px;margin:2px 0 7px;font-size:11.5px;font-weight:900;color:var(--text2);flex-wrap:wrap;row-gap:2px}
 .snap-cap .n{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid var(--line2);font-size:10.5px;color:var(--muted)}
 .snap-cap .hint{font-weight:700;color:var(--muted2);font-size:10.5px}
 .snap-wrap{margin-bottom:14px}
@@ -4677,37 +4694,74 @@ python trader.py --serve</div>
     var m = /T(\d{2}:\d{2})/.exec(s) || /(\d{2}:\d{2})/.exec(s);
     return m ? m[1] : '';
   }
-  function acctProfileCard(k) {
-    var E = CLOUD.eng[k], P = profOf(k);
+  /* 시:분:초 — toLocaleTimeString의 '18시 22분 7초'보다 좌우 폭이 일정해 비교 표에 맞다. */
+  function hmsOf(iso) {
+    var t = iso ? new Date(iso) : null;
+    if (!t || isNaN(t.getTime())) return '—';
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    return p2(t.getHours()) + ':' + p2(t.getMinutes()) + ':' + p2(t.getSeconds());
+  }
+  /* ⚡ 전략별 현황 — 안전형·위험형을 한 카드에서 나란히 비교한다.
+     2026-12-08 기준님: 두 카드로 나뉘어 있던 안전형·위험형을 하나로 합치고,
+     아래에 성향별 상세(실전매매)로 바로 가는 버튼 두 개를 나란히 둔다. */
+  function acctStrategyCard() {
     var AB = cloudOwnBreakdown();
-    var rep = cloudReport(E);
-    var own = cloudOwnHoldings(E);
-    var eq = rep.final_equity || 0;
-    var base = E.operating || 0;
-    var pnl = eq - base;
-    var pctv = base ? pnl / base * 100 : 0;
-    var sells = (E.trades || []).filter(function (t) { return t.side === 'sell'; }).length;
-    var phaseTxt = E.phase === 'running' ? '가동 중' : E.phase === 'paused' ? '일시정지' : '대기';
-    var phaseCls = E.phase === 'running' ? 'mode-badge run' : E.phase === 'paused' ? 'mode-badge pause' : 'mode-badge off';
-    var dotCls = E.phase === 'running' ? 'dot run' : E.phase === 'paused' ? 'dot on' : 'dot';
-    var h = '<div class="acct-pcard' + (E.phase !== 'idle' ? ' live' : '') + '">';
-    h += '<div class="apc-h"><div class="apc-t">' + P.emoji + ' ' + P.label + '</div>' +
-      '<div class="' + phaseCls + '"><span class="' + dotCls + '"></span> <span>' + phaseTxt + '</span></div></div>';
-    h += '<div class="apc-rows">';
-    h += '<div class="apc-row"><span>운영금액</span><b>' + fmt(base) + '원</b></div>';
-    h += '<div class="apc-row"><span>보유 종목</span><b>' + own.length + '종목' + (AB.total ? ' <span class="apc-pct">/ 계좌 ' + AB.total + '</span>' : '') + '</b></div>';
-    h += '<div class="apc-row"><span>평가자산</span><b>' + fmt(eq) + '원</b></div>';
-    h += '<div class="apc-row"><span>평가손익</span><b class="' + signCls(pnl) + '">' + signedWon(pnl) + '원 <span class="apc-pct">' + pct(pctv, 2) + '</span></b></div>';
-    h += '<div class="apc-row"><span>실현손익</span><b class="' + signCls(rep.realized_pnl || 0) + '">' + signedWon(rep.realized_pnl || 0) + '원</b></div>';
-    h += '<div class="apc-row"><span>승률 · 청산</span><b>' + (rep.win_rate == null ? '—' : rep.win_rate + '%') + ' · ' + sells + '회</b></div>';
+    var cols = PROFILE_ORDER.map(function (k) {
+      var E = CLOUD.eng[k], P = profOf(k), rep = cloudReport(E);
+      var eq = rep.final_equity || 0;
+      var base = E.operating || 0;
+      var pnl = eq - base;
+      return {
+        k: k, E: E, P: P, rep: rep, own: cloudOwnHoldings(E),
+        eq: eq, base: base, pnl: pnl, pctv: base ? pnl / base * 100 : 0,
+        sells: (E.trades || []).filter(function (t) { return t.side === 'sell'; }).length,
+        running: E.phase === 'running', paused: E.phase === 'paused'
+      };
+    });
+    function pair(fn) {
+      return cols.map(function (c) { return fn(c) || { v: '—' }; });
+    }
+    function row(label, cells) {
+      var s = '<div class="sc-row"><span class="sc-k">' + label + '</span>';
+      cells.forEach(function (o) {
+        s += '<span class="sc-v' + (o.cls ? ' ' + o.cls : '') + '">' + o.v + '</span>';
+      });
+      return s + '</div>';
+    }
+    var h = '<div class="card strat-card"><div class="card-h"><h2>⚡ 전략별 현황 <span class="chip neutral">안전형 vs 위험형</span></h2>' +
+      '<span class="hint">평가손익 = 평가자산 − 운영금액</span></div><div class="card-b">';
+    /* 머리 — 성향 이름 + 상태(가동 중 / 일시정지 / 대기) */
+    h += '<div class="sc-head"><span class="sc-corner">항목</span>';
+    cols.forEach(function (c) {
+      var cls = c.running ? 'run' : c.paused ? 'pause' : 'off';
+      var dot = c.running ? 'dot run' : c.paused ? 'dot on' : 'dot';
+      var word = c.running ? '가동 중' : c.paused ? '일시정지' : '대기';
+      h += '<div class="sc-col"><span class="sc-t">' + c.P.emoji + ' ' + c.P.label + '</span>' +
+        '<span class="mode-badge sc-pill ' + cls + '"><span class="' + dot + '"></span> ' + word + '</span></div>';
+    });
     h += '</div>';
-    var when = [];
-    if (E.startedAt) when.push('시작 ' + shortHM(E.startedAt));
-    if (E.pausedAt) when.push('일시정지 ' + shortHM(E.pausedAt));
-    if (E.updatedAt) when.push('업데이트 ' + new Date(E.updatedAt).toLocaleTimeString('ko-KR', { hour12: false }));
-    h += '<div class="apc-foot">' + (when.length ? esc(when.join(' · ')) : '아직 시작하지 않았습니다') + '</div>';
-    h += '<button class="btn sm ghost" type="button" data-acct-go="' + k + '">' + P.label + ' 상세 · 시작/일시정지 →</button>';
-    h += '</div>';
+    h += row('운영금액', pair(function (c) { return { v: fmt(c.base) + '원' }; }));
+    h += row('보유 종목', pair(function (c) {
+      return { v: c.own.length + '종목' + (AB.total ? '<span class="sc-sub"> / 계좌 ' + AB.total + '</span>' : '') };
+    }));
+    h += row('평가자산', pair(function (c) { return { v: fmt(c.eq) + '원' }; }));
+    h += row('평가손익', pair(function (c) {
+      return { v: signedWon(c.pnl) + '원<span class="sc-pct">' + pct(c.pctv, 2) + '</span>', cls: signCls(c.pnl) };
+    }));
+    h += row('실현손익', pair(function (c) {
+      var r = c.rep.realized_pnl || 0;
+      return { v: signedWon(r) + '원', cls: signCls(r) };
+    }));
+    h += row('승률 · 청산', pair(function (c) {
+      return { v: (c.rep.win_rate == null ? '—' : c.rep.win_rate + '%') + '<span class="sc-sub"> · ' + c.sells + '회</span>' };
+    }));
+    h += row('시작', pair(function (c) { return { v: c.E.startedAt ? shortHM(c.E.startedAt) : '—' }; }));
+    h += row('업데이트', pair(function (c) { return { v: hmsOf(c.E.updatedAt) }; }));
+    /* 성향별 상세 — 실전매매 탭을 그 성향으로 열어 준다. */
+    h += '<div class="sc-acts">' + cols.map(function (c) {
+      return '<button class="btn sm ghost" type="button" data-acct-go="' + c.k + '">' + c.P.emoji + ' ' + c.P.label + ' 상세 →</button>';
+    }).join('') + '</div>';
+    h += '</div></div>';
     return h;
   }
   function renderAccounts() {
@@ -4719,6 +4773,10 @@ python trader.py --serve</div>
     var conn = C.connected;
     var modeWord = C.mode === 'live' ? '실전' : '모의투자';
     var h = '';
+    /* ① 일별·월별 손익 — 전체계좌를 열면 가장 먼저 보는 숫자(2026-12-08 기준님 요청) */
+    h += snapCardHTML();
+
+    /* ② 전체계좌 · LIVE ACCOUNT OVERVIEW + 계좌 합계 KPI */
     h += '<div class="acct-head">';
     h += '<div class="ctrl-kicker">🏦 전체계좌 · LIVE ACCOUNT OVERVIEW</div>';
     h += '<div class="acct-conn"><span class="chip ' + (conn ? 'ok' : 'bad') + '">' + (conn ? (modeWord + ' 연결됨') : '계좌 미연결') + '</span>' +
@@ -4768,12 +4826,10 @@ python trader.py --serve</div>
       h += '<div class="notice warn" style="margin:0 0 12px"><div>⚠️ 두 전략 운영금액 합(' + fmt(opSum) + '원)이 계좌 평가금액(' + fmt(C.equity) + '원)보다 큽니다 — 실제로는 먼저 주문한 쪽이 예수금을 쓰고, 남은 금액까지만 주문됩니다. 운영금액을 나눠 두면 두 전략이 고르게 돕니다.</div></div>';
     }
 
-    h += '<div class="acct-grid">' + PROFILE_ORDER.map(acctProfileCard).join('') + '</div>';
+    /* ③ 전략별 현황 — 안전형·위험형을 한 카드에서 비교 */
+    h += acctStrategyCard();
 
-    /* 일별·월별 평가손익 합계표 + 전체 평가금액 합계표 (실전 계좌만) */
-    h += snapCardHTML();
-
-    /* 실전 보유 종목 합계 — 행은 언제나 KIS 잔고(C.holdings) 그대로, 성향은 표시만 한다. */
+    /* ④ 실전 보유 종목 합계 — 행은 언제나 KIS 잔고(C.holdings) 그대로, 성향은 표시만 한다. */
     var rows = (C.holdings || []).filter(function (h2) { return h2 && num(h2.qty, 0) > 0; }).map(function (h2) {
       return {
         owner: cloudOwnerOf(h2.code), code: h2.code, name: h2.name, qty: h2.qty, avg_price: h2.avg_price,
