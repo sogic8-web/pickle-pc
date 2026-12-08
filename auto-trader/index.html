@@ -4680,7 +4680,7 @@ python trader.py --serve</div>
       if (showNumbers) { pe.innerHTML = (pnl > 0 ? '+' : pnl < 0 ? '−' : '') + fmt(Math.abs(pnl)) + ' <small>원</small>'; pe.className = 'v ' + signCls(pnl); }
       else { pe.innerHTML = '— <small>원</small>'; pe.className = 'v'; }
     }
-    setText(m + '-kpiPnlSub', !showNumbers ? '계좌 연결 후 누적 손익이 쌓입니다'
+    setText(m + '-kpiPnlSub', !showNumbers ? '계좌 연결 후 표시됩니다'
       : (pnl >= 0 ? '+' : '−') + Math.abs(pnlPct).toFixed(2) + '% · 실현 ' + (d.report ? compactWon(d.report.realized_pnl || 0) : '—') + ' · 평가 ' + (d.report ? compactWon(d.report.unrealized_pnl || 0) : '—'));
     var we = $('#' + m + '-kpiWin');
     if (we) { we.textContent = (d.winRate === null || d.winRate === undefined) ? '—' : Number(d.winRate).toFixed(0) + '%'; we.className = 'v ' + (d.winRate >= 50 ? 'up' : d.winRate === null || d.winRate === undefined ? '' : 'down'); }
@@ -4697,13 +4697,15 @@ python trader.py --serve</div>
       (d.holdings || []).forEach(function (h) { investedNow += (h.market_value || h.qty * h.price || 0); });
       cashPct = d.operating > 0 ? Math.max(0, Math.min(100, (d.operating - investedNow) / d.operating * 100)) : 0;
     } else cashPct = eq ? d.deposit / eq * 100 : 0;
-    setText(m + '-kpiHoldSub', (m === 'live' && isCloudMode())
+    setText(m + '-kpiHoldSub', !conn
+      ? '계좌를 연결하면 표시됩니다'
+      : ((m === 'live' && isCloudMode())
       ? (liveBd.total
         ? '🛡️' + liveBd.safe + ' · 🔥' + liveBd.aggressive + ' · 미분류' + liveBd.unowned
         : (CLOUD.connected ? '계좌 보유 없음' : '계좌 미연결'))
       : (isCloudMode()
         ? '현금 ' + Math.round(cashPct) + '% · 주식 ' + Math.round(100 - cashPct) + '% (이 성향 운영금액 기준)'
-        : '현금 ' + Math.round(cashPct) + '% · 주식 ' + Math.round(100 - cashPct) + '%'));
+        : '현금 ' + Math.round(cashPct) + '% · 주식 ' + Math.round(100 - cashPct) + '%')));
     var cb = $('#' + m + '-cashBar'); if (cb) cb.style.width = Math.round(cashPct) + '%';
 
     var src = srcLabel(d.mode === 'live' ? 'kis' : (S.bridge.mock ? 'mock' : (stSrc())), true);
