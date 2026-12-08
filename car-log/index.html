@@ -387,6 +387,8 @@ h1,h2,h3,h4,p{margin:0}
 .gen-url .lb{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--sub)}
 .gen-url code{flex:1 1 auto;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gen-url .btn{flex:0 0 auto}
+.gen-url.wrap{align-items:flex-start}
+.gen-url.wrap code{white-space:normal;word-break:break-all;overflow:visible;text-overflow:clip;line-height:1.45}
 .gen-step{display:flex;gap:9px;padding:10px 0;border-bottom:1px solid var(--line2)}
 .gen-step:last-of-type{border-bottom:0}
 .gen-step .n{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;margin-top:1px}
@@ -452,6 +454,7 @@ h1,h2,h3,h4,p{margin:0}
 // Pickle 클라우드 중계기 (Cloudflare Worker) · KIS + 제네시스 통합본
 // - 한국투자증권 Open API : /live/... , /paper/...
 // - 제네시스 디벨로퍼스      : /genesis/accounts|dev|prd/... , /genesis/agree
+// - 제네시스 로그인 콜백     : /genesis/callback → 차계부 화면으로 302 (받은 쿼리를 그대로 넘김)
 // 받은 요청을 정해진 주소로 그대로 전달만 하며, 어떤 키도 저장하지 않습니다.
 // Settings → Runtime → Compatibility date 가 2024-09-02 이후면 8081 포트도 호출됩니다.
 
@@ -467,6 +470,9 @@ const GEN = {
 };
 
 const PASS = ['content-type', 'authorization', 'appkey', 'appsecret', 'tr_id', 'custtype', 'hashkey'];
+
+// 제네시스 로그인·동의가 끝나면 돌아갈 화면 (공개 사이트 차계부)
+const APP_CALLBACK = 'https://sogic8-web.github.io/pickle-pc/car-log/';
 
 function cors(origin) {
   return {
@@ -490,14 +496,30 @@ export default {
     const origin = request.headers.get('Origin') || '*';
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     if (url.pathname === '/' || url.pathname === '/health') {
-      return json({ ok: true, service: 'pickle-relay', hosts: Object.keys(HOSTS), genesis: Object.keys(GEN), version: 'relay-2' }, 200, origin);
+      return json({ ok: true, service: 'kis-relay', hosts: Object.keys(HOSTS), genesis: Object.keys(GEN), genesisCallback: true, app: APP_CALLBACK, version: 'relay-3' }, 200, origin);
     }
 
-    // 1) 한국투자증권
+    // 1) 제네시스 로그인·동의 콜백 → 차계부 화면으로 받은 쿼리를 그대로 넘긴다
+    //    (code · state · userId · result · message · errCode · errMsg …)
+    if (url.pathname === '/genesis/callback') {
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        return new Response(null, {
+          status: 302,
+          headers: Object.assign(cors(origin), {
+            location: APP_CALLBACK + url.search,
+            'cache-control': 'no-store',
+          }),
+        });
+      }
+      // 데이터 API Callback(해지·철회 알림)은 받았다고만 응답
+      return json({ ok: true, service: 'kis-relay', received: true }, 200, origin);
+    }
+
+    // 2) 한국투자증권
     const k = url.pathname.match(/^\/(live|paper)(\/.*)$/);
     if (k) return proxy(HOSTS[k[1]] + k[2] + url.search, request, origin);
 
-    // 2) 제네시스 개인정보 제공 동의 페이지 주소만 회수 (302 Location)
+    // 3) 제네시스 개인정보 제공 동의 페이지 주소만 회수 (302 Location)
     if (url.pathname === '/genesis/agree') {
       const token = url.searchParams.get('token') || '';
       const state = url.searchParams.get('state') || '';
@@ -520,7 +542,7 @@ export default {
       return json({ ok: !!location, status: res.status, location: location, host: hostKey }, 200, origin);
     }
 
-    // 3) 제네시스 계정·차량 데이터
+    // 4) 제네시스 계정·차량 데이터
     const g = url.pathname.match(/^\/genesis\/(accounts|dev|prd)(\/.*)$/);
     if (g) return proxy(GEN[g[1]] + g[2] + url.search, request, origin);
 
@@ -556,7 +578,7 @@ async function proxy(target, request, origin) {
    - MY GENESIS 캡처 AI 인식(km), 사진 첨부(압축), 비공개 저장소 동기화
    ========================================================================= */
 
-var VERSION = '1.2.0';
+var VERSION = '1.3.0';
 var LS_DATA = 'pickleCarLog.v1.data';
 var LS_CFG  = 'pickleCarLog.v1.cfg';
 var TOKEN_KEY = 'picklePc.token.v1';
@@ -2160,6 +2182,7 @@ function ocrAttachOn(){ var c = $('#ocrAttach'); return !!(c && c.checked); }
      - 가능  : GET /api/v1/car/status/{carId}/dte                 → value
      - 동의  : /api/v1/car-service/terms/agreement
    · 브라우저는 제네시스 서버 CORS를 통과하지 못하므로 Cloudflare Worker 중계기를 거칩니다.
+   · Redirect URI는 중계기의 /genesis/callback — 거쳐서 차계부 화면(?code=…)으로 돌아옵니다.
    · Client Secret·토큰은 이 기기 localStorage(pickleCarLog.v1.cfg)에만 저장됩니다.
    ========================================================================= */
 var GEN_ACCOUNTS_URL = 'https://accounts.genesis.com';
@@ -2206,18 +2229,21 @@ function genRelay(){
   var g = genCfg(true);
   return String(g.relay || GEN_RELAY_DEFAULT).trim().replace(/\/+$/, '');
 }
-function genRedirectUrl(){
-  var p = String(location.pathname || '');
-  var i = p.indexOf('/car-log');
-  var base = i >= 0 ? p.slice(0, i + '/car-log'.length) + '/' : '/pickle-pc/car-log/';
-  var o = String(location.origin || '');
-  if(!o || o === 'null') o = 'https://sogic8-web.github.io';
-  return o + base;
+/* Redirect URI = 중계기(Worker)의 /genesis/callback
+   · 제네시스는 host 값이 콘솔에 등록한 Redirect URL의 도메인과 같아야 로그인 창을 열어 줍니다.
+     (sogic8-web.github.io 로는 'No registered redirect URI found for host' 400 이 났습니다)
+   · 로그인이 끝나면 Worker 가 받은 쿼리(code·state·userId…)를 그대로 차계부 화면으로 302 해 줍니다. */
+var GEN_CALLBACK_PATH = '/genesis/callback';
+function genRelayBase(relay){
+  return String(relay == null ? genRelay() : relay).trim().replace(/\/+$/, '');
 }
-function genRedirectHost(){
-  var o = String(location.origin || '');
-  if(!o || o === 'null') o = 'https://sogic8-web.github.io';
-  return o;
+function genRedirectUrl(relay){
+  return genRelayBase(relay) + GEN_CALLBACK_PATH;
+}
+function genRedirectHost(relay){
+  var b = genRelayBase(relay);
+  var m = /^(https?:\/\/[^\/?#]+)/i.exec(b);
+  return m ? m[1] : b;
 }
 function genErrText(code){
   return GEN_ERR[String(code)] || ('제네시스 API 오류 ' + code);
@@ -2277,9 +2303,9 @@ function genesisSheet(){
   var h = '';
   h += '<div class="banner" style="margin-bottom:10px">' + ic('info') + '<div><b>제네시스 디벨로퍼스 연동은 한 번만 설정하면 됩니다.</b><br>아래 6단계를 순서대로 하면 시동을 끌 때마다 주행거리가 자동으로 들어옵니다.</div></div>';
   h += '<div class="gen-step"><span class="n">1</span><div><div class="t">디벨로퍼스 가입 · 프로젝트 만들기</div><div class="d">developers.genesis.com → 회원가입 → 서비스 콘솔 → 개발 프로젝트 생성. 여기서 <b>Client ID</b>와 <b>Client Secret</b>이 발급됩니다.</div></div></div>';
-  h += '<div class="gen-step"><span class="n">2</span><div><div class="t">Redirect URL 등록</div><div class="d">콘솔 → 설정에서 <b>계정 API Redirect URL</b>과 <b>데이터 API Redirect URL</b> 모두 아래 주소로 넣습니다.<br><code>' + esc(redirect) + '</code><br>host 값은 <code>' + esc(genRedirectHost()) + '</code> 입니다.<div class="btn-row" style="margin-top:5px"><button class="btn white sm" data-act="gen-copy-redirect">' + ic('check') + '주소 복사</button></div></div></div></div>';
+  h += '<div class="gen-step"><span class="n">2</span><div><div class="t">Redirect URL 등록 (중계기 주소)</div><div class="d">콘솔 → 설정에서 <b>계정 API Redirect URL</b>·<b>데이터 API Redirect URL</b>·<b>데이터 API Callback URL</b> 세 곳 모두 아래 주소로 넣고 <b>저장</b>합니다.<br><code>' + esc(redirect) + '</code><br>host 값은 <code>' + esc(genRedirectHost()) + '</code> 입니다. 로그인이 끝나면 이 주소가 받은 값을 그대로 차계부 화면으로 넘겨 줍니다.<div class="btn-row" style="margin-top:5px"><button class="btn white sm" data-act="gen-copy-redirect">' + ic('check') + '주소 복사</button></div></div></div></div>';
   h += '<div class="gen-step"><span class="n">3</span><div><div class="t">내 차량 등록(활성화)</div><div class="d">콘솔 → 내 차량 등록에서 본인 명의 커넥티드 계약 차량(본인 명의 차량)을 활성화합니다. 활성화한 차량만 API로 조회됩니다.</div></div></div>';
-  h += '<div class="gen-step"><span class="n">4</span><div><div class="t">중계기(Cloudflare Worker) 업데이트</div><div class="d">자동매매에 쓰는 <b>kis-relay</b> Worker에 제네시스 주소를 더합니다.<br>Cloudflare → Workers &amp; Pages → kis-relay → <b>Edit code</b> → 아래 코드를 붙여넣고 <b>Deploy</b>. (Settings → Runtime의 Compatibility date가 <b>2024-09-02 이후</b>여야 8081 포트를 부를 수 있습니다.)<div class="btn-row" style="margin-top:5px"><button class="btn white sm" data-act="gen-copy-worker">' + ic('cloud') + 'Worker 코드 복사</button></div></div></div></div>';
+  h += '<div class="gen-step"><span class="n">4</span><div><div class="t">중계기(Cloudflare Worker) 업데이트</div><div class="d">자동매매에 쓰는 <b>kis-relay</b> Worker에 제네시스 경로와 <code>/genesis/callback</code>을 더합니다.<br>Cloudflare → Workers &amp; Pages → kis-relay → <b>Edit code</b> → 아래 코드를 붙여넣고 <b>Deploy</b>. (Settings → Runtime의 Compatibility date가 <b>2024-09-02 이후</b>여야 8081 포트를 부를 수 있습니다.)<div class="btn-row" style="margin-top:5px"><button class="btn white sm" data-act="gen-copy-worker">' + ic('cloud') + 'Worker 코드 복사</button></div></div></div></div>';
   h += '<div class="gen-step"><span class="n">5</span><div><div class="t">설정에 입력하고 로그인</div><div class="d">차계부 <b>설정</b>에 Client ID·Client Secret·중계기 URL을 넣고 <b>제네시스 로그인 연결</b>을 누르면 제네시스 통합계정 로그인 창이 열립니다. 로그인 후 차량 접근 권한을 동의해 주세요.</div></div></div>';
   h += '<div class="gen-step"><span class="n">6</span><div><div class="t">개인정보 제3자 제공 동의</div><div class="d">데이터 API는 개인정보 제공 동의가 있어야 응답합니다. 가져오기에서 <b>5005</b> 안내가 나오면 <b>동의 페이지 열기</b>로 동의를 마치고 다시 가져오세요.</div></div></div>';
   h += '<div class="note" style="margin-top:12px"><b>키는 공개되지 않습니다.</b> Client Secret과 토큰은 이 기기 브라우저(localStorage)에만 저장되고 공개 사이트·GitHub 저장소에는 올라가지 않습니다. 다른 기기(폰·태블릿)에서도 쓰려면 그 기기에서 한 번 더 입력해 주세요.</div>';
@@ -2300,11 +2326,16 @@ async function genTestRelay(){
     var r = await genHealth();
     var j = r.json || {};
     var hasGen = !!(j.genesis && j.genesis.length);
-    var cls = hasGen ? '' : 'warn';
-    var title = j.ok ? (hasGen ? '중계기 정상 · 제네시스 경로 포함' : '중계기는 살아 있지만 제네시스 경로가 없습니다') : '중계기 응답을 읽지 못했습니다';
-    var meta = [j.service || '', (j.hosts && j.hosts.length) ? 'KIS ' + j.hosts.join(', ') : '', hasGen ? '제네시스 ' + j.genesis.join(', ') : ''].filter(Boolean).join(' · ');
-    var hint = hasGen ? '이제 [제네시스 로그인 연결]을 눌러 보세요.' : '[Worker 코드 복사]로 중계기를 먼저 업데이트해 주세요.';
-    if(out) out.innerHTML = '<div class="banner ' + cls + '" style="margin-top:8px">' + ic(hasGen ? 'check' : 'warn') + '<div><b>' + esc(title) + '</b><br>' + esc(meta) + '<br>' + esc(hint) + '</div></div>';
+    var hasCb = j.genesisCallback === true;
+    var good = hasGen && hasCb;
+    var cls = j.ok && good ? '' : 'warn';
+    var title = !j.ok ? '중계기 응답을 읽지 못했습니다'
+      : good ? '중계기 정상 · 제네시스 경로 + 로그인 콜백 포함'
+      : hasGen ? '중계기는 살아 있지만 로그인 콜백(/genesis/callback)이 없습니다'
+      : '중계기는 살아 있지만 제네시스 경로가 없습니다';
+    var meta = [j.service || '', (j.hosts && j.hosts.length) ? 'KIS ' + j.hosts.join(', ') : '', hasGen ? '제네시스 ' + j.genesis.join(', ') : '', hasCb ? '콜백 /genesis/callback' : ''].filter(Boolean).join(' · ');
+    var hint = good ? '이제 [제네시스 로그인 연결]을 눌러 보세요.' : '[Worker 코드 복사]로 중계기를 다시 Deploy해 주세요.';
+    if(out) out.innerHTML = '<div class="banner ' + cls + '" style="margin-top:8px">' + ic(good ? 'check' : 'warn') + '<div><b>' + esc(title) + '</b><br>' + esc(meta) + '<br>' + esc(hint) + '</div></div>';
   }catch(e){
     if(out) out.innerHTML = '<div class="banner err" style="margin-top:8px">' + ic('warn') + '<div><b>중계기에 연결하지 못했습니다</b><br>' + esc(e.message || '주소를 확인해 주세요.') + '</div></div>';
   }
@@ -2951,14 +2982,17 @@ function settingsSheet(){
     b += '<div class="banner' + (keyReady ? '' : ' warn') + '" style="margin-bottom:8px">' + ic(keyReady ? 'check' : 'info') + '<div><b>' + (keyReady ? '키는 준비되었습니다 · 로그인만 하면 됩니다' : '아직 연결하지 않았습니다') + '</b><br>' +
       (keyReady ? '아래 [제네시스 로그인 연결]로 한 번 로그인하면 시동을 끌 때마다 주행거리를 자동으로 가져옵니다.' : '제네시스 디벨로퍼스 Client ID·Secret과 중계기 주소를 넣으면 시동을 끌 때마다 올라온 주행거리를 자동으로 가져옵니다.') + '</div></div>';
   }
-  b += '<div class="gen-url"><span class="lb">Redirect URL</span><code id="genRedirectTxt">' + esc(genRedirectUrl()) + '</code><button class="btn white sm" data-act="gen-copy-redirect">' + ic('check') + '복사</button></div>';
-  b += '<div class="tiny muted" style="margin-top:5px;line-height:1.55">콘솔 → 설정의 <b>계정 API Redirect URL</b>과 <b>데이터 API Redirect URL</b> 모두 이 주소로 등록하고, host 값은 <b>' + esc(genRedirectHost()) + '</b> 입니다.</div>';
+  b += '<div class="gen-url wrap"><span class="lb">Redirect URL</span><code id="genRedirectTxt">' + esc(genRedirectUrl()) + '</code><button class="btn white sm" data-act="gen-copy-redirect">' + ic('check') + '복사</button></div>';
+  b += '<div class="tiny muted" style="margin-top:5px;line-height:1.55">콘솔 → 설정의 <b>계정 API Redirect URL</b>·<b>데이터 API Redirect URL</b>·<b>데이터 API Callback URL</b> 세 곳 모두 이 주소로 등록하고, host 값은 <b id="genRedirectHost">' + esc(genRedirectHost()) + '</b> 입니다.</div>';
+  b += '<div class="note" id="genRedirectNote" style="margin-top:8px"><b>Redirect URL이 차계부 화면이 아니라 중계기 주소입니다.</b> 제네시스는 콘솔에 등록한 도메인으로만 로그인 결과를 보내기 때문입니다. 로그인이 끝나면 중계기가 받은 값을 그대로 차계부 화면으로 넘겨 줍니다. 아래 두 가지를 맞춰 주세요.' +
+    '<div style="margin-top:6px">① Cloudflare <b>kis-relay</b> Worker를 아래 <b>[Worker 코드 복사]</b> 코드로 다시 <b>Deploy</b> — 새 <code>/genesis/callback</code> 경로가 들어 있습니다.</div>' +
+    '<div style="margin-top:3px">② <b>developers.genesis.com → 설정</b>의 Redirect URL 3개를 위 주소로 바꾸고 <b>저장</b>합니다.</div></div>';
   b += '<div class="field" style="margin-top:10px"><label for="stGenId">Client ID</label><input type="text" id="stGenId" value="' + esc(gn.clientId) + '" placeholder="예: a1b2c3d4-..." autocomplete="off" spellcheck="false"></div>';
   b += '<div class="field" style="margin-top:8px"><label for="stGenSecret">Client Secret <span class="tiny muted" style="font-weight:500">' + (tok ? '비공개 저장소에 자동 저장' : '이 기기에만 저장') + '</span></label><input type="password" id="stGenSecret" value="' + esc(gn.clientSecret) + '" placeholder="Client Secret" autocomplete="off"></div>';
   b += '<div class="tiny muted" id="genKeySync" style="margin-top:5px;line-height:1.55">' + (tok
     ? (gn.keysAt ? '저장소 동기화 ' + esc(String(gn.keysAt).replace('T', ' ').slice(0, 16)) + ' · 설정을 저장하면 최신 값으로 다시 맞춥니다' : '설정을 저장하면 Client ID·Secret을 비공개 저장소에 함께 저장합니다. 다른 기기에서도 자동으로 들어옵니다.')
     : 'GitHub 토큰이 없어 이 기기에만 저장됩니다. 토큰을 연결하면 폰·태블릿과 자동으로 맞춥니다.') + '</div>';
-  b += '<div class="field" style="margin-top:8px"><label for="stGenRelay">중계기 URL <span class="tiny muted" style="font-weight:500">Cloudflare Worker</span></label><input type="url" id="stGenRelay" value="' + esc(gn.relay || GEN_RELAY_DEFAULT) + '" placeholder="https://kis-relay.….workers.dev" autocomplete="off" spellcheck="false"><div class="hint">자동매매에 쓰는 중계기에 제네시스 주소만 더하면 하나로 씁니다. 아래 [Worker 코드 복사]로 바꿔 붙여넣으세요.</div></div>';
+  b += '<div class="field" style="margin-top:8px"><label for="stGenRelay">중계기 URL <span class="tiny muted" style="font-weight:500">Cloudflare Worker</span></label><input type="url" id="stGenRelay" value="' + esc(gn.relay || GEN_RELAY_DEFAULT) + '" placeholder="https://kis-relay.….workers.dev" autocomplete="off" spellcheck="false"><div class="hint">자동매매에 쓰는 중계기에 제네시스 경로를 더해 하나로 씁니다. Redirect URL도 이 주소 + <code>/genesis/callback</code> 입니다. 아래 [Worker 코드 복사]로 바꿔 붙여넣으세요.</div></div>';
   b += '<div class="field" style="margin-top:8px"><label for="stGenHost">데이터 서버</label><select id="stGenHost"><option value="dev"' + (gn.host !== 'prd' ? ' selected' : '') + '>개발 · dev-kr-ccapi (8081)</option><option value="prd"' + (gn.host === 'prd' ? ' selected' : '') + '>상용 · prd.kr-ccapi</option></select><div class="hint">공식 규격서 예제는 개발 서버입니다. 연결이 안 되면 상용으로 바꿔 보세요.</div></div>';
   b += '<label class="check" style="margin-top:10px"><input type="checkbox" id="stGenAuto"' + (gn.auto ? ' checked' : '') + '><span>앱을 열 때 주행거리 자동으로 가져오기<small>토큰이 만료되면 갱신 토큰으로 자동 연장합니다</small></span></label>';
   b += '<div class="btn-row" style="margin-top:10px"><button class="btn primary sm" data-act="gen-connect">' + ic('key') + (genOn ? '다시 로그인' : '제네시스 로그인 연결') + '</button>' +
@@ -3169,8 +3203,8 @@ var ACTIONS = {
   'gen-agree': function(){ genAgree(); },
   'gen-test': function(){ genTestRelay(); },
   'gen-disconnect': function(){ genDisconnect(); },
-  'gen-copy-redirect': function(){ copyText(genRedirectUrl(), 'Redirect URL을 복사했습니다.'); },
-  'gen-copy-worker': function(){ copyText(workerCode(), 'Worker 코드를 복사했습니다. Cloudflare → kis-relay → Edit code에 붙여넣고 Deploy 하세요.'); },
+  'gen-copy-redirect': function(){ copyText(genRedirectUrl(), 'Redirect URL을 복사했습니다. 제네시스 콘솔 설정의 Redirect URL 3곳에 붙여넣으세요.'); },
+  'gen-copy-worker': function(){ copyText(workerCode(), 'Worker 코드를 복사했습니다. Cloudflare → kis-relay → Edit code에 붙여넣고 Deploy 하세요. (새 /genesis/callback 경로 포함)'); },
   'edit-vehicle': function(){ vehicleSheet(); },
   'save-vehicle': function(){ saveVehicle(); },
   'add-fuel': function(){ fuelSheet(null); },
@@ -3259,6 +3293,12 @@ document.addEventListener('change', function(e){
   if(id === 'maintYear'){ PICK.my = String(el.value || 'all'); render(); return; }
   if(id === 'maintCat'){ PICK.mc = String(el.value || 'all'); render(); return; }
   if(id === 'stAuto'){ readSettingsInputs(); }
+});
+document.addEventListener('input', function(e){
+  var el = e.target;
+  if(!el || el.id !== 'stGenRelay') return;
+  var u = $('#genRedirectTxt'); if(u) u.textContent = genRedirectUrl(el.value);
+  var h = $('#genRedirectHost'); if(h) h.textContent = genRedirectHost(el.value);
 });
 document.addEventListener('keydown', function(e){
   if(e.key === 'Escape' && SHEETS.length) closeSheet();
