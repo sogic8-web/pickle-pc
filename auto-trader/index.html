@@ -253,7 +253,8 @@ table.tbl .c{text-align:center}
 table.tbl .nm{font-weight:800;color:var(--text)}
 table.tbl .cd{font-size:10.5px;color:var(--muted2);font-family:var(--mono);margin-left:5px}
 table.tbl td.reason{white-space:normal;min-width:170px;max-width:280px;font-size:11.5px;color:var(--muted);line-height:1.4}
-table.tbl .empty td{text-align:center;color:var(--muted2);padding:26px 10px;font-size:12.5px}
+table.tbl .empty td{text-align:center;color:var(--muted2);padding:22px 10px;font-size:12.5px}
+@media(max-width:900px){table.tbl .empty td{text-align:left;padding:16px 12px;white-space:normal}}
 .tbl-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 2px 0;color:var(--muted);font-size:11.5px;flex-wrap:wrap}
 /* ---------- chart ---------- */
 .chart-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
@@ -776,9 +777,8 @@ details.relay-code[open]{padding-bottom:12px}
   .title-row #syncPill{padding:4px 9px;font-size:11px;gap:5px}
 }
 
-/* ---------- 실전매매 성향 3D 버튼 (보유 종목 카드 아래) ---------- */
-.p3d-bar{margin:0 0 16px;padding:12px;border-radius:18px;border:1px solid rgba(120,145,190,.22);background:linear-gradient(165deg,#121f33,#0a1220 72%);box-shadow:0 12px 28px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.05)}
-.stack>.p3d-bar{margin:0}
+/* ---------- 실전매매 성향 3D 버튼 (⚡ 실전매매 제목 바로 아래) ---------- */
+.p3d-bar{margin:0;padding:12px;border-radius:18px;border:1px solid rgba(120,145,190,.22);background:linear-gradient(165deg,#121f33,#0a1220 72%);box-shadow:0 12px 28px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.05)}
 .p3d-top{display:flex;align-items:baseline;gap:8px;margin:0 2px 10px;flex-wrap:wrap}
 .p3d-k{font-size:11px;font-weight:900;letter-spacing:.09em;color:#ff9db0}
 .p3d-hint{font-size:10.5px;color:var(--muted2);font-weight:700}
@@ -868,6 +868,69 @@ table.snap-tbl .u{font-size:9.5px;color:var(--muted2);font-weight:700}
 .own-mini.safe{border-color:rgba(33,200,119,.42);color:#8ce3b6}
 .own-mini.risk{border-color:rgba(240,80,110,.42);color:#ffa7b8}
 @media(max-width:420px){ .own-row .nm{font-size:12px} .own-btn{padding:5px 8px;font-size:10.5px} .own-head{font-size:12px} }
+/* ================= v4 디자인 정리 (2026-12-08) — 전체계좌·실전매매 공통 ================= */
+/* 1) 숫자는 어디서나 같은 폭 — 표·KPI·칩이 세로로 줄 맞춰 선다. */
+body{font-variant-numeric:tabular-nums}
+/* 2) 카드 리듬 통일 — 모서리·안쪽 여백·카드 사이 간격을 한 값으로. */
+.card,.kpi{border-radius:16px}
+.ctrl,.p3d-bar{border-radius:16px}
+.ctrl-in{border-radius:15px}
+.card-h{padding:15px 17px 0}
+.card-b{padding:13px 17px 17px}
+.desk{gap:13px}
+.desk>.kpis{margin-bottom:0}
+.snap-card{margin-bottom:0}
+.desk-grid{gap:13px}
+/* 3) 표 — 머리글은 한 톤 낮게, 줄 높이는 조금 더 조밀하게. */
+table.tbl{font-size:12.6px}
+table.tbl thead th{padding:8px 10px}
+table.tbl tbody td{padding:8px 10px}
+table.tbl tbody tr:hover td{background:rgba(255,255,255,.022)}
+/* 4) 실전매매 실행 카드 헤더는 두 줄로 — 페이지 제목과 겹치는 큰 제목·설명은 걷어냈다. */
+.ctrl-head.compact{margin-bottom:12px;align-items:center}
+.ctrl-head.compact .ctrl-kicker{font-size:11px}
+.ctrl-head.compact .ctrl-sub{margin-top:3px;font-size:12px;max-width:64ch;color:var(--muted)}
+/* 5) 매매 성향 버튼 — 넓은 화면에서는 라벨 · 버튼 · 규칙을 한 줄에. */
+@media(min-width:901px){
+  #desk-live>.p3d-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:18px;row-gap:6px;padding:14px 16px}
+  #desk-live>.p3d-bar .p3d-top{flex-direction:column;align-items:flex-start;gap:3px;margin:0;min-width:0}
+  #desk-live>.p3d-bar .p3d-hint{display:none}
+  #desk-live>.p3d-bar .p3d-seg{max-width:none;gap:10px}
+  #desk-live>.p3d-bar .p3d-rules{margin:0;justify-content:flex-end;row-gap:6px}
+  #desk-live>.p3d-bar .p3d-hint{max-width:130px;line-height:1.35}
+}
+@media(max-width:900px){
+  .card-h{padding:13px 14px 0}
+  .card-b{padding:11px 14px 15px}
+  .desk{gap:12px}
+}
+/* 6) 전체계좌 — 스택 간격은 컨테이너가 책임지고, 계좌 개요 +KPI는 한 장 카드로. */
+#accountsWrap{display:flex;flex-direction:column;gap:13px}
+#accountsWrap>*{margin-bottom:0}
+.ov-card{overflow:hidden}
+.ov-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 17px;border-bottom:1px solid var(--line);background:linear-gradient(120deg,rgba(255,255,255,.045),rgba(255,255,255,0))}
+.ov-head .ctrl-kicker{font-size:10.5px;letter-spacing:.05em}
+.ov-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.ov-kpis .kpi{background:none;border:0;border-radius:0;box-shadow:none;padding:14px 16px;overflow:visible}
+.ov-kpis .kpi+.kpi{border-left:1px solid rgba(34,50,76,.7)}
+.ov-kpis .kpi .v{font-size:21px}
+@media(max-width:1180px){
+  .ov-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ov-kpis .kpi:nth-child(3){border-left:0}
+  .ov-kpis .kpi:nth-child(n+3){border-top:1px solid rgba(34,50,76,.7)}
+}
+@media(max-width:900px){
+  .ov-head{padding:11px 14px}
+  .ov-kpis .kpi{padding:12px 14px}
+  .ov-kpis .kpi .v{font-size:19px}
+}
+@media(max-width:420px){
+  .ov-kpis .kpi{padding:11px 12px}
+  .ov-kpis .kpi .v{font-size:18px}
+}
+@media(min-width:1181px){
+  .desk-grid{grid-template-columns:minmax(0,1.52fr) minmax(0,1fr)}
+}
 
 </style>
 <body>
@@ -3518,7 +3581,7 @@ python trader.py --serve</div>
     }).join('');
   }
 
-  /* ---------------- 실전매매 성향 3D 버튼 (보유 종목 카드 바로 아래) ---------------- */
+  /* ---------------- 실전매매 성향 3D 버튼 (⚡ 실전매매 제목 바로 아래) ---------------- */
   var P3D_TAG = { safe: '우량주 · 방어', aggressive: '모멘텀 · 공격' };
   function liveProfHTML() {
     var sel = S.liveProfile;
@@ -3538,21 +3601,29 @@ python trader.py --serve</div>
     h += '</div>';
     return h;
   }
+  /* 보유 종목 카드 — 실전매매에서는 성향 버튼 바로 아래(전폭), 가상매매에서는 자산 추이 아래에 들어간다. */
+  function holdCardHTML(m, live) {
+    var h = '';
+    h += '<div class="card hold-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> 보유 종목 <span class="chip accent" id="' + m + '-holdCount">0종목</span></h2><span class="hint">AI가 지키는 다음 방어선</span></div>';
+    h += '      <div class="card-b">' + (live ? '<div id="' + m + '-ownBox"></div>' : '') + '<div class="hold-sum" id="' + m + '-holdSum"></div><div class="scroll-hint">표를 옆으로 밀면 손절·익절선까지 보입니다 →</div><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>';
+    return h;
+  }
   function deskHTML(mode) {
     var m = mode;
     var live = mode === 'live';
     var h = '';
-    /* ⚡ 실전매매: 성향 버튼은 '보유 종목' 카드 아래로 내렸다 — 보유 현황을 보고 성향을 고른다. */
+    /* ⚡ 실전매매: 성향 버튼(⚡ 실전매매 제목 바로 아래) → 보유 종목 → 실행 카드 순서. */
+    if (live) h += liveProfHTML();
+    if (live) h += holdCardHTML(m, true);
     h += '<div class="ctrl' + (live ? ' live' : '') + '">';
     h += '  <div class="ctrl-in">';
-    h += '    <div class="ctrl-head">';
+    h += '    <div class="ctrl-head' + (live ? ' compact' : '') + '">';
     h += '      <div>';
     h += '        <div class="ctrl-kicker">' + (live ? '⚡ 실전매매 · LIVE TRADING' : '🧪 가상매매 · PAPER TRADING') + '</div>';
-    h += '        <h2 class="ctrl-title">' + (live ? '연결한 계좌로, 진짜 주문을 냅니다' : '실전처럼 굴러가는 AI, 돈은 나가지 않습니다') + '</h2>';
+    if (!live) h += '        <h2 class="ctrl-title">실전처럼 굴러가는 AI, 돈은 나가지 않습니다</h2>';
     h += '        <p class="ctrl-sub">' + (live
-      ? '가상매매와 똑같은 화면·같은 AI 규칙으로 한국투자증권 계좌에서 실제 주문이 나갑니다. ' +
-        (isCloudMode() ? '☁️ 클라우드 중계 — PC 없이 이 브라우저에서 바로 실행됩니다.' : 'PC 브리지를 켜 두고 실행합니다.') + ' 계좌를 연결해야 시작할 수 있습니다.'
-      : '매매 가능 시간(평일 08:00~20:00 · 프리마켓·정규장·애프터마켓)에는 실제 시세로, 장 마감·주말에는 매매 없이 다음 개장을 기다립니다. AI가 매일 장 상황에 맞는 종목을 새로 골라 매수·분할 익절·트레일링·손절을 스스로 처리합니다.') + '</p>';
+      ? '가상매매와 같은 AI 규칙 · 실제 주문 · ' + (isCloudMode() ? '☁️ 클라우드 중계' : 'PC 브리지') + ' — 계좌를 연결해야 시작할 수 있습니다'
+      : '평일 08:00~20:00(프리마켓·정규장·애프터마켓) 실제 시세로 매매하고, 장 마감·주말에는 다음 개장을 기다립니다. AI가 종목을 골라 매수·분할 익절·트레일링·손절을 스스로 처리합니다.') + '</p>';
     h += '      </div>';
     if (!live) h += '      <div class="mode-badge off" id="' + m + '-runBadge"><span class="dot"></span> <span>대기 중</span></div>';
     h += '    </div>';
@@ -3602,14 +3673,14 @@ python trader.py --serve</div>
     h += '</section>';
     h += '<div class="desk-grid">';
     h += '  <div class="stack">';
+    /* 자산 추이 차트는 가상매매에만 — 실전매매는 KPI·피드·보유 종목 중심으로 본다. */
+    if (!live) {
     h += '    <div class="card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg> 자산 추이</h2><div class="chart-mini-legend" id="' + m + '-chartLegend"></div></div>';
     h += '      <div class="card-b"><div class="chart-head"><div><div class="chart-big" id="' + m + '-chartBig">—</div><div class="chart-sub" id="' + m + '-chartSub">아직 시작하지 않았습니다</div></div><div class="chart-legend" id="' + m + '-chartRange"></div></div>';
     h += '      <div class="chart-box" id="' + m + '-chartBox"><div class="chart-empty" id="' + m + '-chartEmpty">▶ 자동매매를 시작하면<br>평가자산 추이가 여기에 실시간으로 그려집니다</div><div class="chart-tip" id="' + m + '-chartTip"></div></div>';
     h += '      <div class="chart-axis" id="' + m + '-chartAxis"></div></div></div>';
-    h += '    <div class="card hold-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> 보유 종목 <span class="chip accent" id="' + m + '-holdCount">0종목</span></h2><span class="hint">AI가 지키는 다음 방어선</span></div>';
-    h += '      <div class="card-b">' + (live ? '<div id="' + m + '-ownBox"></div>' : '') + '<div class="hold-sum" id="' + m + '-holdSum"></div><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>';
-    /* 보유 종목 카드 바로 아래 — 매매 성향(🛡️ 안전형 / 🔥 위험형) 3D 버튼 */
-    if (live) h += liveProfHTML();
+    }
+    if (!live) h += holdCardHTML(m, live);
     h += '    <div class="card"><div class="card-h"><h2>매수 · 매도 내역 <span class="chip neutral" id="' + m + '-tradeCount">0건</span></h2><div class="btn-row"><div class="seg" id="' + m + '-tradeSeg"><button data-f="all" class="on">전체</button><button data-f="buy">매수</button><button data-f="sell">매도</button></div><button class="btn sm ghost" id="' + m + '-csv">CSV</button></div></div>';
     h += '      <div class="card-b"><div class="scroll-hint">표를 옆으로 밀면 사유·수익률까지 보입니다 →</div><div class="tbl-wrap scroll"><table class="tbl" id="' + m + '-tradeTable"><thead><tr><th>일시</th><th>종목</th><th class="c">구분</th><th class="r">단가</th><th class="r">수량</th><th class="r">실현손익</th><th class="r">수익률</th><th>AI 판단 사유</th></tr></thead><tbody></tbody></table></div></div></div>';
     h += '    <div class="card"><div class="card-h"><h2>일자별 요약</h2><div class="btn-row"><span class="hint" id="' + m + '-dayCount">0일</span><button class="btn sm ghost" id="' + m + '-dailyCsv">CSV</button></div></div>';
@@ -3939,7 +4010,7 @@ python trader.py --serve</div>
     var foot = $('#' + m + '-holdTable tfoot');
     var sumBox = $('#' + m + '-holdSum');
     if (!acc.positions.length) {
-      body.innerHTML = '<tr class="empty"><td colspan="8">' + (mode === 'live' ? '브리지가 실계좌 잔고를 보고하면 여기에 표시됩니다' : 'AI가 매수 신호를 잡으면 여기에 담깁니다') + '</td></tr>';
+      body.innerHTML = '<tr class="empty"><td colspan="8">' + (mode === 'live' ? '아직 보유 종목이 없습니다' : 'AI가 매수 신호를 잡으면 여기에 담깁니다') + '</td></tr>';
       if (foot) foot.innerHTML = '';
       if (sumBox) sumBox.innerHTML = '<div class="hs-empty">보유 종목이 없습니다 — 매수하면 매수금액·평가금액·평가손익 합계가 여기에 표시됩니다</div>';
       return;
@@ -4162,9 +4233,7 @@ python trader.py --serve</div>
       }).join('');
     }
     var foot = $('#' + m + '-pickFoot');
-    if (foot) foot.textContent = '🛡️ 안전형은 추세·저변동·재무 우량주를, 🔥 위험형은 거래량 급증·모멘텀·강세 섹터를 우선 골라 ' +
-      '두 계좌가 서로 다른 종목을 담습니다. 장 시작과 장중 ' + cadWord + ' 전체 ' + (sel.pool || MARKET.length) +
-      '종목을 다시 스캔하고, 장세가 급변하면 그 자리에서 선정을 바꿉니다. 선정에서 빠진 보유 종목도 계속 익절·트레일링·손절로 관리합니다.';
+    if (foot) foot.textContent = '🛡️ 안전형은 추세·저변동·재무 우량주, 🔥 위험형은 거래량 급증·모멘텀·강세 섹터를 골라 두 전략이 서로 다른 종목을 담습니다. 장 시작과 장중 ' + cadWord + ' 전체 ' + (sel.pool || MARKET.length) + '종목을 다시 스캔하고, 선정에서 빠진 보유 종목도 계속 익절·손절로 관리합니다.';
   }
 
   /* ---------------- 차트 ---------------- */
@@ -4506,9 +4575,9 @@ python trader.py --serve</div>
         banner.innerHTML = '<div class="banner"><span class="ic">🔒</span><div><b>실전매매를 하려면 먼저 계좌를 연결하세요.</b><br>' +
           (isCloudMode()
             ? (relayReady()
-              ? '설정 탭에서 한국투자증권 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면, PC 없이 이 브라우저에서 바로 실제 주문이 나갑니다.'
-              : '설정 탭의 <b>☁️ 클라우드 중계</b>에 무료 중계기 주소를 넣고, App Key·계좌번호를 입력한 뒤 <b>계좌 연결하기</b>를 누르세요. PC는 필요 없습니다.')
-            : '설정 탭에서 한국투자증권 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면, 이 화면이 그대로 실계좌로 작동합니다.' +
+              ? '설정에서 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면 PC 없이 바로 실주문이 나갑니다.'
+              : '설정의 <b>☁️ 클라우드 중계</b>에 중계기 주소와 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르세요. PC는 필요 없습니다.')
+            : '설정에서 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면 이 화면이 그대로 실계좌로 작동합니다.' +
               (S.bridge.available ? '' : ' (PC에서 <code class="inline">python trader.py --serve</code> 브리지가 필요합니다)')) +
           '</div><div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap">' +
           '<button class="btn primary" id="' + m + '-goSettings">⚙️ 설정에서 계좌 연결</button>' +
@@ -4596,13 +4665,23 @@ python trader.py --serve</div>
     var eq = d.equity || 0;
     var pnl = eq - (d.capital || 0);
     var pnlPct = d.capital ? pnl / d.capital * 100 : 0;
-    setHTML(m + '-kpiEquity', fmt(eq) + ' <small>원</small>');
-    setText(m + '-kpiEquitySub', isCloudMode()
+    /* 계좌가 붙기 전에는 자산 0원 · −100%처럼 보이지 않게 ‘—’로 둔다. */
+    var showNumbers = !!conn;
+    if (showNumbers) {
+      setHTML(m + '-kpiEquity', fmt(eq) + ' <small>원</small>');
+    } else {
+      setHTML(m + '-kpiEquity', '— <small>원</small>');
+    }
+    setText(m + '-kpiEquitySub', !showNumbers ? '계좌를 연결하면 표시됩니다' : (isCloudMode()
       ? liveP.emoji + ' ' + liveP.label + ' 운영금액 ' + compactWon(d.operating) + '원 · 계좌 평가 ' + compactWon(d.accountEquity || 0) + '원'
-      : '운영금액 ' + compactWon(d.operating || wantCap) + '원 · 예수금 ' + compactWon(d.deposit) + '원');
+      : '운영금액 ' + compactWon(d.operating || wantCap) + '원 · 예수금 ' + compactWon(d.deposit) + '원'));
     var pe = $('#' + m + '-kpiPnl');
-    if (pe) { pe.innerHTML = (pnl > 0 ? '+' : pnl < 0 ? '−' : '') + fmt(Math.abs(pnl)) + ' <small>원</small>'; pe.className = 'v ' + signCls(pnl); }
-    setText(m + '-kpiPnlSub', (pnl >= 0 ? '+' : '−') + Math.abs(pnlPct).toFixed(2) + '% · 실현 ' + (d.report ? compactWon(d.report.realized_pnl || 0) : '—') + ' · 평가 ' + (d.report ? compactWon(d.report.unrealized_pnl || 0) : '—'));
+    if (pe) {
+      if (showNumbers) { pe.innerHTML = (pnl > 0 ? '+' : pnl < 0 ? '−' : '') + fmt(Math.abs(pnl)) + ' <small>원</small>'; pe.className = 'v ' + signCls(pnl); }
+      else { pe.innerHTML = '— <small>원</small>'; pe.className = 'v'; }
+    }
+    setText(m + '-kpiPnlSub', !showNumbers ? '계좌 연결 후 누적 손익이 쌓입니다'
+      : (pnl >= 0 ? '+' : '−') + Math.abs(pnlPct).toFixed(2) + '% · 실현 ' + (d.report ? compactWon(d.report.realized_pnl || 0) : '—') + ' · 평가 ' + (d.report ? compactWon(d.report.unrealized_pnl || 0) : '—'));
     var we = $('#' + m + '-kpiWin');
     if (we) { we.textContent = (d.winRate === null || d.winRate === undefined) ? '—' : Number(d.winRate).toFixed(0) + '%'; we.className = 'v ' + (d.winRate >= 50 ? 'up' : d.winRate === null || d.winRate === undefined ? '' : 'down'); }
     setText(m + '-kpiWinSub', d.report ? ('청산 ' + ((d.report.trades || []).filter(function (t) { return t.side === 'sell'; }).length) + '회 · 최대낙폭 ' + fmt2(d.report.mdd_pct || 0) + '%') : '익절·손절 청산 기준');
@@ -4786,8 +4865,15 @@ python trader.py --serve</div>
     /* ① 일별·월별 손익 — 전체계좌를 열면 가장 먼저 보는 숫자(2026-12-08 기준님 요청) */
     h += snapCardHTML();
 
-    /* ② 전체계좌 · LIVE ACCOUNT OVERVIEW + 계좌 합계 KPI */
-    h += '<div class="acct-head">';
+    /* ② 계좌 미연결 안내 — 연결 전에만 한 줄로 */
+    if (!conn) {
+      h += '<div class="banner"><span class="ic">🔒</span><div><b>실전 계좌가 아직 연결되지 않았습니다.</b><br>' +
+        '설정에서 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면 예수금·보유·두 전략 상태가 이 화면에 채워집니다.</div></div>';
+    }
+
+    /* ③ 전체계좌 · LIVE ACCOUNT OVERVIEW + 계좌 합계 KPI — 한 장의 카드로 묶었다. */
+    h += '<div class="card ov-card">';
+    h += '<div class="ov-head">';
     h += '<div class="ctrl-kicker">🏦 전체계좌 · LIVE ACCOUNT OVERVIEW</div>';
     h += '<div class="acct-conn"><span class="chip ' + (conn ? 'ok' : 'bad') + '">' + (conn ? (modeWord + ' 연결됨') : '계좌 미연결') + '</span>' +
       (conn ? '<span class="chip neutral">' + esc(C.account || '') + '</span>' : '<button class="btn sm primary" id="acctConnectBtn">⚙️ 계좌 연결</button>') +
@@ -4796,14 +4882,9 @@ python trader.py --serve</div>
       '</div>';
     h += '</div>';
 
-    if (!conn) {
-      h += '<div class="banner"><span class="ic">🔒</span><div><b>아직 연결된 실전 계좌가 없습니다.</b><br>' +
-        '설정 탭에서 한국투자증권 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면 이 화면에 예수금·보유·두 전략의 상태가 나타납니다.</div></div>';
-    }
-
     /* 계좌 전체 합계 */
     var runTxt = cloudSummaryText() || '모두 대기';
-    h += '<section class="kpis" aria-label="계좌 합계">';
+    h += '<section class="ov-kpis" aria-label="계좌 합계">';
     h += '<div class="kpi"><div class="k">계좌 예수금</div><div class="v">' + (conn ? fmt(C.deposit) : '—') + ' <small>원</small></div><div class="d">' + (conn ? modeWord + ' 계좌' : '연결 전') + '</div></div>';
     h += '<div class="kpi"><div class="k">계좌 평가금액</div><div class="v">' + (conn ? fmt(C.equity) : '—') + ' <small>원</small></div><div class="d">예수금 + 보유 평가</div></div>';
     var opSum = 0;
@@ -4827,6 +4908,7 @@ python trader.py --serve</div>
       (AB.buyUnowned > 0 ? ' (미분류 ' + fmt(AB.buyUnowned) + '원은 두 전략 밖)' : '') +
       (AB.stale && AB.at ? ' · ' + cloudStampText(AB.at) + ' 기준' : '') + '">' + buySub + '</div></div>';
     h += '</section>';
+    h += '</div>';
     /* 보유 종목 수는 아래 '실전 보유 종목' 표 머리말에 그대로 남긴다(카드에서는 빠짐). */
     if (AB.stale && AB.at) {
       h += '<div class="notice warn" style="margin:0 0 12px"><div>⏱️ 지금 보이는 보유 ' + AB.total + '종목은 <b>' + cloudStampText(AB.at) + ' 기준</b> 마지막 잔고입니다 — ' +
@@ -4857,7 +4939,7 @@ python trader.py --serve</div>
     } else if (hd.unowned) {
       h += '<div class="notice warn" style="margin:0 0 12px"><div>🏷️ <b>미분류 ' + hd.unowned + '종목</b>은 아직 AI가 관리하지 않습니다 — 표의 <b>🛡️·🔥</b> 버튼을 누르면 그 성향이 익절·손절로 관리합니다.</div></div>';
     }
-    h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>종목</th><th>성향</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가금액</th><th class="r">평가손익</th><th class="r">수익률</th></tr></thead><tbody>';
+    h += '<div class="scroll-hint">표를 옆으로 밀면 평가손익·수익률까지 보입니다 →</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>종목</th><th>성향</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가금액</th><th class="r">평가손익</th><th class="r">수익률</th></tr></thead><tbody>';
     h += rows.length ? rows.map(function (r) {
       var ownWord = r.owner ? (profOf(r.owner).emoji + ' ' + profOf(r.owner).label) : '미분류';
       var ownCell;
@@ -6682,7 +6764,7 @@ python trader.py --serve</div>
       '<div class="ss"><span class="k">' + spanLabel + ' 총손익</span><span class="v ' + signCls(rowsTotal || 0) + '">' + snapWon(rowsTotal, true) + '</span><span class="sb">실현 ' + snapWon(rowsReal, true) + ' · 평가 ' + snapWon(rowsEval, true) + '</span></div>' +
       '</div>';
     if (!rows.length) {
-      h += '<div class="notice info"><div>아직 저장된 기록이 없습니다. 실전 계좌를 연결하면 그날 잔고·보유 평가금액이 하루 한 줄로 자동 저장되고, 다음 날부터 일별·월별 표가 채워집니다.</div></div>';
+      h += '<div class="notice info"><div>실전 계좌를 연결하면 그날 잔고·평가금액이 하루 한 줄로 자동 저장되고, 다음 날부터 표가 채워집니다.</div></div>';
     } else {
       /* ① 평가손익 · 실현손익 · 합계 — 모든 열이 1원까지 더해져 합계 행과 맞는다. */
       var sUnr = 0, sReal = 0, sTot = 0, lastSnap = null, k1;
