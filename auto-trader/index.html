@@ -395,7 +395,7 @@ svg.chart{display:block;width:100%;height:210px;overflow:visible}
   .toast{bottom:86px}
   .feed-card{max-height:none}
   .feed{max-height:320px}
-  .topbar-right .pill.hide-m{display:none}
+  .topbar-right{display:none}
 }
 @media(max-width:420px){
   .kpi .d.money{flex-direction:column;row-gap:1px;column-gap:0}
@@ -769,9 +769,16 @@ details.relay-code[open]{padding-bottom:12px}
 .live-state.off .dot{background:#ff6b83}
 @keyframes lsPulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media(max-width:520px){ .live-state{font-size:11.5px;padding:3px 9px} }
+/* 🔁 동기화 — 페이지 제목 바로 옆에 붙는 컴팩트 알약(상단 상태줄 대신) */
+.title-row #syncPill{flex:0 0 auto;gap:6px;padding:5px 10px;font-size:11.5px}
+@media(max-width:520px){
+  .title-row{gap:7px}
+  .title-row #syncPill{padding:4px 9px;font-size:11px;gap:5px}
+}
 
-/* ---------- 실전매매 성향 3D 버튼 (제목 바로 아래) ---------- */
+/* ---------- 실전매매 성향 3D 버튼 (보유 종목 카드 아래) ---------- */
 .p3d-bar{margin:0 0 16px;padding:12px;border-radius:18px;border:1px solid rgba(120,145,190,.22);background:linear-gradient(165deg,#121f33,#0a1220 72%);box-shadow:0 12px 28px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.05)}
+.stack>.p3d-bar{margin:0}
 .p3d-top{display:flex;align-items:baseline;gap:8px;margin:0 2px 10px;flex-wrap:wrap}
 .p3d-k{font-size:11px;font-weight:900;letter-spacing:.09em;color:#ff9db0}
 .p3d-hint{font-size:10.5px;color:var(--muted2);font-weight:700}
@@ -917,13 +924,12 @@ table.snap-tbl .u{font-size:9.5px;color:var(--muted2);font-weight:700}
         <div class="title-row">
           <h1 class="page-title" id="pageTitle">🏦 전체계좌</h1>
           <span class="live-state off" id="pageLiveState" hidden><span class="dot"></span><span class="tx">실계좌 미가동</span></span>
+          <button class="pill sync" id="syncPill" title="폰·태블릿 GitHub 동기화"><span class="dot" id="syncDot"></span> <span id="syncPillText">🔄 동기화</span></button>
         </div>
         <p class="page-sub" id="pageSub">실전 계좌와 🛡️ 안전형·🔥 위험형 두 전략의 현황을 한곳에서 봅니다. 가상매매는 여기에 섞이지 않습니다.</p>
       </div>
       <div class="topbar-right">
         <div class="pill hide-m" id="marketPill"><span class="dot on"></span> 📈 정규장 · 09:00~15:30</div>
-        <button class="pill" id="bridgePill" title="로컬 브리지 상태 확인"><span class="dot" id="bridgeDot"></span> <span id="bridgePillText">브리지 확인</span></button>
-        <button class="pill sync" id="syncPill" title="폰·태블릿 GitHub 동기화"><span class="dot" id="syncDot"></span> <span id="syncPillText">🔄 동기화</span></button>
       </div>
     </div>
 
@@ -2810,23 +2816,26 @@ python trader.py --serve</div>
   }
   function updatePills() {
     updateLiveState();
+    /* 상단 브리지 상태줄은 없앴다 — 중계·브리지 상태는 설정의 연결 화면과 실전매매 카드에서 본다. */
     var dot = $('#bridgeDot'), txt = $('#bridgePillText');
     var st = S.bridge.status;
-    if (isCloudMode()) {
-      var c = CLOUD;
-      var anyRun = PROFILE_ORDER.some(function (k) { return c.eng[k].phase === 'running'; });
-      var anyPause = PROFILE_ORDER.some(function (k) { return c.eng[k].phase === 'paused'; });
-      var dotCls = !relayReady() ? '' : (c.connected ? (anyRun ? 'run' : 'on') : (S.bridge.available ? 'warn' : ''));
-      dot.className = 'dot ' + dotCls;
-      txt.textContent = !relayReady() ? '중계 주소 필요'
-        : (c.connected ? ('☁️ 중계 · ' + (c.mode === 'live' ? '실전' : '모의') +
-            (anyRun ? ' 가동' : anyPause ? ' 일시정지' : '') + (cloudSummaryText() ? ' · ' + cloudSummaryText() : ''))
-          : (S.bridge.available ? '☁️ 중계 준비 · 미연결' : '중계기 확인 필요'));
-    } else {
-      var ok = S.bridge.available && st;
-      dot.className = 'dot ' + (ok ? (st.running ? 'run' : 'on') : (S.bridge.available ? 'warn' : ''));
-      txt.textContent = ok ? (st.connected ? ('브리지 · ' + (st.mode === 'live' ? '실전' : '모의')) : '브리지 켜짐 · 미연결')
-        : (S.bridge.available ? '브리지 확인 중' : '브리지 미연결');
+    if (dot && txt) {
+      if (isCloudMode()) {
+        var c = CLOUD;
+        var anyRun = PROFILE_ORDER.some(function (k) { return c.eng[k].phase === 'running'; });
+        var anyPause = PROFILE_ORDER.some(function (k) { return c.eng[k].phase === 'paused'; });
+        var dotCls = !relayReady() ? '' : (c.connected ? (anyRun ? 'run' : 'on') : (S.bridge.available ? 'warn' : ''));
+        dot.className = 'dot ' + dotCls;
+        txt.textContent = !relayReady() ? '중계 주소 필요'
+          : (c.connected ? ('☁️ 중계 · ' + (c.mode === 'live' ? '실전' : '모의') +
+              (anyRun ? ' 가동' : anyPause ? ' 일시정지' : '') + (cloudSummaryText() ? ' · ' + cloudSummaryText() : ''))
+            : (S.bridge.available ? '☁️ 중계 준비 · 미연결' : '중계기 확인 필요'));
+      } else {
+        var ok = S.bridge.available && st;
+        dot.className = 'dot ' + (ok ? (st.running ? 'run' : 'on') : (S.bridge.available ? 'warn' : ''));
+        txt.textContent = ok ? (st.connected ? ('브리지 · ' + (st.mode === 'live' ? '실전' : '모의')) : '브리지 켜짐 · 미연결')
+          : (S.bridge.available ? '브리지 확인 중' : '브리지 미연결');
+      }
     }
     var navLive = $('#navLiveTag');
     if (navLive) {
@@ -3509,7 +3518,7 @@ python trader.py --serve</div>
     }).join('');
   }
 
-  /* ---------------- 실전매매 성향 3D 버튼 (⚡ 실전매매 제목 바로 아래) ---------------- */
+  /* ---------------- 실전매매 성향 3D 버튼 (보유 종목 카드 바로 아래) ---------------- */
   var P3D_TAG = { safe: '우량주 · 방어', aggressive: '모멘텀 · 공격' };
   function liveProfHTML() {
     var sel = S.liveProfile;
@@ -3533,8 +3542,7 @@ python trader.py --serve</div>
     var m = mode;
     var live = mode === 'live';
     var h = '';
-    /* ⚡ 실전매매: 성향 버튼을 제목 바로 아래로 올리고, 가동 표시는 페이지 제목 옆으로 뺐다. */
-    if (live) h += liveProfHTML();
+    /* ⚡ 실전매매: 성향 버튼은 '보유 종목' 카드 아래로 내렸다 — 보유 현황을 보고 성향을 고른다. */
     h += '<div class="ctrl' + (live ? ' live' : '') + '">';
     h += '  <div class="ctrl-in">';
     h += '    <div class="ctrl-head">';
@@ -3600,6 +3608,8 @@ python trader.py --serve</div>
     h += '      <div class="chart-axis" id="' + m + '-chartAxis"></div></div></div>';
     h += '    <div class="card hold-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> 보유 종목 <span class="chip accent" id="' + m + '-holdCount">0종목</span></h2><span class="hint">AI가 지키는 다음 방어선</span></div>';
     h += '      <div class="card-b">' + (live ? '<div id="' + m + '-ownBox"></div>' : '') + '<div class="hold-sum" id="' + m + '-holdSum"></div><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>';
+    /* 보유 종목 카드 바로 아래 — 매매 성향(🛡️ 안전형 / 🔥 위험형) 3D 버튼 */
+    if (live) h += liveProfHTML();
     h += '    <div class="card"><div class="card-h"><h2>매수 · 매도 내역 <span class="chip neutral" id="' + m + '-tradeCount">0건</span></h2><div class="btn-row"><div class="seg" id="' + m + '-tradeSeg"><button data-f="all" class="on">전체</button><button data-f="buy">매수</button><button data-f="sell">매도</button></div><button class="btn sm ghost" id="' + m + '-csv">CSV</button></div></div>';
     h += '      <div class="card-b"><div class="scroll-hint">표를 옆으로 밀면 사유·수익률까지 보입니다 →</div><div class="tbl-wrap scroll"><table class="tbl" id="' + m + '-tradeTable"><thead><tr><th>일시</th><th>종목</th><th class="c">구분</th><th class="r">단가</th><th class="r">수량</th><th class="r">실현손익</th><th class="r">수익률</th><th>AI 판단 사유</th></tr></thead><tbody></tbody></table></div></div></div>';
     h += '    <div class="card"><div class="card-h"><h2>일자별 요약</h2><div class="btn-row"><span class="hint" id="' + m + '-dayCount">0일</span><button class="btn sm ghost" id="' + m + '-dailyCsv">CSV</button></div></div>';
@@ -6999,7 +7009,7 @@ python trader.py --serve</div>
     });
   });
   $('#btnBridgeRefresh').addEventListener('click', function () { probeBridge(true); });
-  $('#bridgePill').addEventListener('click', function () {
+  if ($('#bridgePill')) $('#bridgePill').addEventListener('click', function () {
     probeBridge(true);
   });
   $('#btnConfig').addEventListener('click', function () {
