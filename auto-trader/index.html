@@ -3601,19 +3601,33 @@ python trader.py --serve</div>
     h += '</div>';
     return h;
   }
-  /* 보유 종목 카드 — 실전매매에서는 성향 버튼 바로 아래(전폭), 가상매매에서는 자산 추이 아래에 들어간다. */
+  /* 보유 종목 카드 — 실전매매에서는 KPI 카드 바로 아래(전폭), 가상매매에서는 자산 추이 아래에 들어간다. */
   function holdCardHTML(m, live) {
     var h = '';
     h += '<div class="card hold-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> 보유 종목 <span class="chip accent" id="' + m + '-holdCount">0종목</span></h2><span class="hint">AI가 지키는 다음 방어선</span></div>';
     h += '      <div class="card-b">' + (live ? '<div id="' + m + '-ownBox"></div>' : '') + '<div class="hold-sum" id="' + m + '-holdSum"></div><div class="scroll-hint">표를 옆으로 밀면 손절·익절선까지 보입니다 →</div><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>';
     return h;
   }
+  /* 4개 KPI 카드 — 실전매매에서는 성향 버튼과 보유 종목 사이, 가상매매에서는 실행 카드 아래.
+     실전매매의 설명줄은 항목 단위로 줄을 바꿔 좁은 화면에서 …로 잘리지 않게 한다(.kpi .d.money). */
+  function kpisHTML(m, live) {
+    var d = live ? ' class="d money"' : ' class="d"';
+    var h = '';
+    h += '<section class="kpis" aria-label="핵심 지표">';
+    h += '<div class="kpi"><div class="k">총 평가자산</div><div class="v" id="' + m + '-kpiEquity">— <small>원</small></div><div' + d + ' id="' + m + '-kpiEquitySub">—</div></div>';
+    h += '<div class="kpi"><div class="k">누적 순이익 / 수익률</div><div class="v" id="' + m + '-kpiPnl">— <small>원</small></div><div' + d + ' id="' + m + '-kpiPnlSub">—</div></div>';
+    h += '<div class="kpi"><div class="k">승률</div><div class="v" id="' + m + '-kpiWin">—</div><div' + d + ' id="' + m + '-kpiWinSub">—</div></div>';
+    h += '<div class="kpi"><div class="k">' + (live ? '보유 종목 (성향 / 계좌)' : '보유 / 현금 비중') + '</div><div class="v" id="' + m + '-kpiHold">—</div><div' + d + ' id="' + m + '-kpiHoldSub">—</div><div class="bar"><i id="' + m + '-cashBar" style="width:100%"></i></div></div>';
+    h += '</section>';
+    return h;
+  }
   function deskHTML(mode) {
     var m = mode;
     var live = mode === 'live';
     var h = '';
-    /* ⚡ 실전매매: 성향 버튼(⚡ 실전매매 제목 바로 아래) → 보유 종목 → 실행 카드 순서. */
+    /* ⚡ 실전매매: 성향 버튼(⚡ 실전매매 제목 바로 아래) → 4개 KPI → 보유 종목 → 실행 카드 순서. */
     if (live) h += liveProfHTML();
+    if (live) h += kpisHTML(m, live);
     if (live) h += holdCardHTML(m, true);
     h += '<div class="ctrl' + (live ? ' live' : '') + '">';
     h += '  <div class="ctrl-in">';
@@ -3665,12 +3679,8 @@ python trader.py --serve</div>
     h += '  </div>';
     h += '</div>';
     h += '<div id="' + m + '-bannerWrap"></div>';
-    h += '<section class="kpis" aria-label="핵심 지표">';
-    h += '<div class="kpi"><div class="k">총 평가자산</div><div class="v" id="' + m + '-kpiEquity">— <small>원</small></div><div class="d" id="' + m + '-kpiEquitySub">—</div></div>';
-    h += '<div class="kpi"><div class="k">누적 순이익 / 수익률</div><div class="v" id="' + m + '-kpiPnl">— <small>원</small></div><div class="d" id="' + m + '-kpiPnlSub">—</div></div>';
-    h += '<div class="kpi"><div class="k">승률</div><div class="v" id="' + m + '-kpiWin">—</div><div class="d" id="' + m + '-kpiWinSub">—</div></div>';
-    h += '<div class="kpi"><div class="k">' + (live ? '보유 종목 (성향 / 계좌)' : '보유 / 현금 비중') + '</div><div class="v" id="' + m + '-kpiHold">—</div><div class="d" id="' + m + '-kpiHoldSub">—</div><div class="bar"><i id="' + m + '-cashBar" style="width:100%"></i></div></div>';
-    h += '</section>';
+    /* 실전매매는 KPI가 위(성향 버튼 아래)로 올라갔으므로 여기서는 가상매매만 그린다. */
+    if (!live) h += kpisHTML(m, live);
     h += '<div class="desk-grid">';
     h += '  <div class="stack">';
     /* 자산 추이 차트는 가상매매에만 — 실전매매는 KPI·피드·보유 종목 중심으로 본다. */
@@ -3855,6 +3865,15 @@ python trader.py --serve</div>
 
   function setText(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; }
   function setHTML(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
+  /* KPI 설명줄을 항목(span) 단위로 만든다 — 좁은 화면에서 항목 사이에서만 줄이 바뀌고, …로 잘리지 않는다. */
+  function kpiSubHTML(parts) {
+    var out = [];
+    (parts || []).forEach(function (p) {
+      if (p === null || p === undefined || p === '') return;
+      out.push(p === '·' ? '<span class="sep">·</span>' : '<span>' + p + '</span>');
+    });
+    return out.join('');
+  }
 
   function paperBadge(acc) {
     var mkt = marketState();
@@ -4672,16 +4691,17 @@ python trader.py --serve</div>
     } else {
       setHTML(m + '-kpiEquity', '— <small>원</small>');
     }
-    setText(m + '-kpiEquitySub', !showNumbers ? '계좌를 연결하면 표시됩니다' : (isCloudMode()
-      ? liveP.emoji + ' ' + liveP.label + ' 운영금액 ' + compactWon(d.operating) + '원 · 계좌 평가 ' + compactWon(d.accountEquity || 0) + '원'
-      : '운영금액 ' + compactWon(d.operating || wantCap) + '원 · 예수금 ' + compactWon(d.deposit) + '원'));
+    setHTML(m + '-kpiEquitySub', !showNumbers ? '계좌를 연결하면 표시됩니다' : kpiSubHTML(isCloudMode()
+      ? [liveP.emoji + ' ' + liveP.label + ' 운영 ' + compactWon(d.operating) + '원', '·', '계좌 평가 ' + compactWon(d.accountEquity || 0) + '원']
+      : ['운영금액 ' + compactWon(d.operating || wantCap) + '원', '·', '예수금 ' + compactWon(d.deposit) + '원']));
     var pe = $('#' + m + '-kpiPnl');
     if (pe) {
       if (showNumbers) { pe.innerHTML = (pnl > 0 ? '+' : pnl < 0 ? '−' : '') + fmt(Math.abs(pnl)) + ' <small>원</small>'; pe.className = 'v ' + signCls(pnl); }
       else { pe.innerHTML = '— <small>원</small>'; pe.className = 'v'; }
     }
-    setText(m + '-kpiPnlSub', !showNumbers ? '계좌 연결 후 표시됩니다'
-      : (pnl >= 0 ? '+' : '−') + Math.abs(pnlPct).toFixed(2) + '% · 실현 ' + (d.report ? compactWon(d.report.realized_pnl || 0) : '—') + ' · 평가 ' + (d.report ? compactWon(d.report.unrealized_pnl || 0) : '—'));
+    setHTML(m + '-kpiPnlSub', !showNumbers ? '계좌 연결 후 표시됩니다' : kpiSubHTML([
+      (pnl >= 0 ? '+' : '−') + Math.abs(pnlPct).toFixed(2) + '%', '·',
+      '실현 ' + (d.report ? compactWon(d.report.realized_pnl || 0) : '—') + ' · 평가 ' + (d.report ? compactWon(d.report.unrealized_pnl || 0) : '—')]));
     var we = $('#' + m + '-kpiWin');
     if (we) { we.textContent = (d.winRate === null || d.winRate === undefined) ? '—' : Number(d.winRate).toFixed(0) + '%'; we.className = 'v ' + (d.winRate >= 50 ? 'up' : d.winRate === null || d.winRate === undefined ? '' : 'down'); }
     setText(m + '-kpiWinSub', d.report ? ('청산 ' + ((d.report.trades || []).filter(function (t) { return t.side === 'sell'; }).length) + '회 · 최대낙폭 ' + fmt2(d.report.mdd_pct || 0) + '%') : '익절·손절 청산 기준');
