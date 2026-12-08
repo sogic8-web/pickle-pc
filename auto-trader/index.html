@@ -787,6 +787,7 @@ details.relay-code[open]{padding-bottom:12px}
 .snap-sum .ss{background:#0a1322;border:1px solid var(--line);border-radius:11px;padding:8px 10px;min-width:0}
 .snap-sum .ss .k{display:block;font-size:10.5px;color:var(--muted);font-weight:800;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .snap-sum .ss .v{display:block;font-size:13.5px;font-weight:900;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snap-sum .ss .sb{display:block;font-size:9.5px;color:var(--muted2);font-weight:800;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .snap-cap{display:flex;align-items:center;gap:6px;margin:2px 0 7px;font-size:11.5px;font-weight:900;color:var(--text2)}
 .snap-cap .n{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid var(--line2);font-size:10.5px;color:var(--muted)}
 .snap-cap .hint{font-weight:700;color:var(--muted2);font-size:10.5px}
@@ -805,8 +806,13 @@ table.snap-tbl .u{font-size:9.5px;color:var(--muted2);font-weight:700}
 @media(max-width:420px){
   .snap-sum{grid-template-columns:1fr 1fr;gap:6px}
   .snap-sum .ss{padding:7px 8px}
-  table.snap-tbl{font-size:11px}
-  table.snap-tbl thead th,table.snap-tbl tbody td,table.snap-tbl tfoot td{padding-left:4px;padding-right:4px}
+  .snap-sum .ss:nth-child(3){grid-column:1/-1}
+  .snap-sum .ss .v{font-size:13px}
+  table.snap-tbl{font-size:10px;letter-spacing:-.2px}
+  table.snap-tbl thead th{font-size:9.5px;padding:6px 3px}
+  table.snap-tbl thead th:first-child,table.snap-tbl tbody td:first-child,table.snap-tbl tfoot td:first-child{padding-left:6px}
+  table.snap-tbl thead th:last-child,table.snap-tbl tbody td:last-child,table.snap-tbl tfoot td:last-child{padding-right:6px}
+  table.snap-tbl thead th,table.snap-tbl tbody td,table.snap-tbl tfoot td{padding-left:3px;padding-right:3px}
 }
 /* ---------- 보유 종목 분류 (계좌 총계 ↔ 성향 / 미분류) ---------- */
 .own-box{border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#0c1727,#0a1322);padding:11px 12px;margin:0 0 12px}
@@ -6460,19 +6466,24 @@ python trader.py --serve</div>
         dep: s ? (s.dep || 0) : null,
         hold: s ? (s.hold || 0) : null,
         eq: s ? (s.eq || 0) : null,
-        unr: s ? (s.unr || 0) : null,
+        unr: s ? (s.unr || 0) : null,     /* 그날 마지막 보유 평가손익(잔고) */
+        unrD: 0,                          /* 전일 대비 변동 = 그날의 평가손익(흐름) */
         real: real,
-        total: (s ? (s.unr || 0) : 0) + real
+        total: real
       };
     });
-    var lastEq = null;
+    /* 평가손익은 '잔고'가 아니라 '그날의 변동'으로 센다 — 그래야 날짜별 합계가
+       기간 합계(= 실현손익 + 현재 평가손익)와 1원까지 맞는다. 첫 기록일은 보유 없이 시작한 것으로 본다. */
+    var lastUnr = 0, lastEq = null;
     rows.forEach(function (r) {
+      if (r.unr != null) { r.unrD = r.unr - lastUnr; lastUnr = r.unr; }
+      r.total = r.unrD + r.real;
       r.prev = lastEq;
-      r.delta = (lastEq != null && r.eq != null) ? r.eq - lastEq : null;
+      /* 첫 기록일의 증감은 시작 평가금액(예수금) 대비 = 그날 손익. */
+      r.delta = r.eq == null ? null : (lastEq != null ? r.eq - lastEq : r.total);
       if (r.eq != null) lastEq = r.eq;
-      if (r.unr == null) { r.rate = null; return; }
-      var base = r.prev != null ? r.prev : (r.eq - r.total);
-      r.rate = base > 0 ? r.total / base * 100 : 0;
+      var base = r.prev != null ? r.prev : (r.eq == null ? null : r.eq - r.total);
+      r.rate = (base != null && base > 0) ? r.total / base * 100 : null;
     });
     return rows;
   }
@@ -6480,22 +6491,27 @@ python trader.py --serve</div>
     var daily = snapDailyRows(), map = {}, order = [];
     daily.forEach(function (r) {
       var m = r.key.slice(0, 7);
-      if (!map[m]) { map[m] = { key: m, dep: null, hold: null, eq: null, unr: null, real: 0, days: 0 }; order.push(m); }
+      if (!map[m]) { map[m] = { key: m, dep: null, hold: null, eq: null, unr: 0, hasUnr: false, real: 0, days: 0 }; order.push(m); }
       var g = map[m];
       /* 월말(마지막 기록) 잔고·평가금액을 그 달 대표값으로 쓴다. */
       if (r.eq != null) { g.dep = r.dep; g.hold = r.hold; g.eq = r.eq; }
-      if (r.unr != null) g.unr = r.unr;
+      if (r.unr != null) { g.hasUnr = true; g.unr += r.unrD; }   /* 그 달 평가손익 변동의 합 */
       g.real += r.real; g.days += 1;
     });
-    var out = order.map(function (m) { var g = map[m]; g.total = (g.unr || 0) + g.real; return g; });
+    var out = order.map(function (m) {
+      var g = map[m];
+      if (!g.hasUnr) g.unr = null;
+      g.unrD = g.unr;                      /* 월 단위도 '변동' 그대로 표에 쓴다 */
+      g.total = (g.hasUnr ? g.unr : 0) + g.real;
+      return g;
+    });
     var lastEq = null;
     out.forEach(function (g) {
       g.prev = lastEq;
-      g.delta = (lastEq != null && g.eq != null) ? g.eq - lastEq : null;
+      g.delta = g.eq == null ? null : (lastEq != null ? g.eq - lastEq : g.total);
       if (g.eq != null) lastEq = g.eq;
-      if (g.unr == null) { g.rate = null; return; }
-      var base = g.prev != null ? g.prev : (g.eq - g.total);
-      g.rate = base > 0 ? g.total / base * 100 : 0;
+      var base = g.prev != null ? g.prev : (g.eq == null ? null : g.eq - g.total);
+      g.rate = (base != null && base > 0) ? g.total / base * 100 : null;
     });
     return out;
   }
@@ -6507,10 +6523,34 @@ python trader.py --serve</div>
     if (v == null) return '—';
     return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v || 0).toFixed(2) + '%';
   }
+  /* 금액은 1원 단위 그대로 — '만'으로 묶으면 2만·3만만 보여 정확한 수치를 알 수 없다(2026-12-08 기준님). */
   function snapMoney(n, signed) {
-    if (n == null) return '—';
-    var t = compactWon(Math.abs(n));
-    return (signed ? (n > 0 ? '+' : n < 0 ? '−' : '') : (n < 0 ? '−' : '')) + t;
+    if (n == null || !isFinite(n)) return '—';
+    var r = Math.round(n);
+    return (r < 0 ? '−' : (signed && r > 0 ? '+' : '')) + Math.abs(r).toLocaleString('ko-KR');
+  }
+  function snapWon(n, signed) { return n == null ? '—' : snapMoney(n, signed) + '원'; }
+  /* 지금 보유 평가손익 — 잔고(holdings)가 있으면 그 값, 없으면 마지막 기록값. */
+  function snapCurUnr(daily) {
+    var hasHold = Array.isArray(CLOUD.holdings) && (CLOUD.holdings.length > 0 || CLOUD.holdAt);
+    if (hasHold) {
+      var sum = 0;
+      CLOUD.holdings.forEach(function (h) { sum += num(h && h.unrealized, 0); });
+      return Math.round(sum);
+    }
+    for (var i = daily.length - 1; i >= 0; i -= 1) {
+      if (daily[i].unr != null) return Math.round(daily[i].unr);
+    }
+    return null;
+  }
+  /* key 바로 앞 기록의 보유 평가손익 — 기록이 없으면 보유 없이 시작한 것으로 본다. */
+  function snapUnrBefore(daily, key) {
+    var v = 0;
+    for (var i = 0; i < daily.length; i += 1) {
+      if (daily[i].key >= key) break;
+      if (daily[i].unr != null) v = daily[i].unr;
+    }
+    return v;
   }
   function snapCardHTML() {
     var daily = snapDailyRows();
@@ -6518,51 +6558,68 @@ python trader.py --serve</div>
     var all = period === 'month' ? snapMonthlyRows() : daily;
     var rows = all.slice(period === 'month' ? -SNAP_MONTHS : -SNAP_DAYS);
     var todayKey = kstParts().key;
-    var todayRow = daily.filter(function (r) { return r.key === todayKey; })[0] || null;
     var thisMonth = todayKey.slice(0, 7);
+    var curUnr = snapCurUnr(daily);
+    /* 카드 = 기간 실현손익 + 보유 평가손익의 기간 변동(지금 값 − 기간 시작 값).
+       이번 달에 시작했다면 기간 시작 평가손익이 0이라 '이번 달'과 '최근 14일'이 1원까지 같다. */
+    function flow(real, fromKey) {
+      if (curUnr == null) return null;
+      return real + curUnr - snapUnrBefore(daily, fromKey);
+    }
     var mReal = 0;
     daily.forEach(function (r) { if (r.key.slice(0, 7) === thisMonth) mReal += r.real; });
+    var todayReal = snapRealizedOn(todayKey);
+    var mEval = curUnr == null ? null : curUnr - snapUnrBefore(daily, thisMonth + '-01');
+    var mTotal = flow(mReal, thisMonth + '-01');
+    var spanKey = period === 'month'
+      ? (rows.length ? rows[0].key + '-01' : thisMonth + '-01')
+      : (rows.length ? rows[0].key : todayKey);
+    var rowsReal = rows.reduce(function (a, r) { return a + r.real; }, 0);
+    var rowsEval = curUnr == null ? null : curUnr - snapUnrBefore(daily, spanKey);
+    var rowsTotal = flow(rowsReal, spanKey);
+    var todayEval = curUnr == null ? null : curUnr - snapUnrBefore(daily, todayKey);
+    var todayTotal = flow(todayReal, todayKey);
+    var spanLabel = period === 'month' ? '최근 ' + SNAP_MONTHS + '개월' : '최근 ' + SNAP_DAYS + '일';
     var h = '<div class="card snap-card"><div class="card-h">';
     h += '<h2>🏦 일별 · 월별 손익 <span class="chip neutral">' + daily.length + '일 기록</span></h2>';
     h += '<div class="seg" id="acct-snapSeg"><button type="button" data-v="day" class="' + (period === 'day' ? 'on' : '') + '">일별</button><button type="button" data-v="month" class="' + (period === 'month' ? 'on' : '') + '">월별</button></div>';
     h += '</div><div class="card-b">';
     h += '<div class="snap-sum">' +
-      '<div class="ss"><span class="k">오늘 총손익</span><span class="v ' + signCls(todayRow ? todayRow.total : 0) + '">' + (todayRow ? snapMoney(todayRow.total, true) + '원' : '—') + '</span></div>' +
-      '<div class="ss"><span class="k">이번 달 실현손익</span><span class="v ' + signCls(mReal) + '">' + snapMoney(mReal, true) + '원</span></div>' +
-      '<div class="ss"><span class="k">' + (period === 'month' ? '최근 12개월' : '최근 ' + SNAP_DAYS + '일') + ' 총손익</span><span class="v ' + signCls(rows.reduce(function (a, r) { return a + r.total; }, 0)) + '">' + snapMoney(rows.reduce(function (a, r) { return a + r.total; }, 0), true) + '원</span></div>' +
+      '<div class="ss"><span class="k">오늘 총손익</span><span class="v ' + signCls(todayTotal || 0) + '">' + snapWon(todayTotal, true) + '</span><span class="sb">실현 ' + snapWon(todayReal, true) + ' · 평가 ' + snapWon(todayEval, true) + '</span></div>' +
+      '<div class="ss"><span class="k">이번 달 총손익</span><span class="v ' + signCls(mTotal || 0) + '">' + snapWon(mTotal, true) + '</span><span class="sb">실현 ' + snapWon(mReal, true) + ' · 평가 ' + snapWon(mEval, true) + '</span></div>' +
+      '<div class="ss"><span class="k">' + spanLabel + ' 총손익</span><span class="v ' + signCls(rowsTotal || 0) + '">' + snapWon(rowsTotal, true) + '</span><span class="sb">실현 ' + snapWon(rowsReal, true) + ' · 평가 ' + snapWon(rowsEval, true) + '</span></div>' +
       '</div>';
     if (!rows.length) {
       h += '<div class="notice info"><div>아직 저장된 기록이 없습니다. 실전 계좌를 연결하면 그날 잔고·보유 평가금액이 하루 한 줄로 자동 저장되고, 다음 날부터 일별·월별 표가 채워집니다.</div></div>';
     } else {
-      /* ① 평가손익 · 실현손익 · 합계 */
-      var lastUnr = null, lastSnap = null, k1;
-      for (k1 = rows.length - 1; k1 >= 0; k1 -= 1) { if (rows[k1].unr != null) { lastUnr = rows[k1].unr; break; } }
+      /* ① 평가손익 · 실현손익 · 합계 — 모든 열이 1원까지 더해져 합계 행과 맞는다. */
+      var sUnr = 0, sReal = 0, sTot = 0, lastSnap = null, k1;
+      rows.forEach(function (r) { sUnr += r.unrD; sReal += r.real; sTot += r.total; });
       for (k1 = rows.length - 1; k1 >= 0; k1 -= 1) { if (rows[k1].eq != null) { lastSnap = rows[k1]; break; } }
-      var realSum = rows.reduce(function (a, r) { return a + r.real; }, 0);
-      var totSum = (lastUnr || 0) + realSum;
       var firstEq = null, k2;
       for (k2 = 0; k2 < rows.length; k2 += 1) { if (rows[k2].eq != null) { firstEq = rows[k2]; break; } }
       var baseEq = firstEq ? (firstEq.prev != null ? firstEq.prev : (firstEq.eq - firstEq.total)) : null;
-      var totRate = (lastUnr == null || baseEq == null || baseEq <= 0) ? null : totSum / baseEq * 100;
-      h += '<div class="snap-wrap"><div class="snap-cap"><span class="n">1</span> ' + (period === 'month' ? '월별' : '일일') + ' 평가손익 합계표 <span class="hint">합계 = 평가손익 + 실현손익</span></div>';
-      h += '<div class="tbl-wrap"><table class="tbl snap-tbl"><colgroup><col style="width:20%"><col style="width:22%"><col style="width:22%"><col style="width:22%"><col style="width:14%"></colgroup>';
+      var totRate = (baseEq == null || baseEq <= 0) ? null : sTot / baseEq * 100;
+      h += '<div class="snap-wrap"><div class="snap-cap"><span class="n">1</span> ' + (period === 'month' ? '월별' : '일일') + ' 평가손익 합계표 <span class="hint">합계 = 평가손익 + 실현손익 · 단위 원</span></div>';
+      h += '<div class="tbl-wrap"><table class="tbl snap-tbl"><colgroup><col style="width:15%"><col style="width:23%"><col style="width:23%"><col style="width:22%"><col style="width:17%"></colgroup>';
       h += '<thead><tr><th>' + (period === 'month' ? '월' : '날짜') + '</th><th>평가손익</th><th>실현손익</th><th>합계</th><th>수익률</th></tr></thead><tbody>';
       rows.forEach(function (r) {
         h += '<tr' + (r.key === todayKey ? ' class="today"' : '') + '><td>' + snapLabel(r.key, period) + '</td>' +
-          '<td class="' + signCls(r.unr || 0) + '">' + snapMoney(r.unr, true) + '</td>' +
+          '<td class="' + signCls(r.unrD) + '">' + (r.unr == null ? '—' : snapMoney(r.unrD, true)) + '</td>' +
           '<td class="' + signCls(r.real) + '">' + snapMoney(r.real, true) + '</td>' +
           '<td class="' + signCls(r.total) + '"><b>' + snapMoney(r.total, true) + '</b></td>' +
           '<td class="' + signCls(r.rate || 0) + '">' + snapRateTxt(r.rate) + '</td></tr>';
       });
       h += '</tbody><tfoot><tr><td>합계</td>' +
-        '<td class="' + signCls(lastUnr || 0) + '">' + snapMoney(lastUnr, true) + '</td>' +
-        '<td class="' + signCls(realSum) + '">' + snapMoney(realSum, true) + '</td>' +
-        '<td class="' + signCls(totSum) + '">' + snapMoney(totSum, true) + '</td>' +
+        '<td class="' + signCls(sUnr) + '">' + snapMoney(sUnr, true) + '</td>' +
+        '<td class="' + signCls(sReal) + '">' + snapMoney(sReal, true) + '</td>' +
+        '<td class="' + signCls(sTot) + '">' + snapMoney(sTot, true) + '</td>' +
         '<td class="' + signCls(totRate || 0) + '">' + snapRateTxt(totRate) + '</td></tr></tfoot></table></div></div>';
-      /* ② 전체 평가금액 */
-      var spanDelta = (lastSnap && baseEq != null) ? lastSnap.eq - baseEq : null;
-      h += '<div class="snap-wrap"><div class="snap-cap"><span class="n">2</span> 전체 평가금액 합계표 <span class="hint">합계 행 = 최신 평가금액 · 기간 변동</span></div>';
-      h += '<div class="tbl-wrap"><table class="tbl snap-tbl"><colgroup><col style="width:18%"><col style="width:21%"><col style="width:21%"><col style="width:22%"><col style="width:18%"></colgroup>';
+      /* ② 전체 평가금액 — 증감도 날짜별 변동의 합으로 맞춘다. */
+      var sDelta = 0;
+      rows.forEach(function (r) { if (r.delta != null) sDelta += r.delta; });
+      h += '<div class="snap-wrap"><div class="snap-cap"><span class="n">2</span> 전체 평가금액 합계표 <span class="hint">최신 = 마지막 잔고 · 증감 = 기간 변동 · 단위 원</span></div>';
+      h += '<div class="tbl-wrap"><table class="tbl snap-tbl"><colgroup><col style="width:15%"><col style="width:21%"><col style="width:21%"><col style="width:23%"><col style="width:20%"></colgroup>';
       h += '<thead><tr><th>' + (period === 'month' ? '월' : '날짜') + '</th><th>예수금</th><th>보유평가</th><th>전체평가</th><th>증감</th></tr></thead><tbody>';
       rows.forEach(function (r) {
         h += '<tr' + (r.key === todayKey ? ' class="today"' : '') + '><td>' + snapLabel(r.key, period) + '</td>' +
@@ -6575,8 +6632,8 @@ python trader.py --serve</div>
         '<td>' + snapMoney(lastSnap ? lastSnap.dep : null) + '</td>' +
         '<td>' + snapMoney(lastSnap ? lastSnap.hold : null) + '</td>' +
         '<td>' + snapMoney(lastSnap ? lastSnap.eq : null) + '</td>' +
-        '<td class="' + signCls(spanDelta || 0) + '">' + snapMoney(spanDelta, true) + '</td></tr></tfoot></table></div></div>';
-      h += '<div class="mini-note" style="margin-top:9px">' + (period === 'month' ? '월별은 그 달 마지막 날 잔고·평가금액과 한 달 실현손익을 합칩니다.' : '잔고를 조회할 때마다 그날 줄을 갱신합니다. 지난 날 줄은 그날 마지막 잔고입니다.') + ' 합계 행의 평가손익은 최신(보유 미실현) 값이고, 실현손익만 기간 합계입니다. · 실현손익은 매매 기록 기준이라 두 성향을 합쳐 셉니다. 잔고 기록(“—”)이 없는 날은 매매 기록의 실현손익만 표시합니다.</div>';
+        '<td class="' + signCls(sDelta) + '">' + snapMoney(sDelta, true) + '</td></tr></tfoot></table></div></div>';
+      h += '<div class="mini-note" style="margin-top:9px">' + (period === 'month' ? '월별 평가손익은 그 달 평가손익 변동의 합, 월 잔고는 그 달 마지막 날 값입니다.' : '잔고를 조회할 때마다 그날 줄을 갱신합니다. 지난 날 줄은 그날 마지막 잔고입니다.') + ' 평가손익은 보유 평가손익이 전일 대비 변한 금액(첫 기록일은 0에서)이라 열 합계가 합계 행과 1원까지 맞습니다. 총손익 = 기간 실현손익 + 보유 평가손익의 기간 변동이라, 이번 달에 시작한 계좌는 “이번 달”과 “최근 14일”이 같은 금액입니다. · 실현손익은 매매 기록 기준이라 두 성향을 합쳐 셉니다. 잔고 기록(“—”)이 없는 날은 매매 기록의 실현손익만 표시합니다.</div>';
     }
     h += '</div></div>';
     return h;
