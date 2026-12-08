@@ -398,7 +398,8 @@ svg.chart{display:block;width:100%;height:210px;overflow:visible}
   .topbar-right .pill.hide-m{display:none}
 }
 @media(max-width:420px){
-  .kpi .d.money{font-size:10px;letter-spacing:-.01em;column-gap:5px}
+  .kpi .d.money{flex-direction:column;row-gap:1px;column-gap:0}
+  .kpi .d.money>span.sep{display:none}
   .kpis{gap:9px}
   .kpi{padding:12px}
   .kpi .v{font-size:18px}
@@ -4741,13 +4742,14 @@ python trader.py --serve</div>
     PROFILE_ORDER.forEach(function (k) { opSum += (CLOUD.eng[k].operating || 0); });
     var opOver = conn && (C.equity || 0) > 0 && opSum > C.equity;
     h += '<div class="kpi"><div class="k">두 전략 운영금액 합</div><div class="v">' + fmt(opSum) + ' <small>원</small></div>' +
-      '<div class="d money"><span>🛡️ ' + fmt(CLOUD.eng.safe.operating || 0) + '원 ·</span><span>🔥 ' + fmt(CLOUD.eng.aggressive.operating || 0) + '원</span></div></div>';
+      '<div class="d money"><span>🛡️ ' + fmt(CLOUD.eng.safe.operating || 0) + '원</span><span class="sep">·</span><span>🔥 ' + fmt(CLOUD.eng.aggressive.operating || 0) + '원</span></div></div>';
     var AB = cloudOwnBreakdown();
     var buySum = AB.buySafe + AB.buyAgg;
     var buySub = '<span>연결 전</span>';
     if (conn || AB.at) {
       buySub = AB.total
-        ? ('<span>🛡️ ' + fmt(AB.buySafe) + '원' + (AB.buyAgg || AB.buyUnowned ? ' ·' : '') + '</span>' +
+        ? ('<span>🛡️ ' + fmt(AB.buySafe) + '원</span>' +
+           (AB.buyAgg || AB.buyUnowned ? '<span class="sep">·</span>' : '') +
            '<span>🔥 ' + fmt(AB.buyAgg) + '원</span>' +
            (AB.buyUnowned > 0 ? '<span class="u">미분류 ' + fmt(AB.buyUnowned) + '원</span>' : ''))
         : '<span>아직 보유 종목이 없습니다</span>';
