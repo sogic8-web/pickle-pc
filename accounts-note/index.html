@@ -28,6 +28,20 @@
   /* status */
   --ok:#0c8f68; --ok-soft:#e4f6ef; --warn:#b4780a; --warn-soft:#fdf3dd;
   --danger:#c53b3b; --danger-soft:#fdeceb;
+  /* summary strip tints (은은한 파스텔) */
+  --dash-base:#ffffff;
+  --dash-line:#dde8f6;
+  --dash-hi:rgba(255,255,255,.8);
+  --dash-grad:
+    radial-gradient(38% 170% at 0% -30%, rgba(47,111,208,.16), transparent 68%),
+    radial-gradient(32% 170% at 52% 132%, rgba(122,77,214,.08), transparent 70%),
+    radial-gradient(30% 150% at 103% 136%, rgba(201,162,39,.18), transparent 72%),
+    linear-gradient(108deg,#edf5fe 0%,#f5f3fd 48%,#fdf8ec 100%);
+  --dash-shadow:0 1px 2px rgba(13,32,56,.04), 0 10px 26px rgba(27,68,104,.075);
+  --tot-ink:#123a5e; --tot-ink2:#2f6390; --tot-sub:#5d7695;
+  --mt-shown-bg:#e3f6ee; --mt-shown-line:#c7e8db; --mt-shown-ink:#3d7b68; --mt-shown-num:#07795a;
+  --mt-pin-bg:#fcf3d6; --mt-pin-line:#efdfae; --mt-pin-ink:#8b7638; --mt-pin-num:#8a6c12;
+  --field-grad:linear-gradient(180deg,#ffffff,#f7fafe);
   /* geometry */
   --r:18px; --r-sm:14px; --bar:56px;
   --shadow:0 1px 2px rgba(13,32,56,.05), 0 14px 34px rgba(13,32,56,.07);
@@ -48,6 +62,19 @@
     --shadow-sm:0 1px 2px rgba(0,0,0,.4);
     --shadow-lg:0 32px 76px rgba(0,0,0,.62);
     --ring:0 0 0 3px rgba(77,141,194,.22);
+    --dash-base:#111e2d;
+    --dash-line:rgba(104,150,199,.24);
+    --dash-hi:rgba(255,255,255,.06);
+    --dash-grad:
+      radial-gradient(38% 170% at 0% -30%, rgba(77,141,194,.24), transparent 68%),
+      radial-gradient(32% 170% at 52% 132%, rgba(154,157,245,.10), transparent 70%),
+      radial-gradient(30% 150% at 103% 140%, rgba(140,160,215,.12), transparent 72%),
+      linear-gradient(108deg,#152637 0%,#17233a 48%,#1b2333 100%);
+    --dash-shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 28px rgba(0,0,0,.32);
+    --tot-ink:#e6effb; --tot-ink2:#a9c9e9; --tot-sub:#93a9c2;
+    --mt-shown-bg:rgba(51,201,160,.15); --mt-shown-line:rgba(51,201,160,.28); --mt-shown-ink:#7ad3b6; --mt-shown-num:#67e6c2;
+    --mt-pin-bg:rgba(224,184,60,.14); --mt-pin-line:rgba(224,184,60,.30); --mt-pin-ink:#d8c184; --mt-pin-num:#f2d987;
+    --field-grad:linear-gradient(180deg,#132335,#101c2a);
   }
 }
 
@@ -98,8 +125,16 @@ mark.hl{background:color-mix(in srgb, var(--gold) 40%, transparent);color:inheri
 /* ------------------------------- topbar ------------------------------- */
 .topbar{position:sticky;top:0;z-index:50;
   background:color-mix(in srgb, var(--bg) 80%, transparent);
+  background-image:linear-gradient(180deg,
+    color-mix(in srgb, var(--navy3) 7%, transparent),
+    color-mix(in srgb, var(--gold) 5%, transparent) 62%, transparent);
   backdrop-filter:saturate(1.7) blur(18px);-webkit-backdrop-filter:saturate(1.7) blur(18px);
   border-bottom:1px solid color-mix(in srgb, var(--line) 85%, transparent)}
+.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,
+    color-mix(in srgb, var(--navy3) 24%, transparent),
+    color-mix(in srgb, #7a4dd6 16%, transparent) 46%,
+    color-mix(in srgb, var(--gold) 30%, transparent))}
 .bar{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:10px;
   padding:8px 14px;min-height:var(--bar)}
 .brand{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;border-radius:12px;padding:2px 4px 2px 2px}
@@ -164,25 +199,38 @@ mark.hl{background:color-mix(in srgb, var(--gold) 40%, transparent);color:inheri
 .wrap{max-width:1180px;margin:0 auto;padding:12px 14px 112px}
 @media (min-width:720px){.wrap{padding:20px 22px 96px}}
 
-/* summary dashboard */
+/* summary dashboard — 연한 틴트 스트립 */
 .dash{display:flex;align-items:center;gap:9px;
-  border:1px solid var(--line);border-radius:16px;
-  background:linear-gradient(120deg,var(--card2),var(--card) 62%);
-  padding:8px 12px;box-shadow:var(--shadow-sm);min-height:52px}
+  border:1px solid var(--dash-line);border-radius:16px;
+  background-color:var(--dash-base);background-image:var(--dash-grad);
+  padding:8px 13px;min-height:52px;
+  box-shadow:var(--dash-shadow), inset 0 1px 0 var(--dash-hi)}
 .dash .main{display:flex;align-items:baseline;gap:6px;flex:0 0 auto}
-.dash .main b{font-size:21px;font-weight:800;letter-spacing:-.04em;line-height:1}
-.dash .main span{font-size:11.5px;font-weight:700;color:var(--sub);white-space:nowrap}
-.dash .sep{width:1px;height:22px;background:var(--line);flex:0 0 auto}
-.mstat{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:650;color:var(--sub);
-  background:var(--field);border-radius:8px;padding:3px 8px;white-space:nowrap;flex:0 0 auto}
-.mstat b{font-size:12.5px;color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
+.dash .main b{font-size:21px;font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--tot-ink)}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+  .dash .main b{background-image:linear-gradient(178deg,var(--tot-ink2),var(--tot-ink) 72%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+}
+.dash .main span{font-size:11.5px;font-weight:750;color:var(--tot-sub);white-space:nowrap}
+.dash .sep{width:1px;height:24px;flex:0 0 auto;border-radius:2px;
+  background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--navy3) 32%,transparent) 30%,color-mix(in srgb,var(--gold) 40%,transparent) 72%,transparent)}
+.mstat{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--mt-ink);
+  background:var(--mt-bg);border-radius:9px;padding:3px 8px;white-space:nowrap;flex:0 0 auto;
+  box-shadow:inset 0 0 0 1px var(--mt-line)}
+.mstat b{font-size:12.5px;color:var(--mt-num);font-weight:800;font-variant-numeric:tabular-nums}
+.mstat.shown{--mt-bg:var(--mt-shown-bg);--mt-line:var(--mt-shown-line);--mt-ink:var(--mt-shown-ink);--mt-num:var(--mt-shown-num)}
+.mstat.pin{--mt-bg:var(--mt-pin-bg);--mt-line:var(--mt-pin-line);--mt-ink:var(--mt-pin-ink);--mt-num:var(--mt-pin-num)}
 .dash .sp{flex:1;min-width:4px}
 .dash .side{display:flex;align-items:center;gap:8px;min-width:0}
 .dash .actions{display:flex;gap:7px;flex-wrap:nowrap}
 .dash .stamp{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   max-width:148px;font-variant-numeric:tabular-nums}
+.dash .stamp.live{color:var(--tot-sub)}
+.dash .stamp.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:var(--ok);margin-right:5px;vertical-align:middle;position:relative;top:-1px;
+  box-shadow:0 0 0 2.5px color-mix(in srgb,var(--ok) 15%,transparent)}
 @media (max-width:719px){
-  .dash{gap:7px;padding:7px 10px;min-height:48px}
+  .dash{gap:7px;padding:7px 10px;min-height:50px}
   .dash .main b{font-size:19px}
   .dash .main span{font-size:10.5px}
   .dash .actions{display:none}
@@ -190,22 +238,32 @@ mark.hl{background:color-mix(in srgb, var(--gold) 40%, transparent);color:inheri
   .mstat{padding:3px 7px;font-size:10.5px}
   .mstat b{font-size:12px}
 }
+@media (max-width:379px){
+  .dash{gap:6px;padding:7px 9px}
+  .dash .stamp{max-width:100px}
+}
+@media (max-width:374px){
+  .dash .stamp.live::before{display:none}
+}
 @media (min-width:720px){.dash{padding:8px 14px}}
 
 /* search + chips (sticky) */
 .tools{position:sticky;top:var(--bar);z-index:40;margin:12px -14px 0;padding:10px 14px 9px;
   background:color-mix(in srgb, var(--bg) 90%, transparent);
   backdrop-filter:saturate(1.5) blur(16px);-webkit-backdrop-filter:saturate(1.5) blur(16px);
-  border-bottom:1px solid color-mix(in srgb, var(--line) 80%, transparent)}
+  border-bottom:1px solid color-mix(in srgb, var(--line) 70%, transparent)}
 @media (min-width:720px){.tools{margin:14px -22px 0;padding:10px 22px 9px}}
 .searchrow{display:flex;align-items:center;gap:8px}
 @media (min-width:900px){.searchrow{max-width:720px}}
 .search{position:relative;display:flex;align-items:center;flex:1;min-width:0}
 .search .mag{position:absolute;left:13px;width:18px;height:18px;stroke:var(--faint);fill:none;stroke-width:1.9;stroke-linecap:round;pointer-events:none}
-.search input{width:100%;height:46px;border-radius:13px;border:1px solid var(--line);background:var(--card);
+.search input{width:100%;height:46px;border-radius:13px;
+  border:1px solid color-mix(in srgb, var(--navy3) 14%, var(--line));
+  background:var(--field-grad);
   padding:0 40px 0 40px;font-size:14.5px;font-weight:550;outline:none;transition:.16s;box-shadow:var(--shadow-sm)}
 .search input::placeholder{color:var(--faint);font-weight:450}
-.search input:focus{border-color:var(--navy3);box-shadow:var(--ring);background:var(--card)}
+.search input:focus{border-color:var(--navy3);background:var(--card);
+  box-shadow:var(--ring), 0 6px 18px color-mix(in srgb, var(--navy3) 13%, transparent)}
 .search .clear{position:absolute;right:8px;width:28px;height:28px;border-radius:8px;display:none;place-items:center;color:var(--sub)}
 .search .clear svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
 .search .clear:hover{background:var(--field);color:var(--ink)}
@@ -216,7 +274,9 @@ mark.hl{background:color-mix(in srgb, var(--gold) 40%, transparent);color:inheri
 @media (min-width:900px){.search .kbd{display:block}}
 .sortwrap{position:relative;flex:0 0 auto}
 .sortbtn{display:inline-flex;align-items:center;gap:5px;height:46px;padding:0 11px;border-radius:13px;
-  border:1px solid var(--line);background:var(--card);color:var(--ink2);font-size:12.5px;font-weight:700;
+  border:1px solid color-mix(in srgb, var(--navy3) 13%, var(--line));
+  background:color-mix(in srgb, var(--navy3) 5%, var(--card));
+  color:var(--ink2);font-size:12.5px;font-weight:700;
   box-shadow:var(--shadow-sm);transition:.16s;white-space:nowrap}
 .sortbtn:hover{border-color:color-mix(in srgb, var(--navy3) 32%, var(--line));color:var(--navy3)}
 .sortbtn svg.sico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -229,19 +289,33 @@ mark.hl{background:color-mix(in srgb, var(--gold) 40%, transparent);color:inheri
 .chips{display:flex;gap:6px;overflow-x:auto;padding:9px 2px 1px;scrollbar-width:none;-ms-overflow-style:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px;border-radius:999px;white-space:nowrap;
-  border:1px solid var(--line);background:var(--card);color:var(--ink2);font-size:12.5px;font-weight:650;
+  border:1px solid color-mix(in srgb, var(--cc) 16%, var(--line));
+  background:color-mix(in srgb, var(--cc) 6%, var(--card));
+  color:var(--ink2);font-size:12.5px;font-weight:650;
   transition:.15s;flex:0 0 auto}
-.chip:hover{border-color:color-mix(in srgb, var(--navy3) 28%, var(--line))}
-.chip .n{font-size:11px;font-weight:800;color:var(--faint);letter-spacing:0;font-variant-numeric:tabular-nums}
+.chip:hover{border-color:color-mix(in srgb, var(--cc) 38%, var(--line));
+  background:color-mix(in srgb, var(--cc) 10%, var(--card))}
+.chip .n{font-size:11px;font-weight:800;color:color-mix(in srgb, var(--cc) 34%, var(--faint));letter-spacing:0;font-variant-numeric:tabular-nums}
 .chip svg{width:11px;height:11px;fill:currentColor;stroke:none}
 .chip.all{--cc:var(--navy2)}
+.chip.star{--cc:var(--gold)}
+.chip.c0::before,.chip.c1::before,.chip.c2::before,.chip.c3::before,
+.chip.c4::before,.chip.c5::before,.chip.c6::before,.chip.c7::before{
+  content:"";width:6px;height:6px;border-radius:50%;flex:0 0 auto;
+  background:var(--cc);box-shadow:0 0 0 2px color-mix(in srgb, var(--cc) 14%, transparent)}
 .chip.on{background:var(--cc);border-color:transparent;color:#fff;box-shadow:0 5px 14px color-mix(in srgb, var(--cc) 30%, transparent)}
-.chip.on .n{color:rgba(255,255,255,.76)}
+.chip.on .n{color:rgba(255,255,255,.78)}
+.chip.c0.on::before,.chip.c1.on::before,.chip.c2.on::before,.chip.c3.on::before,
+.chip.c4.on::before,.chip.c5.on::before,.chip.c6.on::before,.chip.c7.on::before{
+  background:color-mix(in srgb, #fff 78%, var(--cc));box-shadow:none}
 .chip.star.on{background:linear-gradient(160deg,#d9b747,#a8801a);color:#fff;box-shadow:0 5px 14px rgba(201,162,39,.32)}
 @media (prefers-color-scheme: dark){
-  .chip.on{background:color-mix(in srgb, var(--cc) 24%, var(--card));border-color:color-mix(in srgb, var(--cc) 46%, transparent);
+  .chip.on{background:color-mix(in srgb, var(--cc) 26%, var(--card));border-color:color-mix(in srgb, var(--cc) 50%, transparent);
     color:color-mix(in srgb, var(--cc) 62%, #fff);box-shadow:none}
   .chip.on .n{color:color-mix(in srgb, var(--cc) 55%, #fff);opacity:.8}
+  .chip.c0.on::before,.chip.c1.on::before,.chip.c2.on::before,.chip.c3.on::before,
+  .chip.c4.on::before,.chip.c5.on::before,.chip.c6.on::before,.chip.c7.on::before{
+    background:color-mix(in srgb, var(--cc) 82%, #fff);box-shadow:0 0 0 2px color-mix(in srgb, var(--cc) 18%, transparent)}
   .chip.star.on{background:color-mix(in srgb, var(--gold) 24%, var(--card));color:var(--gold2);
     border-color:color-mix(in srgb, var(--gold) 44%, transparent);box-shadow:none}
   .chip.star.on .n{color:var(--gold2);opacity:.8}
@@ -589,8 +663,8 @@ mark.hl{background:color-mix(in srgb, var(--gold) 40%, transparent);color:inheri
       <div class="dash">
         <div class="main"><b class="num" id="statTotal">0</b><span>전체 메모</span></div>
         <div class="sep"></div>
-        <span class="mstat"><b class="num" id="statShown">0</b>보임</span>
-        <span class="mstat"><b class="num" id="statPinned">0</b>고정</span>
+        <span class="mstat shown"><b class="num" id="statShown">0</b>보임</span>
+        <span class="mstat pin"><b class="num" id="statPinned">0</b>고정</span>
         <span class="sp"></span>
         <div class="side">
           <div class="actions">
@@ -1015,6 +1089,7 @@ function renderSyncChip(){
     if(SYNC.state==='ok' && SYNC.at){ stamp.textContent = '동기화 '+fmtTime(SYNC.at); stamp.title = '마지막 동기화 '+fmtTime(SYNC.at); }
     else if(ST.updatedAt){ stamp.textContent = '수정 '+fmtTime(ST.updatedAt); stamp.title = '최근 수정 '+fmtTime(ST.updatedAt); }
     else { stamp.textContent = ''; stamp.title = ''; }
+    stamp.className = 'stamp' + (SYNC.state==='ok' && SYNC.at ? ' live' : '');
   }
 }
 function schedulePush(){
