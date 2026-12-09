@@ -4034,15 +4034,19 @@ python trader.py --serve</div>
       if (sumBox) sumBox.innerHTML = '<div class="hs-empty">보유 종목이 없습니다 — 매수하면 매수금액·평가금액·평가손익 합계가 여기에 표시됩니다</div>';
       return;
     }
-    var totQty = 0, totCost = 0, totVal = 0;
+    var totQty = 0, totCost = 0, totVal = 0, totPnl = 0;
     var rows = acc.positions.map(function (pos) {
       var p = acc.prices[pos.code] || {};
-      var price = p.price || pos.avg;
-      var pnl = (price - pos.avg) * pos.qty;
-      var r = pos.avg ? (price / pos.avg - 1) * 100 : 0;
-      var cost = pos.avg * pos.qty;
-      var val = price * pos.qty;
-      totQty += pos.qty; totCost += cost; totVal += val;
+      var qty = num(pos.qty, 0);
+      var avg = num(pos.avg, 0);
+      var price = num(pos.price, 0) || num(p.price, 0) || avg;
+      /* 실전매매는 계좌 잔고(KIS)를 그대로 받은 매입금액·평가금액·평가손익을 쓴다 —
+         전체계좌의 실투입금액과 같은 값이라 두 화면 합계가 1원까지 맞는다. */
+      var cost = (pos.buy_amt == null) ? Math.round(avg * qty) : num(pos.buy_amt, 0);
+      var val = (pos.market_value == null) ? Math.round(price * qty) : num(pos.market_value, 0);
+      var pnl = (pos.unrealized == null) ? (val - cost) : num(pos.unrealized, 0);
+      var r = (pos.return_pct == null) ? (cost ? pnl / cost * 100 : 0) : num(pos.return_pct, 0);
+      totQty += qty; totCost += cost; totVal += val; totPnl += pnl;
       var stop = pos.avg * (1 - profSettings(acc.profile).hard / 100);
       var tp = pos.avg * (1 + profSettings(acc.profile).tp / 100);
       return '<tr title="매수금액 ' + fmt(cost) + '원 · 평가금액 ' + fmt(val) + '원">' +
@@ -4056,7 +4060,6 @@ python trader.py --serve</div>
         '<td class="r">' + fmt(tp) + '</td>' +
         '</tr>';
     }).join('');
-    var totPnl = totVal - totCost;
     var totR = totCost ? totPnl / totCost * 100 : 0;
     var avgCost = totQty ? totCost / totQty : 0;
 
@@ -4411,6 +4414,8 @@ python trader.py --serve</div>
       paused: E.phase === 'paused',
       phase: E.phase,
       mode: CLOUD.mode,
+      /* 두 탭이 같은 계좌번호를 보이도록 연결 배너용 계좌번호를 함께 내려보낸다. */
+      account: CLOUD.account || '',
       capital: E.operating, operating: E.operating,
       equity: rep.final_equity, deposit: CLOUD.deposit,
       accountEquity: CLOUD.equity, accountDeposit: CLOUD.deposit,
@@ -4436,6 +4441,7 @@ python trader.py --serve</div>
       running: !!(st && st.running),
       paused: !!(S.bridge.paused && !(st && st.running)),
       mode: (st && st.mode) || S.account.mode,
+      account: (st && st.account) || (rep && rep.account) || '',
       capital: (st && st.capital) || (rep && rep.capital) || liveCapOf(S.liveProfile),
       operating: (st && st.operating) || liveCapOf(S.liveProfile),
       equity: (st && st.mock && rep && rep.final_equity) || (st && st.equity) || (rep && rep.final_equity) || (rep && rep.equity) || 0,
@@ -4563,7 +4569,10 @@ python trader.py --serve</div>
       if (Esel.selection) acc.selection = Esel.selection;
     }
     acc.positions = (d.holdings || []).map(function (h) {
-      return { code: h.code, name: h.name || (STK[h.code] ? STK[h.code].name : h.code), qty: h.qty, avg: h.avg_price || h.avg || 0, price: h.price || 0 };
+      return {
+        code: h.code, name: h.name || (STK[h.code] ? STK[h.code].name : h.code), qty: h.qty, avg: h.avg_price || h.avg || 0, price: h.price || 0,
+        buy_amt: h.buy_amt, market_value: h.market_value, unrealized: h.unrealized, return_pct: h.return_pct
+      };
     }).filter(function (h) { return h.qty > 0; });
     /* 현재가만 반영한다 — 지표 계산에 쓰는 일봉·체결 이력(hist)은 지우지 않는다. */
     (d.holdings || []).forEach(function (h) {
@@ -4612,7 +4621,7 @@ python trader.py --serve</div>
       } else if (S.report && !S.bridge.status) {
         banner.innerHTML = '<div class="banner ok"><span class="ic">📄</span><div><b>가져온 리포트로 표시 중입니다.</b><br>' + esc(S.report.generated_at || '') + ' · ' + (S.report.mode === 'live' ? '실전' : '모의') + ' 계좌 ' + esc(S.report.account || '') + ' — 연결하면 실시간 주문 화면으로 바꿉니다.</div></div>';
       } else {
-        banner.innerHTML = '<div class="banner ok"><span class="ic">✅</span><div><b>' + (d.mode === 'live' ? '실전 계좌' : '모의투자 계좌') + ' ' + esc((S.bridge.status && S.bridge.status.account) || '') + ' 연결됨</b><br>' +
+        banner.innerHTML = '<div class="banner ok"><span class="ic">✅</span><div><b>' + (d.mode === 'live' ? '실전 계좌' : '모의투자 계좌') + ' ' + esc(d.account || CLOUD.account || (S.bridge.status && S.bridge.status.account) || '') + ' 연결됨</b><br>' +
           '예수금 ' + fmt(d.deposit) + '원 · ' + (isCloudMode()
             ? '☁️ 클라우드 중계를 거쳐 한국투자증권으로 주문이 나갑니다. ' + (d.running ? '화면을 켜 두면 계속 실행됩니다.' : '시작을 누르면 바로 실행됩니다.')
             : '주문은 브리지(<code class="inline">python trader.py --serve</code>)를 통해 한국투자증권으로 나갑니다.') + '</div></div>';
@@ -4701,10 +4710,11 @@ python trader.py --serve</div>
     }
     setHTML(m + '-kpiPnlSub', !showNumbers ? '계좌 연결 후 표시됩니다' : kpiSubHTML([
       (pnl >= 0 ? '+' : '−') + Math.abs(pnlPct).toFixed(2) + '%', '·',
-      '실현 ' + (d.report ? compactWon(d.report.realized_pnl || 0) : '—') + ' · 평가 ' + (d.report ? compactWon(d.report.unrealized_pnl || 0) : '—')]));
+      /* 전체계좌의 실현손익·보유 평가손익 행과 1원까지 대사되도록 금액은 줄여 쓰지 않고 그대로 적는다. */
+      '실현 ' + (d.report ? signedWon(d.report.realized_pnl || 0) : '—') + ' · 평가 ' + (d.report ? signedWon(d.report.unrealized_pnl || 0) : '—')]));
     var we = $('#' + m + '-kpiWin');
     if (we) { we.textContent = (d.winRate === null || d.winRate === undefined) ? '—' : Number(d.winRate).toFixed(0) + '%'; we.className = 'v ' + (d.winRate >= 50 ? 'up' : d.winRate === null || d.winRate === undefined ? '' : 'down'); }
-    setText(m + '-kpiWinSub', d.report ? ('청산 ' + ((d.report.trades || []).filter(function (t) { return t.side === 'sell'; }).length) + '회 · 최대낙폭 ' + fmt2(d.report.mdd_pct || 0) + '%') : '익절·손절 청산 기준');
+    setText(m + '-kpiWinSub', d.report ? ('청산 ' + (d.report.sells != null ? d.report.sells : (d.report.trades || []).filter(function (t) { return t.side === 'sell'; }).length) + '회 · 최대낙폭 ' + fmt2(d.report.mdd_pct || 0) + '%') : '익절·손절 청산 기준');
     var liveBd = cloudOwnBreakdown();
     if (m === 'live' && isCloudMode()) {
       setHTML(m + '-kpiHold', acc.positions.length + ' <small>/ ' + liveBd.total + ' 종목</small>');
@@ -4825,7 +4835,8 @@ python trader.py --serve</div>
       return {
         k: k, E: E, P: P, rep: rep, own: cloudOwnHoldings(E),
         eq: eq, base: base, pnl: pnl, pctv: base ? pnl / base * 100 : 0,
-        sells: (E.trades || []).filter(function (t) { return t.side === 'sell'; }).length,
+        real: rep.realized_pnl || 0, unreal: rep.unrealized_pnl || 0,
+        sells: (rep.sells != null ? rep.sells : (E.trades || []).filter(function (t) { return t.side === 'sell'; }).length),
         running: E.phase === 'running', paused: E.phase === 'paused'
       };
     });
@@ -4840,7 +4851,7 @@ python trader.py --serve</div>
       return s + '</div>';
     }
     var h = '<div class="card strat-card"><div class="card-h"><h2>⚡ 전략별 현황 <span class="chip neutral">안전형 vs 위험형</span></h2>' +
-      '<span class="hint">평가손익 = 평가자산 − 운영금액</span></div><div class="card-b">';
+      '<span class="hint">누적 순이익 = 평가자산 − 운영금액 (= 실현손익 + 보유 평가손익)</span></div><div class="card-b">';
     /* 머리 — 성향 이름 + 상태(가동 중 / 일시정지 / 대기) */
     h += '<div class="sc-head"><span class="sc-corner">항목</span>';
     cols.forEach(function (c) {
@@ -4852,16 +4863,21 @@ python trader.py --serve</div>
     });
     h += '</div>';
     h += row('운영금액', pair(function (c) { return { v: fmt(c.base) + '원' }; }));
+    /* 계좌도 잔고도 없으면 평가자산·손익은 확정할 수 없다 — 실전매매 탭과 같이 '—'로 둔다. */
+    var noAcct = !CLOUD.connected && !AB.at;
     h += row('보유 종목', pair(function (c) {
       return { v: c.own.length + '종목' + (AB.total ? '<span class="sc-sub"> / 계좌 ' + AB.total + '</span>' : '') };
     }));
-    h += row('평가자산', pair(function (c) { return { v: fmt(c.eq) + '원' }; }));
-    h += row('평가손익', pair(function (c) {
+    h += row('평가자산', pair(function (c) { return { v: noAcct ? '—' : fmt(c.eq) + '원' }; }));
+    h += row('누적 순이익', pair(function (c) {
+      if (noAcct) return { v: '—' };
       return { v: signedWon(c.pnl) + '원<span class="sc-pct">' + pct(c.pctv, 2) + '</span>', cls: signCls(c.pnl) };
     }));
     h += row('실현손익', pair(function (c) {
-      var r = c.rep.realized_pnl || 0;
-      return { v: signedWon(r) + '원', cls: signCls(r) };
+      return noAcct ? { v: '—' } : { v: signedWon(c.real) + '원', cls: signCls(c.real) };
+    }));
+    h += row('보유 평가손익', pair(function (c) {
+      return noAcct ? { v: '—' } : { v: signedWon(c.unreal) + '원', cls: signCls(c.unreal) };
     }));
     h += row('승률 · 청산', pair(function (c) {
       return { v: (c.rep.win_rate == null ? '—' : c.rep.win_rate + '%') + '<span class="sc-sub"> · ' + c.sells + '회</span>' };
@@ -4945,10 +4961,10 @@ python trader.py --serve</div>
 
     /* ④ 실전 보유 종목 합계 — 행은 언제나 KIS 잔고(C.holdings) 그대로, 성향은 표시만 한다. */
     var rows = (C.holdings || []).filter(function (h2) { return h2 && num(h2.qty, 0) > 0; }).map(function (h2) {
-      return {
-        owner: cloudOwnerOf(h2.code), code: h2.code, name: h2.name, qty: h2.qty, avg_price: h2.avg_price,
-        price: h2.price, market_value: h2.market_value, unrealized: h2.unrealized, return_pct: h2.return_pct
-      };
+      var owner = cloudOwnerOf(h2.code);
+      var r = cloudOwnRow(h2.code, owner ? CLOUD.eng[owner].own[h2.code] : null);
+      r.owner = owner;
+      return r;
     });
     var hd = AB;
     h += '<div class="card"><div class="card-h"><h2>실전 보유 종목 <span class="chip accent">' + rows.length + '종목</span></h2>' +
@@ -4976,7 +4992,7 @@ python trader.py --serve</div>
       return '<tr><td><span class="nm">' + esc(r.name) + '</span><span class="cd">' + r.code + '</span></td>' +
         '<td>' + ownCell + '</td>' +
         '<td class="r">' + fmt(r.qty) + '</td><td class="r">' + fmt(r.avg_price) + '</td><td class="r">' + fmt(r.price) + '</td>' +
-        '<td class="r">' + compactWon(r.market_value || r.qty * r.price) + '</td>' +
+        '<td class="r">' + fmt(r.market_value != null ? r.market_value : r.qty * r.price) + '</td>' +
         '<td class="r ' + signCls(r.unrealized || 0) + '">' + signedWon(r.unrealized || 0) + '</td>' +
         '<td class="r ' + signCls(r.return_pct || 0) + '">' + pct(r.return_pct || 0) + '</td></tr>';
     }).join('') : '<tr class="empty"><td colspan="8">' + (conn ? '아직 보유 종목이 없습니다' : '계좌를 연결하면 보유 종목이 나타납니다') + '</td></tr>';
@@ -5748,6 +5764,29 @@ python trader.py --serve</div>
     if (!(amt > 0)) amt = num(h.avg_price, 0) * num(h.qty, 0);
     return Math.round(amt || 0);
   }
+  /* 보유 1종목의 표시값 — 전체계좌·실전매매가 같은 숫자를 보도록 여기 한 곳에서 만든다.
+     · 수량·평단·매입금액: KIS 잔고(h)가 있으면 계좌 기준(h.qty·h.avg_price·pchs_amt)을 그대로 쓴다.
+     · 현재가: 잔고 조회(CLOUD.holdAt)보다 새로 들어온 실시간 시세가 있으면 그 값을 쓴다.
+     · 매입금액·평가금액·평가손익은 1원 단위 정수로 맞춰, 어느 화면에서 더해도 합계가 어긋나지 않게 한다. */
+  function cloudOwnRow(code, o) {
+    o = o || {};
+    var h = cloudHeld(code);
+    var p = CLOUD.prices[code] || {};
+    var qty = h ? num(h.qty, 0) : num(o.qty, 0);
+    var avg = (h && num(h.avg_price, 0)) || num(o.avg, 0) || 0;
+    var live = num(p.price, 0);
+    var snap = h ? num(h.price, 0) : 0;
+    var price = (live > 0 && (!snap || num(p.ts, 0) >= num(CLOUD.holdAt, 0))) ? live : (snap > 0 ? snap : (live || avg));
+    var buy = h ? cloudBuyAmt(h) : Math.round(avg * qty);
+    var mv = Math.round(price * qty);
+    return {
+      code: code,
+      name: (h && h.name) || o.name || (STK[code] ? STK[code].name : code),
+      qty: qty, avg_price: avg, price: price, buy_amt: buy,
+      market_value: mv, unrealized: mv - buy,
+      return_pct: buy > 0 ? (mv / buy - 1) * 100 : 0
+    };
+  }
   function cloudOwnBreakdown() {
     var out = { total: 0, safe: 0, aggressive: 0, unowned: 0, buySafe: 0, buyAgg: 0, buyUnowned: 0, items: [], at: CLOUD.holdAt || 0, stale: !!CLOUD.holdStale };
     (CLOUD.holdings || []).forEach(function (h) {
@@ -5890,18 +5929,16 @@ python trader.py --serve</div>
   /* ---------------- 성향별 자산·보유 ---------------- */
   function cloudOwnHoldings(E) {
     var out = [];
+    /* 계좌 잔고를 이미 읽었다면 계좌에 없는 종목(이 기기에만 남은 기록)은 평가에서 뺀다 —
+       전체계좌의 '실투입금액'(KIS 잔고 기준)과 실전매매의 보유 합계가 같은 모집단을 보게 하기 위함이다. */
+    var balKnown = !!(CLOUD.holdAt || (CLOUD.holdings && CLOUD.holdings.length));
     Object.keys(E.own).forEach(function (code) {
       var o = E.own[code];
-      if (!o || !o.qty) return;
+      if (!o || !(num(o.qty, 0) > 0)) return;
       var h = cloudHeld(code);
-      var p = CLOUD.prices[code] || {};
-      var price = (h && h.price) || p.price || o.avg;
-      out.push({
-        code: code, name: o.name || (h && h.name) || (STK[code] ? STK[code].name : code),
-        qty: o.qty, avg_price: o.avg, price: price,
-        market_value: price * o.qty, unrealized: (price - o.avg) * o.qty,
-        return_pct: o.avg ? (price / o.avg - 1) * 100 : 0
-      });
+      if (balKnown && !h) return;
+      if (h && !(num(h.qty, 0) > 0)) return;
+      out.push(cloudOwnRow(code, o));
     });
     return out;
   }
@@ -5910,18 +5947,13 @@ python trader.py --serve</div>
     E.trades.forEach(function (t) { if (t.side === 'sell') r += (t.realized_pnl || 0); });
     return r;
   }
-  /* 성향별 평가자산 = 그 성향 운영금액 + 실현손익 + 보유 평가손익 */
+  /* 성향별 평가자산 = 그 성향 운영금액 + 실현손익 + 보유 평가손익
+     보유 평가손익은 cloudOwnHoldings(E)와 똑같은 값을 더한다 —
+     그래서 모든 화면에서 '평가자산 − 운영금액 === 실현손익 + 보유 평가손익'이 1원까지 맞는다. */
   function cloudOwnEquity(E) {
-    var cost = 0, val = 0;
-    Object.keys(E.own).forEach(function (code) {
-      var o = E.own[code];
-      if (!o || !o.qty) return;
-      var p = CLOUD.prices[code] || {};
-      var price = p.price || o.avg || 0;
-      cost += (o.avg || 0) * o.qty;
-      val += price * o.qty;
-    });
-    return (E.operating || 0) + cloudOwnRealized(E) + (val - cost);
+    var unrealized = 0;
+    cloudOwnHoldings(E).forEach(function (h) { unrealized += num(h.unrealized, 0); });
+    return (E.operating || 0) + cloudOwnRealized(E) + unrealized;
   }
 
   /* ---------------- AI 판단 (성향별 기준 그대로 · 자기 보유만 관리) ---------------- */
@@ -6395,7 +6427,11 @@ python trader.py --serve</div>
     });
     var ownHold = cloudOwnHoldings(E);
     var unrealized = 0;
-    ownHold.forEach(function (h) { unrealized += (h.unrealized || 0); });
+    ownHold.forEach(function (h) { unrealized += num(h.unrealized, 0); });
+    /* 평가자산은 같은 실현손익·보유 평가손익으로 만든다 — 보고서 안에서도
+       '평가자산 − 운영금액 === 실현손익 + 보유 평가손익'이 어짠나지 않는다. */
+    var equity = (E.operating || 0) + realized + unrealized;
+    var capital = E.operating || 0;
     var daily = Object.keys(E.days).sort().map(function (k) { return E.days[k]; });
     var today = cloudTodayRow(E);
     if (!daily.length || daily[daily.length - 1].date !== today.date) daily.push(today);
@@ -6408,10 +6444,10 @@ python trader.py --serve</div>
     return {
       generated_at: new Date().toISOString().slice(0, 19), mode: CLOUD.mode, account: CLOUD.account,
       profile: E.profile, phase: E.phase,
-      capital: E.operating, cash: CLOUD.deposit, final_equity: cloudOwnEquity(E), equity: cloudOwnEquity(E),
+      capital: capital, cash: CLOUD.deposit, final_equity: equity, equity: equity,
       holdings: ownHold, trades: E.trades.slice(0, 300), daily: daily,
       win_rate: sells ? Math.round(wins / sells * 100) : null, mdd_pct: mdd,
-      realized_pnl: realized, unrealized_pnl: unrealized,
+      realized_pnl: realized, unrealized_pnl: unrealized, sells: sells,
       events: (E.feed || []).slice(0, 40).map(function (f) {
         return {
           time: f.t, name: f.name, amount: null, message: f.why,
