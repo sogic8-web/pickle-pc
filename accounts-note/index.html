@@ -38,9 +38,9 @@
     radial-gradient(30% 150% at 103% 136%, rgba(201,162,39,.18), transparent 72%),
     linear-gradient(108deg,#edf5fe 0%,#f5f3fd 48%,#fdf8ec 100%);
   --dash-shadow:0 1px 2px rgba(13,32,56,.04), 0 10px 26px rgba(27,68,104,.075);
-  --tot-ink:#123a5e; --tot-ink2:#2f6390; --tot-sub:#5d7695;
-  --mt-shown-bg:#e3f6ee; --mt-shown-line:#c7e8db; --mt-shown-ink:#3d7b68; --mt-shown-num:#07795a;
-  --mt-pin-bg:#fcf3d6; --mt-pin-line:#efdfae; --mt-pin-ink:#8b7638; --mt-pin-num:#8a6c12;
+  --tot-ink:#123a5e; --tot-ink2:#2f6390; --tot-sub:#56708f;
+  --mt-shown-bg:#e3f6ee; --mt-shown-line:#c7e8db; --mt-shown-ink:#35705e; --mt-shown-num:#07795a;
+  --mt-pin-bg:#fcf3d6; --mt-pin-line:#efdfae; --mt-pin-ink:#7b6522; --mt-pin-num:#7f630f;
   --field-grad:linear-gradient(180deg,#ffffff,#f7fafe);
   /* geometry */
   --r:18px; --r-sm:14px; --bar:56px;
@@ -223,9 +223,9 @@ mark.hl{background:color-mix(in srgb, var(--gold) 40%, transparent);color:inheri
 .dash .sp{flex:1;min-width:4px}
 .dash .side{display:flex;align-items:center;gap:8px;min-width:0}
 .dash .actions{display:flex;gap:7px;flex-wrap:nowrap}
-.dash .stamp{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.dash .stamp{font-size:11px;color:var(--tot-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   max-width:148px;font-variant-numeric:tabular-nums}
-.dash .stamp.live{color:var(--tot-sub)}
+.dash .stamp:not(.live){color:color-mix(in srgb, var(--sub) 78%, var(--ink2))}
 .dash .stamp.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
   background:var(--ok);margin-right:5px;vertical-align:middle;position:relative;top:-1px;
   box-shadow:0 0 0 2.5px color-mix(in srgb,var(--ok) 15%,transparent)}
@@ -295,7 +295,7 @@ mark.hl{background:color-mix(in srgb, var(--gold) 40%, transparent);color:inheri
   transition:.15s;flex:0 0 auto}
 .chip:hover{border-color:color-mix(in srgb, var(--cc) 38%, var(--line));
   background:color-mix(in srgb, var(--cc) 10%, var(--card))}
-.chip .n{font-size:11px;font-weight:800;color:color-mix(in srgb, var(--cc) 34%, var(--faint));letter-spacing:0;font-variant-numeric:tabular-nums}
+.chip .n{font-size:11px;font-weight:800;color:color-mix(in srgb, var(--cc) 40%, var(--ink2));letter-spacing:0;font-variant-numeric:tabular-nums}
 .chip svg{width:11px;height:11px;fill:currentColor;stroke:none}
 .chip.all{--cc:var(--navy2)}
 .chip.star{--cc:var(--gold)}
