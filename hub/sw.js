@@ -2,7 +2,7 @@
    - 안드로이드 크롬이 "홈 화면에 추가 / 앱 설치"를 제안하려면 등록된 Service Worker(설치 가능 조건)가 필요합니다.
    - index.html 은 항상 네트워크 우선(network-first)이라 업데이트가 바로 반영되고,
      네트워크가 없을 때만 캐시로 폴백합니다. */
-var CACHE = 'pickle-hub-v10';
+var CACHE = 'pickle-hub-v11';
 var CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function(e){
