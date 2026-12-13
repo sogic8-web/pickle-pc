@@ -727,7 +727,11 @@
     return p;
   })();
 
-  function srcOf(t){ return BASE + 'videos/' + (t.i < 10 ? '0' + t.i : t.i) + '.mp4'; }
+  // 0번 영상은 샘플자료 구간 흐림 처리본으로 교체했다. 예전 파일이 캐시에 남지 않도록 버전을 붙인다(오프라인 file:// 실행은 쿼리를 쓰지 않는다).
+  function srcOf(t){
+    var v = (t.i === 0 && location.protocol !== 'file:') ? '?v=2' : '';
+    return BASE + 'videos/' + (t.i < 10 ? '0' + t.i : t.i) + '.mp4' + v;
+  }
   function posterOf(t){ return BASE + 'img/poster-' + (t.i < 10 ? '0' + t.i : t.i) + '.jpg'; }
   function playIcon(){ return '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>'; }
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
