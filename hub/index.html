@@ -943,6 +943,31 @@ function isSelf(url){
   var n = normUrl(url);
   return n.indexOf('/pickle-pc/hub') > -1 || n === normUrl(HUB_URL);
 }
+
+/* SDC 시연 사이트는 비밀번호(0007)로 잠겨 있다.
+   런처에서 타일을 눌러 열 때만 비밀번호 없이 들어가게 하려고,
+   ① 주소에 #hub-launch 를 붙이고 ② 같은 오리진에 실행 시각을 15초 기록해 둔다.
+   시연 사이트는 이 둘(#hub-launch + 최근 기록 또는 런처 referrer)을 확인한 뒤
+   주소의 #hub-launch 를 바로 지워 공유 링크에 남지 않게 한다. */
+var SDC_LAUNCH_KEY = 'pickleHub.sdcLaunch.v1';
+function isSdcDemo(url){
+  try{
+    var p = new URL(String(url||''), location.href).pathname.replace(/index\.html?$/i,'');
+    return /\/pickle-pc\/sdc-demo(\/|$)/i.test(p);
+  }catch(e){ return String(url||'').indexOf('/sdc-demo') > -1; }
+}
+function launchHref(url){
+  if(!isSdcDemo(url)) return url;
+  return String(url).split('#')[0] + '#hub-launch';
+}
+function markSdcLaunch(url){
+  if(!isSdcDemo(url)) return;
+  try{ localStorage.setItem(SDC_LAUNCH_KEY, String(Date.now())); }catch(e){}
+}
+function launchRel(url){
+  // 런처 referrer 를 시연 사이트가 확인할 수 있게 sdc-demo 타일만 noreferrer 를 뺀다.
+  return isSdcDemo(url) ? 'noopener' : 'noopener noreferrer';
+}
 function slug(url){
   var s = normUrl(url).replace(/^https?:\/\//,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
   return s.slice(0,40) || ('app-' + Math.random().toString(36).slice(2,7));
@@ -1039,7 +1064,7 @@ function renderChips(){
 
 function tileHTML(a, i){
   return '<div class="tile" data-id="' + esc(a.id) + '" style="--c1:' + a.c1 + ';--c2:' + a.c2 + ';animation-delay:' + Math.min(i,11) * 22 + 'ms">' +
-    '<a class="tile-hit" href="' + esc(a.url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(a.name) + ' 열기"></a>' +
+    '<a class="tile-hit" href="' + esc(launchHref(a.url)) + '" target="_blank" rel="' + launchRel(a.url) + '" data-ext="' + esc(a.url) + '" aria-label="' + esc(a.name) + ' 열기"></a>' +
     '<button type="button" class="grip" tabindex="-1" aria-label="' + esc(a.name) + ' 끌어서 순서 바꾸기">' +
       '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6.5" r="1.5"/><circle cx="15" cy="6.5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17.5" r="1.5"/><circle cx="15" cy="17.5" r="1.5"/></svg>' +
     '</button>' +
@@ -1964,7 +1989,7 @@ function bmRowHTML(b){
   var iconEdit = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.6 4.6a1.9 1.9 0 0 1 2.7 0l1.1 1.1a1.9 1.9 0 0 1 0 2.7l-9 9L5 19l1.6-5.4Z"/></svg>';
   var iconDel = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15"/><path d="M9.5 7V4.8h5V7"/><path d="M6.6 7l.9 12.2h9l.9-12.2"/><path d="M10.4 10.6v5.4"/><path d="M13.6 10.6v5.4"/></svg>';
   return '<div class="bm-row" data-id="' + esc(b.id) + '">' +
-    '<a class="bm-hit" href="' + esc(b.url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(b.name) + ' 열기"></a>' +
+    '<a class="bm-hit" href="' + esc(launchHref(b.url)) + '" target="_blank" rel="' + launchRel(b.url) + '" data-ext="' + esc(b.url) + '" aria-label="' + esc(b.name) + ' 열기"></a>' +
     bmFavHTML(b.url) +
     '<span class="bm-main"><strong>' + esc(b.name) + '</strong><em>' + esc(bmHost(b.url)) + ' · ' + esc(b.cat) + '</em></span>' +
     '<span class="bm-tools">' +
@@ -3028,6 +3053,13 @@ function hideToast(){ $('#toast').classList.remove('show'); }
    ============================================================ */
 function bind(){
   var grid = $('#grid');
+
+  // SDC 시연 타일·북마크를 누르면 시연 사이트가 잠금을 통과할 수 있게 실행 시각을 남긴다.
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if(!a) return;
+    markSdcLaunch(a.getAttribute('data-ext') || a.getAttribute('href') || '');
+  }, true);
 
   grid.addEventListener('click', function(e){
     var addTile = e.target.closest('.tile-add');
