@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#081323">
-<title>SDC 데이터 분석 지원 AI · 이용자 유형별 시연</title>
+<title>SDC 데이터 분석 지원 AI · 이용자 유형별 AI 활용 예시</title>
 <script>
 /* 잠금 여부를 화면이 그려지기 전에 정해 잠금 화면이 깜빡이지 않게 한다.
    - 같은 탭에서 이미 비밀번호를 통과했으면(sessionStorage) 그대로 연다.
@@ -261,7 +261,54 @@
     margin:0; font-size:13px; font-weight:700; letter-spacing:.14em;
     color:#a9c0da; text-transform:uppercase;
   }
-  .types-head p{ margin:0; font-size:11.5px; color:#7d92ac; }
+  .allbtn{
+    display:inline-flex; align-items:center; gap:6px;
+    padding:6px 12px; border-radius:999px; cursor:pointer;
+    border:1px solid var(--line-strong); background:rgba(255,255,255,.055);
+    color:#c7d6e8; font-size:11.5px; font-weight:700; letter-spacing:-.01em;
+    transition:background .16s ease, border-color .16s ease, color .16s ease;
+  }
+  .allbtn:hover{ background:rgba(255,255,255,.12); color:#fff; border-color:rgba(255,255,255,.28); }
+  .allbtn svg{ width:11px; height:11px; transition:transform .18s ease; }
+  .allbtn[aria-expanded="true"] svg{ transform:rotate(180deg); }
+
+  /* ---------- 전체 질문 보기 ---------- */
+  .allq{
+    margin-top:14px; padding:14px 16px 6px;
+    border:1px solid var(--line); border-radius:var(--radius);
+    background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.018));
+  }
+  .allq[hidden]{ display:none; }
+  .allq-top{
+    display:flex; align-items:baseline; justify-content:space-between; gap:10px;
+    padding-bottom:10px; border-bottom:1px solid var(--line);
+  }
+  .allq-top h2{ margin:0; font-size:12.5px; font-weight:700; letter-spacing:.06em; color:#c7d6e8; }
+  .allq-top p{ margin:0; font-size:11px; color:#7d92ac; }
+  .qrow{
+    display:grid; grid-template-columns:158px minmax(0,1fr) auto;
+    align-items:start; gap:14px; padding:12px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .qrow:last-child{ border-bottom:0; }
+  .qrow .who{ display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .qrow .who b{ font-size:12.8px; font-weight:750; color:#fff; letter-spacing:-.01em; }
+  .qrow .who span{ font-size:11px; color:#8ea4bf; line-height:1.45; }
+  .qrow ul{ margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:5px; min-width:0; }
+  .qrow li{
+    font-size:12.3px; line-height:1.6; color:#d5e3f2;
+    letter-spacing:-.01em; word-break:keep-all;
+  }
+  .qrow li em{ font-style:normal; font-weight:800; color:#9fb8d4; margin-right:6px; font-size:11px; }
+  .qrow .go{
+    flex:none; display:inline-flex; align-items:center; gap:6px;
+    margin-top:1px; padding:6px 11px; border-radius:9px; cursor:pointer;
+    border:1px solid var(--a-line, var(--line-strong)); background:rgba(255,255,255,.06);
+    color:#e4eefa; font-size:11.5px; font-weight:700; white-space:nowrap;
+    transition:background .15s ease;
+  }
+  .qrow .go:hover{ background:rgba(255,255,255,.14); }
+  .qrow .go svg{ width:10px; height:10px; }
 
   .grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
   .card{
@@ -489,7 +536,12 @@
     .brand-txt b{ font-size:12.5px; }
     .grid{ grid-template-columns:1fr; gap:9px; }
     .types-head{ margin:18px 0 10px; }
-    .types-head p{ display:none; }
+    .allq{ padding:12px 12px 4px; }
+    .allq-top p{ display:none; }
+    .qrow{ grid-template-columns:minmax(0,1fr) auto; gap:10px; padding:11px 0; }
+    .qrow .who{ grid-column:1 / 2; }
+    .qrow ul{ grid-column:1 / -1; grid-row:2; }
+    .qrow .go{ grid-row:1; grid-column:2; }
     .card{ padding:12px 12px 12px 15px; gap:11px; }
     .card .body b{ font-size:14.5px; }
     .card .body em{ font-size:12px; }
@@ -543,7 +595,7 @@
       </span>
       <span class="lock-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>관계자용</span>
     </div>
-    <h2 class="lock-title" id="lockTitle">SDC 데이터 분석 지원 AI<br>이용자 유형별 시연</h2>
+    <h2 class="lock-title" id="lockTitle">SDC 데이터 분석 지원 AI<br>이용자 유형별 AI 활용 예시</h2>
     <p class="lock-sub">비밀번호를 입력하면 시연 영상과 분석 질문이 열립니다.</p>
     <form class="lock-form" id="lockForm" novalidate>
       <label class="lock-label" for="lockPw">비밀번호</label>
@@ -577,7 +629,7 @@
 
   <main class="hero">
     <p class="eyebrow">SDC 데이터 분석 지원 AI 구축 완료보고회</p>
-    <h1>SDC 데이터 분석 지원 <em>AI</em><br>이용자 유형별 활용 예시</h1>
+    <h1>이용자 유형별 <em>AI</em> 활용 예시</h1>
     <p class="sub">유형을 고르면 해당 이용자의 시연 영상과 분석 질문이 함께 열립니다.</p>
 
     <button type="button" class="main-btn" data-open="0">
@@ -586,15 +638,26 @@
         <b>▶ 메인화면 설명</b>
         <span>SDC 데이터 분석 지원 AI 소개</span>
       </span>
-      <span class="meta"><span class="dur">2:11</span> 재생</span>
+      <span class="meta"><span class="dur">3:13</span> 재생</span>
     </button>
 
     <div class="types-head">
       <h2>이용자 유형별 시연</h2>
-      <p>카드를 누르면 영상이 바로 재생됩니다</p>
+      <button type="button" class="allbtn" id="allBtn" aria-expanded="false" aria-controls="allq">
+        전체 보기
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
     </div>
 
     <div class="grid" id="grid"></div>
+
+    <section class="allq" id="allq" hidden aria-label="이용자 유형별 질문 전체">
+      <div class="allq-top">
+        <h2>이용자 유형별 질문 전체</h2>
+        <p>영상 버튼을 누르면 해당 유형의 시연이 바로 열립니다</p>
+      </div>
+      <div id="allqList"></div>
+    </section>
   </main>
 
   <footer class="foot">
@@ -666,7 +729,7 @@
       i: 0,
       name: '메인화면 설명',
       sub: 'SDC 데이터 분석 지원 AI 소개',
-      dur: '2:11',
+      dur: '3:13',
       accent: '#5b93d6',
       note: '메인화면 구성과 주요 기능을 소개합니다. 왼쪽 데이터 라이브러리에서 자료를 고르고, 분석 예시 가이드의 카드를 누르거나 대화창에 요청을 입력해 분석을 시작합니다.',
       q: []
@@ -675,19 +738,19 @@
       i: 1,
       name: '일반 이용자',
       sub: '상권 비교와 거주지 선택',
-      dur: '1:44',
+      dur: '2:40',
       accent: '#4c8fe0',
       note: '같은 질문을 데이터 근거와 함께 해석해 주는지, 표와 순위로 정리해 주는지 확인합니다.',
       q: [
         '대전 서구에 반려동물용품 가게를 열고 싶어. 최근 2년간 같은 업종에서 가게 한 곳당 연평균 매출이 높은 동 3곳은 어디야? 각 동의 가게 수도 알려 줘.',
-        '대전에서 혼자 살 집을 알아보고 있어. 1인 가구가 가장 많이 사는 동네 5곳은 어디야? 이 다섯 곳을 최근 3년간 1인 가구 수가 많이 늘어난 순서대로 알려 줘.'
+        '대전에서 혼자 살 집을 알아보고 있어. 1인 가구가 가장 많이 사는 동네 5곳은 어디야? 이 다섯 곳을 최근 2년간 1인 가구 수가 많이 늘어난 순서대로 알려 줘.'
       ]
     },
     {
       i: 2,
       name: '통계작성기관 담당자',
       sub: '조사자료 연계와 집계',
-      dur: '1:37',
+      dur: '2:03',
       accent: '#2fb3a6',
       note: '사업체고유번호 연계와 코드 변경 탐지, 여러 해 등록부의 항목별 집계를 한 번에 처리하는 모습을 보여 줍니다.',
       q: [
@@ -699,7 +762,7 @@
       i: 3,
       name: '정책부서 담당자',
       sub: '청년 고용과 생활 여건',
-      dur: '2:06',
+      dur: '4:17',
       accent: '#e0904a',
       note: '정책 질문을 분석 질문으로 바꿔 제안하고, 필요한 SDC 자료와 지표까지 함께 붙여 주는지 봅니다.',
       q: [
@@ -711,7 +774,7 @@
       i: 4,
       name: '데이터 전문가',
       sub: '매출액 비교와 t-검정',
-      dur: '1:25',
+      dur: '3:02',
       accent: '#a78be6',
       note: '표본 추출부터 그래프, t-검정과 신뢰구간 해석까지 통계 분석 절차를 이어서 수행합니다.',
       q: [
@@ -727,9 +790,10 @@
     return p;
   })();
 
-  // 0번 영상은 샘플자료 구간 흐림 처리본으로 교체했다. 예전 파일이 캐시에 남지 않도록 버전을 붙인다(오프라인 file:// 실행은 쿼리를 쓰지 않는다).
+  // 2026-12-15 최종 시연자료로 영상 5개를 모두 교체했다. 예전 파일이 캐시에 남지 않도록 버전을 붙인다(오프라인 file:// 실행은 쿼리를 쓰지 않는다).
+  var VIDEO_VER = '20261215';
   function srcOf(t){
-    var v = (t.i === 0 && location.protocol !== 'file:') ? '?v=2' : '';
+    var v = (location.protocol !== 'file:') ? ('?v=' + VIDEO_VER) : '';
     return BASE + 'videos/' + (t.i < 10 ? '0' + t.i : t.i) + '.mp4' + v;
   }
   function posterOf(t){ return BASE + 'img/poster-' + (t.i < 10 ? '0' + t.i : t.i) + '.jpg'; }
@@ -760,6 +824,9 @@
   }
 
   var grid = document.getElementById('grid');
+  var allBtn = document.getElementById('allBtn');
+  var allq = document.getElementById('allq');
+  var allqList = document.getElementById('allqList');
   var modal = document.getElementById('modal');
   var player = document.getElementById('player');
   var stage = document.getElementById('stage');
@@ -800,6 +867,27 @@
         '<span class="play" aria-hidden="true">' + playIcon() + '</span>';
       b.setAttribute('aria-label', t.i + '번 ' + t.name + ' · ' + t.sub + ' 시연 영상 재생');
       grid.appendChild(b);
+    });
+
+    TYPES.forEach(function(t){
+      if(t.i === 0) return;
+      var row = document.createElement('div');
+      row.className = 'qrow';
+      accents(row, t.accent);
+      row.innerHTML =
+        '<span class="who"><b>' + esc(t.name) + '</b><span>' + esc(t.sub) + '</span></span>' +
+        '<ul>' + t.q.map(function(text, n){
+          return '<li><em>Q' + (n + 1) + '</em>' + esc(text) + '</li>';
+        }).join('') + '</ul>' +
+        '<button type="button" class="go" data-open="' + t.i + '" aria-label="' + esc(t.name) + ' 시연 영상 재생 ' + t.dur + '">' + playIcon() + t.dur + '</button>';
+      allqList.appendChild(row);
+    });
+
+    allBtn.addEventListener('click', function(){
+      var open = allq.hidden;
+      allq.hidden = !open;
+      allBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if(open){ try{ allq.scrollIntoView({ behavior:'smooth', block:'nearest' }); }catch(e){} }
     });
 
     TYPES.forEach(function(t){
