@@ -200,6 +200,7 @@
   /* ---------- 히어로 ---------- */
   .hero{ padding:12px 0 0; flex:1 1 auto; display:flex; flex-direction:column; justify-content:center; }
   .eyebrow{
+    align-self:flex-start;
     display:inline-flex; align-items:center; gap:8px;
     margin:0 0 12px; padding:5px 12px 5px 10px;
     border-radius:999px; border:1px solid rgba(76,143,224,.34);
@@ -448,12 +449,12 @@
     aspect-ratio:1908 / 908;
     object-fit:contain; background:#000;
   }
-  .stage .status{
+  .stage .status, .promo-stage .status{
     position:absolute; inset:0; display:none; place-items:center; gap:10px;
     background:rgba(3,9,17,.72); color:#cfe0f3; font-size:12.5px; text-align:center;
     padding:16px; flex-direction:column;
   }
-  .stage.busy .status{ display:flex; }
+  .stage.busy .status, .promo-stage.busy .status{ display:flex; }
   .spinner{
     width:26px; height:26px; border-radius:50%;
     border:2px solid rgba(255,255,255,.22); border-top-color:#6fa8ec;
@@ -534,6 +535,105 @@
   .player:fullscreen .stage{ align-self:stretch; flex:1; border:0; border-radius:0; }
   .player:fullscreen .stage video{ height:100%; max-height:none; width:100%; aspect-ratio:auto; }
 
+  /* ---------- 모드 전환 · 진입 선택 ---------- */
+  .hero[hidden]{ display:none !important; }
+  .modeswitch{
+    display:none; align-items:center; gap:2px; padding:3px;
+    border-radius:999px; border:1px solid var(--line); background:rgba(255,255,255,.045);
+  }
+  .modeswitch.on{ display:inline-flex; }
+  .sw{
+    border:0; background:transparent; cursor:pointer; white-space:nowrap;
+    padding:6px 12px; border-radius:999px;
+    display:inline-flex; align-items:center; gap:5px;
+    font-size:11.5px; font-weight:700; letter-spacing:-.01em; color:#9fb6d1;
+    transition:background .15s ease, color .15s ease;
+  }
+  .sw svg{ width:12px; height:12px; }
+  .sw:hover{ color:#fff; background:rgba(255,255,255,.08); }
+  .sw[aria-current="true"]{ color:#0b1a2d; background:linear-gradient(180deg,#fff,#dbe8f8); box-shadow:0 6px 14px -10px rgba(160,200,245,.9); }
+
+  .pick{
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px;
+    margin:clamp(20px,2.6vw,30px) 0 0;
+  }
+  .pick-card{
+    position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:11px;
+    padding:22px 20px 18px; text-align:left; cursor:pointer; overflow:hidden;
+    border:1px solid var(--line); border-radius:20px;
+    background:linear-gradient(180deg, rgba(255,255,255,.072), rgba(255,255,255,.022));
+    box-shadow:0 16px 34px -26px rgba(0,0,0,.95);
+    transition:transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
+  }
+  .pick-card::before{
+    content:""; position:absolute; left:0; right:0; top:0; height:3px;
+    background:linear-gradient(90deg, var(--a), transparent 92%); opacity:.95;
+  }
+  .pick-card:hover{
+    transform:translateY(-3px); border-color:var(--a-line);
+    background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.032));
+    box-shadow:0 26px 46px -28px #000;
+  }
+  .pick-card:active{ transform:translateY(-1px); }
+  .pick-card:focus-visible{ outline:2px solid var(--a); outline-offset:3px; }
+  .pick-card[data-goto="promo"]{ --a:#4c8fe0; --a2:#2f78cf; --a-line:rgba(76,143,224,.55); --atag:#b9d6fa; }
+  .pick-card[data-goto="demo"]{ --a:#2fb3a6; --a2:#1f8d83; --a-line:rgba(47,179,166,.55); --atag:#a7e5de; }
+  .pick-top{ display:flex; align-items:center; gap:12px; width:100%; }
+  .pick-ico{
+    flex:none; width:46px; height:46px; border-radius:14px;
+    display:grid; place-items:center; color:#fff; font-size:20px; line-height:1;
+    background:linear-gradient(155deg, var(--a), var(--a2));
+    box-shadow:0 10px 22px -12px var(--a-line), inset 0 1px 0 rgba(255,255,255,.30);
+  }
+  .pick-ico svg{ width:18px; height:18px; }
+  .pick-kind{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+  .pick-kind span{ font-size:10.5px; font-weight:800; letter-spacing:.11em; color:var(--atag); text-transform:uppercase; }
+  .pick-kind b{ font-size:17.5px; font-weight:800; letter-spacing:-.03em; color:#fff; }
+  .pick-desc{ margin:0; font-size:12.8px; line-height:1.62; color:var(--ink-soft); word-break:keep-all; }
+  .pick-foot{ display:flex; align-items:center; gap:8px; width:100%; margin-top:auto; padding-top:2px; }
+  .pick-badge{
+    padding:4px 9px; border-radius:999px; font-size:10.5px; font-weight:700; letter-spacing:.01em;
+    color:#c9dcf0; border:1px solid var(--line); background:rgba(255,255,255,.055); white-space:nowrap;
+  }
+  .pick-go{ margin-left:auto; display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:800; color:var(--atag); }
+  .pick-go svg{ width:11px; height:11px; }
+  .pick-note{ margin:14px 0 0; font-size:11.5px; color:#7f94ae; letter-spacing:-.01em; word-break:keep-all; }
+
+  /* ---------- 홍보 동영상 화면 ---------- */
+  .promo-head{ margin:0 0 2px; }
+  .promo-stage{
+    position:relative; margin:clamp(14px,2vw,20px) 0 0;
+    border-radius:18px; overflow:hidden; background:#000;
+    border:1px solid rgba(255,255,255,.09);
+    box-shadow:0 30px 60px -30px rgba(0,0,0,.95);
+  }
+  .promo-stage video{
+    display:block; width:100%; height:auto; aspect-ratio:16 / 9;
+    max-height:calc(100dvh - 320px); object-fit:contain; background:#000;
+  }
+  .promo-bar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0 0; }
+  .promo-meta{ display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); letter-spacing:-.01em; }
+  .promo-meta b{ font-weight:800; color:#dbe7f4; }
+  .promo-meta .sep{ width:3px; height:3px; border-radius:50%; background:#5c7391; }
+  .promo-actions{ display:flex; align-items:center; gap:8px; margin-left:auto; flex-wrap:wrap; }
+  .btn.solid{
+    border-color:transparent; color:#0c2038;
+    background:linear-gradient(180deg,#ffffff,#dbe8f8);
+    box-shadow:0 12px 24px -18px rgba(150,195,245,.9);
+  }
+  .btn.solid:hover{ background:linear-gradient(180deg,#ffffff,#eaf2fc); border-color:transparent; }
+  .promo-info{
+    margin:16px 0 0; padding:16px 18px;
+    border:1px solid var(--line); border-radius:16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.016));
+  }
+  .promo-info h2{ margin:0 0 9px; font-size:11.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#a9c0da; }
+  .promo-info ul{ margin:0; padding:0; list-style:none; display:grid; gap:7px; }
+  .promo-info li{ position:relative; padding-left:15px; font-size:12.8px; line-height:1.62; color:#cfdcec; word-break:keep-all; }
+  .promo-info li::before{ content:""; position:absolute; left:2px; top:.62em; width:5px; height:5px; border-radius:50%; background:#5da2f5; }
+  .promo-tip{ margin:11px 0 0; padding-top:11px; border-top:1px solid var(--line); font-size:11.8px; line-height:1.6; color:#93a7c0; word-break:keep-all; }
+  .promo-tip b{ color:#c7d6e8; font-weight:700; }
+
   /* ---------- 반응형 ---------- */
   @media (max-width:900px){
     .p-body{ grid-template-columns:minmax(0,1fr); gap:12px; overflow:auto; }
@@ -543,8 +643,31 @@
   }
   @media (max-width:640px){
     body{ font-size:14.5px; }
-    .top{ padding:14px 0 6px; }
+    .top{ padding:14px 0 6px; gap:6px; }
     .chip-keys{ display:none; }
+    .foot .keys{ display:none !important; }
+    .foot{ font-size:10.5px; }
+    .brand{ gap:8px; }
+    .brand-txt span{ display:none; }
+    .brand-txt b{ font-size:12px; }
+    .mark{ width:32px; height:32px; }
+    .modeswitch{ padding:2px; gap:0; }
+    .sw{ padding:5px 8px; font-size:11px; gap:4px; }
+    .sw svg{ width:11px; height:11px; }
+    .sw .lg{ display:none; }
+    .pick{ grid-template-columns:1fr; gap:10px; margin-top:16px; }
+    .pick-card{ padding:16px 15px 14px; border-radius:16px; gap:9px; }
+    .pick-ico{ width:40px; height:40px; border-radius:12px; font-size:17px; }
+    .pick-kind b{ font-size:16px; }
+    .pick-desc{ font-size:12.2px; }
+    .pick-go{ font-size:12px; }
+    .promo-stage{ border-radius:13px; }
+    .promo-stage video{ max-height:none; }
+    .promo-actions{ margin-left:0; width:100%; gap:6px; }
+    .promo-actions .btn{ flex:1 1 0; min-width:0; justify-content:center; padding:8px 6px; }
+    .promo-actions .btn[data-mode="choose"]{ display:none; }
+    .promo-info{ padding:13px 14px; }
+    .promo-info li{ font-size:12.3px; }
     .brand-txt b{ font-size:12.5px; }
     .grid{ grid-template-columns:1fr; gap:9px; }
     .types-head{ margin:18px 0 10px; }
@@ -608,7 +731,7 @@
       <span class="lock-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>관계자용</span>
     </div>
     <h2 class="lock-title" id="lockTitle">SDC 데이터 분석 지원 AI<br>이용자 유형별 AI 활용 예시</h2>
-    <p class="lock-sub">비밀번호를 입력하면 시연 영상과 분석 질문이 열립니다.</p>
+    <p class="lock-sub">비밀번호를 입력하면 홍보 동영상과 시연 동영상을 골라 볼 수 있습니다.</p>
     <form class="lock-form" id="lockForm" novalidate>
       <label class="lock-label" for="lockPw">비밀번호</label>
       <div class="lock-row">
@@ -635,11 +758,102 @@
       </span>
     </div>
     <div class="top-right">
-      <span class="chip-keys"><kbd>0</kbd>–<kbd>4</kbd> 영상 재생 · <kbd>Esc</kbd> 닫기</span>
+      <div class="modeswitch" id="modeSwitch" role="group" aria-label="자료 선택">
+        <button type="button" class="sw" data-mode="choose" aria-current="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
+          <span class="lg">처음으로</span>
+        </button>
+        <button type="button" class="sw" data-mode="promo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9.5h18M8 5v4.5M16 5v4.5"/></svg>
+          홍보<span class="lg"> 동영상</span>
+        </button>
+        <button type="button" class="sw" data-mode="demo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>
+          시연<span class="lg"> 동영상</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="hero">
+  <main class="hero" id="viewChoose">
+    <p class="eyebrow">SDC 데이터 분석 지원 AI 구축 완료보고회</p>
+    <h1>볼 자료를 <em>골라</em> 주세요</h1>
+    <p class="sub">홍보 동영상과 이용자 유형별 시연 동영상으로 나뉩니다. 발표 중에도 서로 바로 옮겨 갈 수 있습니다.</p>
+
+    <div class="pick">
+      <button type="button" class="pick-card" data-goto="promo">
+        <span class="pick-top">
+          <span class="pick-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 9.5h19M7 5.5v4M17 5.5v4M10 13.2l4.2 2.3-4.2 2.3z"/></svg></span>
+          <span class="pick-kind"><span>Promotion</span><b>홍보 동영상</b></span>
+        </span>
+        <p class="pick-desc">질문 하나에서 분석까지, 음성 내레이션으로 5분에 정리한 완료보고회용 홍보 영상입니다.</p>
+        <span class="pick-foot">
+          <span class="pick-badge" id="promoBadge">5:00 · 음성 내레이션</span>
+          <span class="pick-go">재생하기
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </span>
+        </span>
+      </button>
+
+      <button type="button" class="pick-card" data-goto="demo">
+        <span class="pick-top">
+          <span class="pick-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20h6M12 16.5V20M8.6 8.2l3.1 1.7-3.1 1.7z"/></svg></span>
+          <span class="pick-kind"><span>Demonstration</span><b>시연 동영상</b></span>
+        </span>
+        <p class="pick-desc">메인화면 설명과 이용자 유형 4가지의 시연 영상·분석 질문을 골라 보는 화면입니다.</p>
+        <span class="pick-foot">
+          <span class="pick-badge">영상 5편 · 유형별 질문</span>
+          <span class="pick-go">열기
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </span>
+        </span>
+      </button>
+    </div>
+    <p class="pick-note">발표 중에는 각 화면 위쪽의 <b>홍보</b>·<b>시연</b> 버튼으로 언제든 서로 옮겨 갈 수 있습니다.</p>
+  </main>
+
+  <main class="hero" id="viewPromo" hidden>
+    <p class="eyebrow">홍보 동영상 · 완료보고회</p>
+    <h1>SDC 데이터 분석 지원 AI <em>소개</em></h1>
+    <p class="sub">음성 내레이션과 함께 보는 5분 홍보 영상입니다. 발표 중에는 아래 <b>시연 동영상</b>으로 바로 옮겨 갈 수 있습니다.</p>
+
+    <div class="promo-stage" id="promoStage">
+      <video id="promoVideo" controls playsinline preload="metadata" poster="img/poster-promo.jpg" aria-label="SDC 데이터 분석 지원 AI 홍보 동영상"></video>
+      <div class="status" id="promoStatus">
+        <span class="spinner" id="promoSpinner"></span>
+        <span id="promoStatusText">영상을 불러오는 중…</span>
+        <button type="button" class="retry" id="promoRetry" hidden>다시 시도</button>
+      </div>
+    </div>
+
+    <div class="promo-bar">
+      <span class="promo-meta"><b id="promoDur">5:00</b><span class="sep"></span>1920×1080<span class="sep"></span>음성 내레이션<span class="sep"></span>전체 <span id="promoSize">56MB</span></span>
+      <span class="promo-actions">
+        <button type="button" class="btn" id="promoRate">배속 1.0×</button>
+        <button type="button" class="btn" id="promoFs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg> 전체화면
+        </button>
+        <button type="button" class="btn solid" data-mode="demo">
+          시연 동영상
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" class="btn" data-mode="choose">처음으로</button>
+      </span>
+    </div>
+
+    <section class="promo-info" aria-label="영상 구성">
+      <h2>영상 구성</h2>
+      <ul>
+        <li>말하듯 물어보면 SDC 자료에서 근거를 찾아 분석까지 이어 가는 과정을 보여 줍니다. (‘커피숍은 어떤 업종일까요?’)</li>
+        <li><b>일반 이용자</b> — 동별 상권 매출 비교, 2년 사이 1인 가구가 가장 많이 늘어난 동네</li>
+        <li><b>통계작성기관</b> — 사업체고유번호 연계와 읍면동 코드 변경 확인, 기존 엑셀 표와 결과 대조</li>
+        <li><b>정책 담당자 · 데이터 전문가</b> — 청년 취업활동 비율 변화, 대표자 성별 평균 매출액 t-검정</li>
+      </ul>
+      <p class="promo-tip">재생 중 <b>배속</b>(0.75~2배)·<b>전체화면</b>을 바꿀 수 있고, 발표 중에는 <b>시연 동영상</b>으로 바로 넘어갈 수 있습니다.</p>
+    </section>
+  </main>
+
+  <main class="hero" id="viewDemo" hidden>
     <p class="eyebrow">SDC 데이터 분석 지원 AI 구축 완료보고회</p>
     <h1>이용자 유형별 <em>AI</em> 활용 예시</h1>
     <p class="sub">유형을 고르면 해당 이용자의 시연 영상과 분석 질문이 함께 열립니다.</p>
@@ -675,9 +889,11 @@
   <footer class="foot">
     <span>© 통계데이터센터 · SDC 데이터 분석 지원 AI</span>
     <span class="keys">
-      <i><kbd>←</kbd><kbd>→</kbd> 이전·다음</i>
-      <i><kbd>F</kbd> 전체화면</i>
-      <i><kbd>Esc</kbd> 처음으로</i>
+      <i data-only="demo"><kbd>←</kbd><kbd>→</kbd> 이전·다음</i>
+      <i data-only="demo"><kbd>0</kbd>–<kbd>4</kbd> 영상 재생</i>
+      <i data-only="demo promo"><kbd>F</kbd> 전체화면</i>
+      <i data-only="promo"><kbd>Esc</kbd> 처음으로</i>
+      <i data-only="demo"><kbd>Esc</kbd> 닫기</i>
     </span>
   </footer>
 </div>
@@ -993,7 +1209,7 @@
       setTimeout(function(){ try{ document.getElementById('pClose').focus({ preventScroll:true }); }catch(e){} }, 40);
     }
 
-    function hide(){
+    function hide(silent){
       if(!modal.classList.contains('open')) return;
       if(isFs()){
         if(document.exitFullscreen) document.exitFullscreen().catch(function(){});
@@ -1006,7 +1222,7 @@
       // 메모리 절약: 소스를 비운다.
       setTimeout(function(){ if(!modal.classList.contains('open')){ try{ video.removeAttribute('src'); video.load(); }catch(e){} } }, 120);
       idx = -1;
-      try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+      if(!silent){ try{ history.replaceState(null, '', '#' + (mode === 'promo' ? 'promo' : 'demo')); }catch(e){} }
       if(lastFocus && lastFocus.focus){ try{ lastFocus.focus({ preventScroll:true }); }catch(e){} }
     }
 
@@ -1035,8 +1251,137 @@
       }
     }
 
+    /* ---------- 홍보 동영상 플레이어 ---------- */
+    var promoStage = document.getElementById('promoStage');
+    var pv = document.getElementById('promoVideo');
+    var promoSpinner = document.getElementById('promoSpinner');
+    var promoStatusText = document.getElementById('promoStatusText');
+    var promoRetry = document.getElementById('promoRetry');
+    var promoDur = document.getElementById('promoDur');
+    var promoBadge = document.getElementById('promoBadge');
+    var promoRateBtn = document.getElementById('promoRate');
+    var promoFsBtn = document.getElementById('promoFs');
+    var PROMO_VER = '20261217';
+    var promoLoaded = false;
+    var RATES = [1, 1.25, 1.5, 2, 0.75];
+    var RATE_LABEL = ['1.0×', '1.25×', '1.5×', '2.0×', '0.75×'];
+    var rateIdx = 0;
+
+    function fmtDur(sec){
+      var s = Math.round(sec || 0);
+      if(!s) return '';
+      var m = Math.floor(s / 60), r = s % 60;
+      return m + ':' + (r < 10 ? '0' + r : r);
+    }
+    function promoStatus(state, text){
+      if(state === 'busy'){
+        promoStage.classList.add('busy'); promoSpinner.hidden = false; promoRetry.hidden = true;
+        promoStatusText.textContent = text || '영상을 불러오는 중…';
+      }else if(state === 'error'){
+        promoStage.classList.add('busy'); promoSpinner.hidden = true; promoRetry.hidden = false;
+        promoStatusText.textContent = text || '영상을 불러오지 못했습니다.';
+      }else{
+        promoStage.classList.remove('busy');
+      }
+    }
+    function loadPromo(force){
+      if(promoLoaded && !force) return;
+      promoLoaded = true;
+      if(force){ promoStatus('busy', '영상을 다시 불러오는 중…'); }else{ promoStatus('busy', '영상을 불러오는 중…'); }
+      var q = (location.protocol !== 'file:') ? ('?v=' + PROMO_VER) : '';
+      pv.src = BASE + 'videos/promo.mp4' + q;
+      try{ pv.load(); }catch(e){}
+    }
+    function pausePromo(){ try{ pv.pause(); }catch(e){} }
+    function promoIsFs(){ return document.fullscreenElement || document.webkitFullscreenElement || null; }
+    function promoFs(){
+      if(promoIsFs()){
+        if(document.exitFullscreen) document.exitFullscreen().catch(function(){});
+        else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
+        return;
+      }
+      var el = promoStage;
+      if(el.requestFullscreen) el.requestFullscreen().catch(function(){});
+      else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      else if(pv.webkitEnterFullscreen) pv.webkitEnterFullscreen();
+    }
+
+    pv.addEventListener('loadedmetadata', function(){
+      if(isFinite(pv.duration) && pv.duration > 0){
+        var d = fmtDur(pv.duration);
+        promoDur.textContent = d;
+        if(promoBadge) promoBadge.textContent = d + ' · 음성 내레이션';
+      }
+      promoStatus('ok');
+    });
+    pv.addEventListener('canplay', function(){ promoStatus('ok'); });
+    pv.addEventListener('playing', function(){ promoStatus('ok'); });
+    pv.addEventListener('waiting', function(){ if(!pv.paused) promoStatus('busy', '잠시만 기다려 주세요…'); });
+    pv.addEventListener('error', function(){ promoStatus('error', '홍보 영상을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'); });
+    promoRetry.addEventListener('click', function(){ loadPromo(true); });
+    promoFsBtn.addEventListener('click', promoFs);
+    promoRateBtn.addEventListener('click', function(){
+      rateIdx = (rateIdx + 1) % RATES.length;
+      try{ pv.playbackRate = RATES[rateIdx]; }catch(e){}
+      promoRateBtn.textContent = '배속 ' + RATE_LABEL[rateIdx];
+    });
+
+    /* ---------- 화면 전환 (처음 선택 · 홍보 · 시연) ---------- */
+    var viewEls = {
+      choose: document.getElementById('viewChoose'),
+      promo: document.getElementById('viewPromo'),
+      demo: document.getElementById('viewDemo')
+    };
+    var modeSwitch = document.getElementById('modeSwitch');
+    var mode = 'choose';
+
+    function setMode(m, fromHash, keepPlayer){
+      if(!viewEls[m]) m = 'choose';
+      if(m !== 'promo') pausePromo();
+      if(!keepPlayer && m === 'demo' && modal.classList.contains('open')) hide(true);
+      mode = m;
+      Object.keys(viewEls).forEach(function(k){ viewEls[k].hidden = (k !== m); });
+      modeSwitch.classList.toggle('on', m !== 'choose');
+      Array.prototype.forEach.call(modeSwitch.children, function(b){
+        b.setAttribute('aria-current', b.getAttribute('data-mode') === m ? 'true' : 'false');
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.foot .keys i'), function(el){
+        var only = String(el.getAttribute('data-only') || '').split(/\s+/);
+        el.style.display = (only.indexOf(m) >= 0) ? '' : 'none';
+      });
+      var footKeys = document.querySelector('.foot .keys');
+      if(footKeys) footKeys.style.display = (m === 'choose') ? 'none' : '';
+      if(m === 'promo') loadPromo(false);
+      if(!keepPlayer){ try{ window.scrollTo(0, 0); }catch(e){} }
+      if(!fromHash){
+        var h = (m === 'choose') ? (location.pathname + location.search) : ('#' + m);
+        try{ history.replaceState(null, '', h); }catch(e){}
+      }
+    }
+
+    function goMode(m){
+      if(location.hash === '#' + m){ setMode(m, true); return; }
+      if(m === 'choose' && !location.hash){ setMode('choose', true); return; }
+      try{ location.hash = '#' + m; }catch(e){ setMode(m, false); }
+    }
+
+    function route(){
+      var h = String(location.hash || '');
+      var m = /^#([0-4])$/.exec(h);
+      if(m){ setMode('demo', true, true); show(parseInt(m[1], 10), true); return; }
+      if(h === '#promo'){ setMode('promo', true); return; }
+      if(h === '#demo'){ setMode('demo', true); return; }
+      if(h === '#choose'){ setMode('choose', true); return; }
+      if(modal.classList.contains('open')) hide(true);
+      setMode('choose', true);
+    }
+
     /* ---------- 이벤트 ---------- */
     document.addEventListener('click', function(e){
+      var go = e.target.closest('[data-goto]');
+      if(go){ goMode(go.getAttribute('data-goto')); return; }
+      var modeBtn = e.target.closest('[data-mode]');
+      if(modeBtn){ goMode(modeBtn.getAttribute('data-mode')); return; }
       var open = e.target.closest('[data-open]');
       if(open){ show(parseInt(open.getAttribute('data-open'), 10), false); return; }
       var jump = e.target.closest('[data-jump]');
@@ -1063,22 +1408,25 @@
       var open = modal.classList.contains('open');
 
       if(k === 'Escape'){
-        if(isFs()){ /* 브라우저가 전체화면을 먼저 닫는다 */ return; }
-        if(open){ e.preventDefault(); hide(); }
+        if(isFs() || promoIsFs()){ /* 브라우저가 전체화면을 먼저 닫는다 */ return; }
+        if(open){ e.preventDefault(); hide(); return; }
+        if(mode === 'promo' || mode === 'demo'){ e.preventDefault(); goMode('choose'); }
         return;
       }
-      if(k === 'ArrowLeft'){ if(open){ e.preventDefault(); step(-1); } return; }
-      if(k === 'ArrowRight'){ if(open){ e.preventDefault(); step(1); } return; }
-      if(k === 'f' || k === 'F'){ if(open){ e.preventDefault(); toggleFs(); } return; }
-      if(/^[0-4]$/.test(k)){
-        e.preventDefault();
-        show(parseInt(k, 10), false);
+      if(mode === 'demo'){
+        if(k === 'ArrowLeft'){ if(open){ e.preventDefault(); step(-1); } return; }
+        if(k === 'ArrowRight'){ if(open){ e.preventDefault(); step(1); } return; }
+        if(k === 'f' || k === 'F'){ if(open){ e.preventDefault(); toggleFs(); } return; }
+        if(/^[0-4]$/.test(k)){ e.preventDefault(); show(parseInt(k, 10), false); }
+        return;
       }
+      if(mode === 'promo' && (k === 'f' || k === 'F')){ e.preventDefault(); promoFs(); }
     });
 
-    // 해시로 바로 열기 (#0 ~ #4)
-    var m = /^#([0-4])$/.exec(location.hash || '');
-    if(m){ show(parseInt(m[1], 10), true); }
+    // 주소 해시로 화면 정하기 (#promo · #demo · #0 ~ #4)
+    setMode('choose', true);
+    route();
+    window.addEventListener('hashchange', route);
   }
 
   /* ---------- 잠금 ---------- */
