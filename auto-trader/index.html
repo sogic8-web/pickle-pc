@@ -1263,12 +1263,12 @@ python trader.py --serve</div>
               <div class="form-grid three" style="gap:11px">
                 <div class="field">
                   <label for="inpPos">종목당 최대 비중</label>
-                  <div class="input-wrap"><input id="inpPos" type="number" min="5" max="100" step="5" value="20"><span class="unit">%</span></div>
+                  <div class="input-wrap"><input id="inpPos" type="number" min="5" max="100" step="5" value="25"><span class="unit">%</span></div>
                   <div class="help">평가자산 대비 한 종목 최대 투입</div>
                 </div>
                 <div class="field">
                   <label for="inpMaxPos">동시 보유 종목</label>
-                  <div class="input-wrap"><input id="inpMaxPos" type="number" min="1" max="10" step="1" value="5"><span class="unit">종목</span></div>
+                  <div class="input-wrap"><input id="inpMaxPos" type="number" min="1" max="10" step="1" value="4"><span class="unit">종목</span></div>
                   <div class="help">분산 개수</div>
                 </div>
                 <div class="field">
@@ -1743,9 +1743,9 @@ python trader.py --serve</div>
       key: 'safe', label: '안전형', emoji: '🛡️', tag: '우량주 중심 · 방어적 수익',
       entryName: '우량주 추세 매수',
       desc: '재무가 튼튼한 우량주만, 추세를 확인하고 눌림목에서 분할 매수합니다.',
-      settings: { capital: 10000000, posPct: 20, maxPos: 5, tp: 10, tpPart: 50, trail: 7, hard: 5, daily: 2.5, fee: 0.015, tickSec: 5 },
+      settings: { capital: 10000000, posPct: 25, maxPos: 4, tp: 10, tpPart: 50, trail: 7, hard: 5, daily: 2.5, fee: 0.015, tickSec: 5 },
       criteria: { maxDebt: 150, minCur: 110, minIcr: 3, requireOp: true, excludeFin: false },
-      entry: { rsiLow: 35, rsiHigh: 55, chase: 6, requireTrend: true, marketHalt: -1.0, dayDrop: -3.0, volBonus: 0, volMin: 33, baseNeed: 3 }
+      entry: { rsiLow: 35, rsiHigh: 55, chase: 6, requireTrend: true, marketHalt: -1.8, dayDrop: -3.0, volBonus: 0, volMin: 33, baseNeed: 3 }
     },
     aggressive: {
       key: 'aggressive', label: '위험형', emoji: '🔥', tag: '고변동성 모멘텀 · 적극 수익',
@@ -1851,15 +1851,18 @@ python trader.py --serve</div>
      거래 기준 개선분을 저장된(또는 동기화로 받은) 옛 기본값에서만 한 번 옮긴다.
      · trade4 (2026-12-07): 안전형 하드 손절 -2% → -3% · 위험형 추격 매수 +15% → +7%
      · safe5  (2026-12-15): 안전형 하드 손절 -3% → -5% · RSI 매수 상한 62 → 55
+     · safeActive (2026-12-16): 안전형 종목당 15%(구 기본 20%) → 25% · 동시 보유 6(구 5)종목 → 4종목
+                                 · 시장 약세 신규 매수 중단 -1.0% → -1.8%
      마커를 남겨 이후 사용자가 직접 고른 값은 건드리지 않는다. */
   var LS_MIG = 'kisTrader.migrations.v1';
   var MIG_TRADE4 = 'trade4-20261207';
   var MIG_SAFE5 = 'safe5-20261215';
+  var MIG_SAFEACTIVE = 'safeActive-20261216';
   function migDone() {
     try { return JSON.parse(localStorage.getItem(LS_MIG) || '{}') || {}; } catch (e) { return {}; }
   }
   function migMark() {
-    var done = migDone(); done[MIG_TRADE4] = 1; done[MIG_SAFE5] = 1;
+    var done = migDone(); done[MIG_TRADE4] = 1; done[MIG_SAFE5] = 1; done[MIG_SAFEACTIVE] = 1;
     try { localStorage.setItem(LS_MIG, JSON.stringify(done)); } catch (e) { /* quota */ }
   }
   /* 저장소(state.json)에도 '이미 새 기준으로 정리했다'는 표시를 남긴다 — 폰과 PC가
@@ -1868,14 +1871,16 @@ python trader.py --serve</div>
     var o = {}, d = migDone();
     if (d[MIG_TRADE4]) o[MIG_TRADE4] = 1;
     if (d[MIG_SAFE5]) o[MIG_SAFE5] = 1;
+    if (d[MIG_SAFEACTIVE]) o[MIG_SAFEACTIVE] = 1;
     return o;
   }
-  function migrateTradeSettings(src, remoteMarked, remoteSafe5Marked) {
+  function migrateTradeSettings(src, remoteMarked, remoteSafe5Marked, remoteSafeActiveMarked) {
     var done = migDone();
     /* 기기(local)는 자기 마커로, 저장소(remote)는 저장소 마커로 단계별로 판단한다. */
     var step4 = src === 'remote' ? !remoteMarked : !done[MIG_TRADE4];
     var step5 = src === 'remote' ? !remoteSafe5Marked : !done[MIG_SAFE5];
-    if (!step4 && !step5) { if (src === 'remote') migMark(); return false; }
+    var stepA = src === 'remote' ? !remoteSafeActiveMarked : !done[MIG_SAFEACTIVE];
+    if (!step4 && !step5 && !stepA) { if (src === 'remote') migMark(); return false; }
     var changed = 0;
     var sf = S.profiles && S.profiles.safe;
     if (step4) {
@@ -1888,6 +1893,20 @@ python trader.py --serve</div>
          화면에서 직접 바꾼 값(예: 4% · 60)은 그 숫자가 아니므로 그대로 둔다. */
       if (sf && sf.settings && Number(sf.settings.hard) === 3) { sf.settings.hard = PROFILES.safe.settings.hard; changed++; }
       if (sf && sf.entry && Number(sf.entry.rsiHigh) === 62) { sf.entry.rsiHigh = PROFILES.safe.entry.rsiHigh; changed++; }
+    }
+    if (stepA) {
+      /* 안전형을 더 적극적으로 굴리도록 비중·중단선을 올린다.
+         구 기본값(종목당 15%·20%, 동시 보유 5·6종목, 시장 -1.0%)을 그대로 쓰던 기기만 바꾸고,
+         손절·트레일링·RSI처럼 화면에서 직접 고른 값과 위험형 설정은 건드리지 않는다. */
+      if (sf && sf.settings) {
+        var pp = Number(sf.settings.posPct);
+        if (pp === 15 || pp === 20) { sf.settings.posPct = PROFILES.safe.settings.posPct; changed++; }
+        var mp = Number(sf.settings.maxPos);
+        if (mp === 5 || mp === 6) { sf.settings.maxPos = PROFILES.safe.settings.maxPos; changed++; }
+      }
+      if (sf && sf.entry && Number(sf.entry.marketHalt) === -1) {
+        sf.entry.marketHalt = PROFILES.safe.entry.marketHalt; changed++;
+      }
     }
     /* 이 기기 설정만 보고 판단한 경우(변경 0건)에는 마커를 찍지 않아
        동기화로 옛 값이 나중에 들어와도 한 번은 고쳐진다. */
@@ -2716,7 +2735,7 @@ python trader.py --serve</div>
   $('#swMkt').addEventListener('click', function () {
     var en = profEntry(S.editProfile);
     var on = en.marketHalt != null && en.marketHalt < 0;
-    en.marketHalt = on ? null : (S.editProfile === 'safe' ? -1.0 : -2.5);
+    en.marketHalt = on ? null : PROFILES[S.editProfile === 'aggressive' ? 'aggressive' : 'safe'].entry.marketHalt;
     setSwitch($('#swMkt'), !on); saveSettings();
   });
   $('#swPub').addEventListener('click', function () { S.publicQuotes = !S.publicQuotes; setSwitch($('#swPub'), S.publicQuotes); saveSettings(); });
@@ -7581,7 +7600,7 @@ python trader.py --serve</div>
           if (saved.criteria) S.profiles[k].criteria = Object.assign(S.profiles[k].criteria, saved.criteria);
           if (saved.entry) S.profiles[k].entry = Object.assign(S.profiles[k].entry, saved.entry);
         });
-        migChanged = migrateTradeSettings('remote', !!(remote.mig && remote.mig[MIG_TRADE4]), !!(remote.mig && remote.mig[MIG_SAFE5]));
+        migChanged = migrateTradeSettings('remote', !!(remote.mig && remote.mig[MIG_TRADE4]), !!(remote.mig && remote.mig[MIG_SAFE5]), !!(remote.mig && remote.mig[MIG_SAFEACTIVE]));
       }
       if (PROFILE_ORDER.indexOf(remote.active.paper) >= 0) S.paperProfile = remote.active.paper;
       /* 실전 성향별 운영금액 — 다른 기기에서 바꾼 금액을 이 기기에도 맞춘다. */
