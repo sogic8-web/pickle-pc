@@ -904,6 +904,7 @@ var PALETTE = [
 var DEFAULT_APPS = [
   { id:'pickle-pc', name:'피클 PC', sub:'프롬프트·결과물 공유', url:'https://sogic8-web.github.io/pickle-pc/', cat:'업무', glyph:'terminal', c1:'#16c88a', c2:'#068a5b', hidden:false },
   { id:'sdc-demo', name:'SDC AI 시연', sub:'이용자 유형별 시연 영상', url:'https://sogic8-web.github.io/pickle-pc/sdc-demo/', cat:'업무', glyph:'spark', c1:'#4c8fe0', c2:'#123a6b', hidden:false },
+  { id:'sdc-platform', name:'SDC 업무관리', sub:'업무·성과·예산·자료 통합관리', url:'https://sogic8-web.github.io/pickle-pc/sdc-platform/', cat:'업무', glyph:'calendar', c1:'#2B4C9B', c2:'#0F2557', hidden:false },
   { id:'auto-trader', name:'AI 주식 자동매매', sub:'가상·실전 AI 매매', url:'https://sogic8-web.github.io/pickle-pc/auto-trader/', cat:'금융', glyph:'chart', c1:'#ff8a3d', c2:'#e04b12', hidden:false },
   { id:'health', name:'건강검진 허브', sub:'다년도 검진 추이', url:'https://sogic8-web.github.io/pickle-pc/health/', cat:'건강', glyph:'heart', c1:'#2ad4c4', c2:'#0a8f9d', hidden:false },
   { id:'interpreter', name:'다국어 동시통역', sub:'9개 언어 실시간 통역', url:'https://sogic8-web.github.io/kr-en-interpreter/', cat:'통역', glyph:'globe', c1:'#9a8bff', c2:'#5b46d6', hidden:false },
@@ -944,17 +945,17 @@ function isSelf(url){
   return n.indexOf('/pickle-pc/hub') > -1 || n === normUrl(HUB_URL);
 }
 
-/* SDC 시연 사이트는 비밀번호(0007)로 잠겨 있다.
+/* SDC AI 시연(sdc-demo)과 SDC 통합 업무관리(sdc-platform)는 비밀번호(0007)로 잠겨 있다.
    런처에서 타일을 눌러 열 때만 비밀번호 없이 들어가게 하려고,
    ① 주소에 #hub-launch 를 붙이고 ② 같은 오리진에 실행 시각을 15초 기록해 둔다.
-   시연 사이트는 이 둘(#hub-launch + 최근 기록 또는 런처 referrer)을 확인한 뒤
+   두 사이트는 이 둘(#hub-launch + 최근 기록 또는 런처 referrer)을 확인한 뒤
    주소의 #hub-launch 를 바로 지워 공유 링크에 남지 않게 한다. */
 var SDC_LAUNCH_KEY = 'pickleHub.sdcLaunch.v1';
 function isSdcDemo(url){
   try{
     var p = new URL(String(url||''), location.href).pathname.replace(/index\.html?$/i,'');
-    return /\/pickle-pc\/sdc-demo(\/|$)/i.test(p);
-  }catch(e){ return String(url||'').indexOf('/sdc-demo') > -1; }
+    return /\/pickle-pc\/(sdc-demo|sdc-platform)(\/|$)/i.test(p);
+  }catch(e){ var s2 = String(url||''); return s2.indexOf('/sdc-demo') > -1 || s2.indexOf('/sdc-platform') > -1; }
 }
 function launchHref(url){
   if(!isSdcDemo(url)) return url;
