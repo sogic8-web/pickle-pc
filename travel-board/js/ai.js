@@ -1,0 +1,742 @@
+/* =========================================================================
+   여행 보드 · ai.js
+   AI 연결(Groq · Gemini) — 연결 테스트 · 여행 자동 추천 · 문서 일정 추출
+   공용 API 키(pickle-workspace/shared/api-keys.json) 병합 동기화
+   ========================================================================= */
+'use strict';
+
+var GROQ_DEFAULT = 'openai/gpt-oss-120b';
+var GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+var GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
+var GEMINI_DEFAULT = 'gemini-4-hydrogen';
+var GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+var GROQ_CANDIDATES = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'qwen/qwen3-32b'];
+var GEMINI_CANDIDATES = ['gemini-4-hydrogen', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+
+/* ------------------------------ 키 상태 ------------------------------ */
+function engineLabel(e){ return e === 'gemini' ? 'Gemini' : e === 'groq' ? 'Groq' : 'AI'; }
+function keyOf(eng){ return String((CFG.keys && CFG.keys[eng]) || '').trim(); }
+function activeEngine(){
+  var sel = CFG.engine === 'gemini' ? 'gemini' : 'groq';
+  if(keyOf(sel)) return sel;
+  var other = sel === 'groq' ? 'gemini' : 'groq';
+  if(keyOf(other)) return other;
+  return null;
+}
+function activeModel(eng){ return String((CFG.models && CFG.models[eng]) || '').trim() || (eng === 'gemini' ? GEMINI_DEFAULT : GROQ_DEFAULT); }
+function aiErr(status, detail, eng){
+  var e = new Error('HTTP ' + status); e.status = status; e.detail = String(detail || ''); e.eng = eng || ''; return e;
+}
+function errText(e){
+  if(!e) return '알 수 없는 오류가 발생했습니다.';
+  if(e.code === 'NO_KEY') return 'AI API 키가 없습니다. 설정에서 Groq(무료) 또는 Gemini 키를 등록해 주세요.';
+  if(e.name === 'AbortError' || /aborted/i.test(e.message || '')) return 'AI 응답이 너무 늦어 연결을 끊었습니다. 잠시 후 다시 시도해 주세요.';
+  if(e.status === 401 || e.status === 403) return 'AI API 키가 올바르지 않거나 권한이 없습니다(' + e.status + '). 설정에서 키를 다시 확인해 주세요.';
+  if(e.status === 404) return '모델을 찾지 못했습니다(404). 모델 칸을 비우고 다시 시도하면 쓸 수 있는 모델을 자동으로 찾습니다.';
+  if(e.status === 204) return 'AI 모델이 빈 응답을 보냈습니다(빈 응답). 잠시 후 다시 시도해 주세요.';
+  if(e.status === 400){ if(/api_key_invalid|api key not valid|invalid api key|api key expired/i.test(e.detail || '')) return 'AI API 키가 올바르지 않거나 만료됐습니다. 설정에서 키를 다시 확인해 주세요.'; return '요청을 처리하지 못했습니다(400). 모델 이름이나 입력 내용을 확인해 주세요.'; }
+  if(e.status === 413) return '요청 내용이 너무 커서 처리하지 못했습니다. 파일을 나누거나 텍스트를 줄여 주세요.';
+  if(e.status === 429){
+    if(e.eng === 'groq') return /per day|daily|rpd/i.test(e.detail) ? 'Groq 무료 하루 한도를 다 썼습니다(429). 내일 다시 쓰거나 다른 엔진 키를 넣어 주세요.' : 'Groq 분당 요청 한도에 걸렸습니다(429). 10~20초 뒤 다시 시도해 주세요.';
+    if(e.eng === 'gemini') return 'Gemini 사용 한도에 걸렸습니다(429). 잠시 후 다시 시도해 주세요.';
+    return 'AI 사용 한도에 걸렸습니다(429). 잠시 후 다시 시도해 주세요.';
+  }
+  if(e.status >= 500) return 'AI 서버가 잠시 불안정합니다(' + e.status + '). 조금 뒤 다시 시도해 주세요.';
+  if(!e.status) return 'AI에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.';
+  return e.message || ('AI 호출에 실패했습니다(' + (e.status || '?') + '). 잠시 후 다시 시도해 주세요.');
+}
+
+/* ------------------------------ Groq ------------------------------ */
+function listGroqModels(key){
+  return fetchT(GROQ_MODELS_URL, { headers:{ Authorization:'Bearer ' + key } }, 15000).then(function(res){
+    return res.text().then(function(txt){
+      if(!res.ok) throw aiErr(res.status, txt, 'groq');
+      var j = {}; try{ j = JSON.parse(txt); }catch(e){}
+      var list = (j.data || []).map(function(m){ return m.id || ''; })
+        .filter(function(id){ return id && !/whisper|tts|playai|guard|safeguard|orpheus|distil|compound/i.test(id); });
+      list.sort(function(a, b){
+        var ia = GROQ_CANDIDATES.indexOf(a), ib = GROQ_CANDIDATES.indexOf(b);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
+      return list;
+    });
+  });
+}
+function groqOnce(key, model, messages, opt){
+  opt = opt || {};
+  var body = { model:model, temperature: opt.temperature == null ? 0.6 : opt.temperature, max_tokens: opt.maxTokens || 900, messages: messages };
+  if(opt.json) body.response_format = { type:'json_object' };
+  return fetchT(GROQ_URL, {
+    method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key }, body: JSON.stringify(body)
+  }, opt.timeout || 60000).then(function(res){
+    return res.text().then(function(txt){
+      if(!res.ok) throw aiErr(res.status, txt, 'groq');
+      var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw aiErr(204, txt, 'groq'); }
+      var ch = j.choices && j.choices[0];
+      var t = ch && ch.message && ch.message.content;
+      if(!t || !String(t).trim()) throw aiErr(204, 'empty', 'groq');
+      return { model:model, text:String(t), engine:'groq', finishReason: (ch && ch.finish_reason) || '' };
+    });
+  });
+}
+function groqTry(key, model, messages, opt){
+  return groqOnce(key, model, messages, opt).catch(function(err){
+    if(err && err.status === 400 && opt && opt.json) return groqOnce(key, model, messages, Object.assign({}, opt, { json:false }));
+    throw err;
+  });
+}
+function groqFallbackOrder(list, model, preferChat){
+  var seen = {}, all = [];
+  (list || []).concat(GROQ_CANDIDATES).forEach(function(m){ if(m && !seen[m]){ seen[m] = 1; all.push(m); } });
+  var reasoning = /gpt-oss|qwen|thinking|reason/i;
+  var pool;
+  if(preferChat){
+    /* 빈 응답(추론 모델) → llama-3.3-70b-versatile 같은 비추론 모델을 먼저 */
+    pool = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'].filter(function(m){ return all.indexOf(m) >= 0 || m === 'llama-3.3-70b-versatile'; })
+      .concat(all.filter(function(m){ return !reasoning.test(m); }))
+      .concat(all.filter(function(m){ return reasoning.test(m); }));
+  } else {
+    pool = GROQ_CANDIDATES.filter(function(m){ return all.indexOf(m) >= 0; }).concat(all.filter(function(m){ return GROQ_CANDIDATES.indexOf(m) < 0; }));
+  }
+  var out = []; pool.forEach(function(m){ if(m !== model && out.indexOf(m) < 0) out.push(m); });
+  return out;
+}
+function runGroq(key, messages, opt){
+  opt = opt || {};
+  var model = activeModel('groq');
+  return groqTry(key, model, messages, opt).catch(function(e){
+    if(e.status !== 404 && e.status !== 204) throw e;
+    var preferChat = e.status === 204;
+    return listGroqModels(key).catch(function(){
+      if(preferChat) return GROQ_CANDIDATES.filter(function(m){ return m !== 'openai/gpt-oss-120b' || true; });
+      return [];
+    }).then(function(list){
+      var tries = groqFallbackOrder(list, model, preferChat).filter(function(m){ return /^[a-z0-9]/i.test(m); }).slice(0, 5);
+      var chain = Promise.reject(e);
+      tries.forEach(function(m){
+        chain = chain.catch(function(prev){
+          if(prev && prev.status === 401) throw prev;
+          return groqTry(key, m, messages, opt).then(function(out){
+            CFG.models.groq = m; saveCfg();
+            return out;
+          });
+        });
+      });
+      return chain;
+    });
+  });
+}
+
+/* ------------------------------ Gemini ------------------------------ */
+function pickGemini(list){
+  var ids = [];
+  (list || []).forEach(function(m){
+    var id = String(m.name || '').replace(/^models\//, '');
+    if(!id || !/^gemini-/i.test(id)) return;
+    if(/embedding|embed|imagen|image|tts|audio|live|veo|vision|aqa|learnlm/i.test(id)) return;
+    var methods = m.supportedGenerationMethods || [];
+    if(methods.length && methods.indexOf('generateContent') < 0) return;
+    ids.push(id);
+  });
+  var out = [];
+  GEMINI_CANDIDATES.forEach(function(c){ if(ids.indexOf(c) >= 0 && out.indexOf(c) < 0) out.push(c); });
+  ids.filter(function(id){ return out.indexOf(id) < 0 && /^gemini-[34]/i.test(id); }).sort().reverse().forEach(function(id){ out.push(id); });
+  ids.filter(function(id){ return out.indexOf(id) < 0; }).forEach(function(id){ out.push(id); });
+  var light = /lite|8b|thinking|preview|exp/i;
+  return out.filter(function(id){ return !light.test(id); }).concat(out.filter(function(id){ return light.test(id); }));
+}
+function listGeminiModels(key){
+  return fetchT(GEMINI_BASE + '/models?pageSize=200&key=' + encodeURIComponent(key), {}, 15000).then(function(res){
+    return res.text().then(function(txt){
+      if(!res.ok) throw aiErr(res.status, txt, 'gemini');
+      var j = {}; try{ j = JSON.parse(txt); }catch(e){}
+      return j.models || [];
+    });
+  });
+}
+function geminiOnce(key, model, messages, opt){
+  opt = opt || {};
+  var sys = messages.filter(function(m){ return m.role === 'system'; }).map(function(m){ return m.content; }).join('\n');
+  var contents = messages.filter(function(m){ return m.role !== 'system'; }).map(function(m){
+    return { role: m.role === 'assistant' ? 'model' : 'user', parts:[{ text: m.content }] };
+  });
+  var gen = { temperature: opt.temperature == null ? 0.6 : opt.temperature, maxOutputTokens: opt.maxTokens || 900 };
+  if(opt.json) gen.responseMimeType = 'application/json';
+  var body = { contents: contents, generationConfig: gen };
+  if(sys) body.systemInstruction = { parts:[{ text: sys }] };
+  return fetchT(GEMINI_BASE + '/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
+    method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
+  }, opt.timeout || 60000).then(function(res){
+    return res.text().then(function(txt){
+      if(!res.ok) throw aiErr(res.status, txt, 'gemini');
+      var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw aiErr(204, txt, 'gemini'); }
+      var cand = j.candidates && j.candidates[0];
+      var parts = cand && cand.content && cand.content.parts;
+      var text = parts ? parts.map(function(p){ return p.text || ''; }).join('') : '';
+      if(!text || !text.trim()) throw aiErr(204, 'empty', 'gemini');
+      return { model:model, text:text, engine:'gemini', finishReason: (cand && cand.finishReason) || '' };
+    });
+  });
+}
+function runGemini(key, messages, opt){
+  opt = opt || {};
+  var model = activeModel('gemini');
+  var call = function(m){ return geminiOnce(key, m, messages, opt).catch(function(e){ if(e.status === 400 && opt.json) return geminiOnce(key, m, messages, Object.assign({}, opt, { json:false })); throw e; }); };
+  return call(model).catch(function(e){
+    if(e.status !== 404 && e.status !== 204) throw e;
+    return listGeminiModels(key).then(function(list){
+      var tries = pickGemini(list).filter(function(m){ return m !== model; }).slice(0, 4);
+      if(e.status === 204) tries = tries.concat(GEMINI_CANDIDATES.filter(function(m){ return m !== model && tries.indexOf(m) < 0; })).slice(0, 4);
+      var chain = Promise.reject(e);
+      tries.forEach(function(m){
+        chain = chain.catch(function(prev){ if(prev && (prev.status === 401)) throw prev; return call(m).then(function(out){ CFG.models.gemini = m; saveCfg(); return out; }); });
+      });
+      return chain;
+    });
+  });
+}
+
+/* ------------------------------ 공통 호출 ------------------------------ */
+async function aiChat(messages, opt){
+  var eng = activeEngine();
+  if(!eng){ var e = new Error('NO_KEY'); e.code = 'NO_KEY'; throw e; }
+  var key = keyOf(eng);
+  if(eng === 'groq') return runGroq(key, messages, opt);
+  return runGemini(key, messages, opt);
+}
+async function aiTestConnection(){
+  var eng = activeEngine();
+  if(!eng) throw Object.assign(new Error('NO_KEY'), { code:'NO_KEY' });
+  var out = await aiChat([
+    { role:'system', content:'당신은 연결 테스트 도우미입니다. 요청한 단어만 짧게 답하세요.' },
+    { role:'user', content:'연결 테스트입니다. "연결됨"이라고만 답해 주세요.' }
+  ], { maxTokens:256, temperature:0 });
+  return { engine: eng, model: out.model, text: String(out.text || '').trim().slice(0, 120) };
+}
+/* JSON 응답을 기대하는 호출 — 길이 제한으로 잘렸으면 비추론 모델로 한 번 더 시도합니다 */
+async function aiChatJson(messages, opt){
+  opt = opt || {};
+  var eng = activeEngine();
+  var out = await aiChat(messages, opt);
+  var truncated = out.finishReason === 'length' || out.finishReason === 'MAX_TOKENS';
+  var raw = truncated ? null : parseJsonLoose(out.text);
+  if(raw) return { raw: raw, out: out };
+  if(eng === 'groq'){
+    var tries = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'].filter(function(m){ return m !== out.model; });
+    for(var i = 0; i < tries.length; i++){
+      try{
+        var fb = await groqTry(keyOf('groq'), tries[i], messages, Object.assign({}, opt, { maxTokens: Math.max(opt.maxTokens || 3200, 4200) }));
+        var raw2 = parseJsonLoose(fb.text);
+        if(raw2 && fb.finishReason !== 'length'){ CFG.models.groq = tries[i]; saveCfg(); return { raw: raw2, out: fb }; }
+      }catch(e){
+        if(e && (e.status === 401 || e.status === 429)) throw e;
+      }
+    }
+  }
+  throw Object.assign(new Error('JSON_PARSE'), { code:'JSON_PARSE' });
+}
+async function geminiVisionOCR(b64, mime){
+  var key = keyOf('gemini'); if(!key) throw new Error('Gemini 키 없음');
+  var model = activeModel('gemini');
+  var body = {
+    contents:[{ role:'user', parts:[
+      { inline_data:{ mime_type: mime || 'image/jpeg', data: b64 } },
+      { text:'이 이미지에 있는 모든 글자(한국어·영어·일본어·숫자)를 줄바꿈을 살려 그대로 옮겨 적어 주세요. 설명 없이 글자만 출력하세요.' }
+    ] }],
+    generationConfig:{ temperature:0.1, maxOutputTokens: 2400 }
+  };
+  var call = function(m){
+    return fetchT(GEMINI_BASE + '/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(key), {
+      method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
+    }, 60000).then(function(res){
+      return res.text().then(function(txt){
+        if(!res.ok) throw aiErr(res.status, txt, 'gemini');
+        var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw aiErr(204, txt, 'gemini'); }
+        var parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
+        return parts ? parts.map(function(p){ return p.text || ''; }).join('') : '';
+      });
+    });
+  };
+  try{ return cleanText(await call(model)); }
+  catch(e){
+    if(e.status !== 404) throw e;
+    var list = await listGeminiModels(key);
+    var p = pickGemini(list).filter(function(m){ return m !== model; })[0];
+    if(!p) throw e;
+    CFG.models.gemini = p; saveCfg();
+    return cleanText(await call(p));
+  }
+}
+
+/* ------------------------------ 공용 API 키 동기화 (shared/api-keys.json) ------------------------------ */
+var KEYS_REMOTE_CACHE = null;
+async function pullApiKeys(silent){
+  if(!ghToken()) return { loaded:[] };
+  try{
+    var res = await ghGetFile(GH.keysPath);
+    if(res.absent || !res.json) return { loaded:[] };
+    KEYS_REMOTE_CACHE = res.json;
+    var file = res.json;
+    var enc = String(file.encoded || '').toLowerCase() === 'base64';
+    var keys = file.keys || {};
+    var loaded = [];
+    ['groq', 'gemini'].forEach(function(n){
+      var v = String(keys[n] || '').trim(); if(!v) return;
+      if(enc){ try{ v = b64dec(v).trim(); }catch(e){ v = ''; } }
+      if(!v) return;
+      if(!keyOf(n) && (!CFG.keysUpdatedAt || String(file.updatedAt || '') >= String(CFG.keysUpdatedAt || ''))){ CFG.keys[n] = v; loaded.push(n); }
+    });
+    if(loaded.length){
+      CFG.keysUpdatedAt = String(file.updatedAt || new Date().toISOString());
+      saveCfg();
+      if(!silent) toast('저장소에서 ' + loaded.map(engineLabel).join('·') + ' API 키를 불러왔습니다.', 'ok');
+      if(UI.view === 'ai') renderView();
+    }
+    return { loaded: loaded };
+  }catch(e){ return { loaded:[], error: e.message }; }
+}
+async function pushApiKeys(silent){
+  if(!ghToken()) return { pushed:false };
+  if(!keyOf('groq') && !keyOf('gemini')) return { pushed:false, empty:true };
+  try{
+    var cur = await ghGetFile(GH.keysPath);
+    var raw = (cur.json && typeof cur.json === 'object') ? cur.json : {};
+    var payload = Object.assign({}, raw, { version:1, encoded:'base64', updatedAt:new Date().toISOString(), keys: Object.assign({}, raw.keys || {}) });
+    if(String(raw.encoded || '').toLowerCase() !== 'base64'){
+      Object.keys(payload.keys).forEach(function(n){ var v = String(payload.keys[n] || '').trim(); if(v) payload.keys[n] = b64enc(v); });
+    }
+    ['groq', 'gemini'].forEach(function(n){
+      var v = keyOf(n); if(v) payload.keys[n] = b64enc(v); /* 빈 값으로 원격 키를 지우지 않음 */
+    });
+    await ghPutFile(GH.keysPath, JSON.stringify(payload, null, 1), 'chore(shared): API 키 동기화 (travel-board)', cur.sha);
+    CFG.keysUpdatedAt = payload.updatedAt; saveCfg();
+    KEYS_REMOTE_CACHE = payload;
+    return { pushed:true, at: payload.updatedAt };
+  }catch(e){
+    if(!silent) toast('API 키를 저장소에 올리지 못했습니다. ' + ghErrText(e), 'err');
+    return { pushed:false, error: e.message };
+  }
+}
+
+/* ------------------------------ JSON 파싱 보조 ------------------------------ */
+function parseJsonLoose(text){
+  if(!text) return null;
+  var s = String(text).trim();
+  s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  try{ return JSON.parse(s); }catch(e){}
+  var a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if(a >= 0 && b > a){
+    var body = s.slice(a, b + 1);
+    try{ return JSON.parse(body); }catch(e){}
+    try{ return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); }catch(e){}
+  }
+  var c = s.indexOf('['), d = s.lastIndexOf(']');
+  if(c >= 0 && d > c){
+    try{ var arr = JSON.parse(s.slice(c, d + 1)); return Array.isArray(arr) ? { items: arr } : arr; }catch(e){}
+  }
+  return null;
+}
+function mapCat(v){
+  var s = String(v == null ? '' : v).trim();
+  if(CATS.indexOf(s) >= 0) return s;
+  var l = s.toLowerCase();
+  if(/식당|restaurant|food|meal|dining|dinner|lunch|breakfast|foodie|레스토랑|식사|맛집/.test(l)) return '식당';
+  if(/카페|cafe|coffee|dessert|bakery|빵집|디저트/.test(l)) return '카페';
+  if(/숙소|hotel|lodging|stay|hostel|ryokan|리조트|民宿|민박|호텔/.test(l)) return '숙소';
+  if(/이동|transport|transit|taxi|bus|train|flight|ferry|transfer|셔틀|기차/.test(l)) return '이동';
+  if(/쇼핑|shop|store|mall|market|souvenir|기념품/.test(l)) return '쇼핑';
+  if(/관광|sight|attract|tour|landmark|beach|park|museum|view|spot|명소|해변|전망|박물관/.test(l)) return '관광';
+  return '기타';
+}
+function mapTransport(v){
+  var s = String(v == null ? '' : v).trim();
+  if(!s) return '';
+  if(TRANSPORTS.indexOf(s) >= 0) return s;
+  var l = s.toLowerCase();
+  if(/walk|도보|걸어|on foot/.test(l)) return '도보';
+  if(/rent|렌터카|rental car|car|운전|드라이브/.test(l)) return '렌터카';
+  if(/taxi|택시|uber|grab|카카오/.test(l)) return '택시';
+  if(/bus|버스|셔틀|리무진|limousine/.test(l)) return '버스';
+  if(/subway|metro|train|전철|지하철|기차|rail|jr|신칸센|shinkansen/.test(l)) return '기차';
+  if(/flight|plane|항공|비행기|air|fly/.test(l)) return '항공';
+  if(/ferry|boat|ship|페리|배|선박|크루즈/.test(l)) return '페리·선박';
+  if(/bike|자전거|cycle/.test(l)) return '자전거';
+  return '기타';
+}
+function normTimeStr(t){
+  var m = /(\d{1,2})\s*[:시]\s*(\d{2})?/.exec(String(t || ''));
+  if(!m) return '';
+  var h = clamp(+m[1], 0, 23), mi = clamp(+m[2] || 0, 0, 59);
+  return pad2(h) + ':' + pad2(mi);
+}
+function guessCheckCat(text){
+  var t = String(text || '');
+  if(/여권|passport|항공권|탑승|예약|보험|비자|신분증|운전면허|서류|증권|티켓/.test(t)) return '여권·서류';
+  if(/옷|의류|신발|우산|우비|수영|래시|선크림|자외선|모자|선글라스|겉옷|양말|속옷|방수/.test(t)) return '의류·날씨';
+  if(/충전|배터리|케이블|어댑터|플러그|유심|eSIM|로밍|카메라|메모리|이어폰|태블릿|전자/.test(t)) return '전자·통신';
+  if(/약|소화|진통|지사제|반창고|연고|칫솔|치약|세면|마스크|물티슈|손소독|상비/.test(t)) return '상비약·세면';
+  return '결제·현지';
+}
+function normAiItem(x, trip, dayDefault){
+  if(!x || typeof x !== 'object') return null;
+  var title = String(x.title || x.name || x.place || '').trim();
+  var place = String(x.place || x.address || x.location || '').trim();
+  if(!title && !place) return null;
+  var cat = mapCat(x.cat || x.category || x.type);
+  var menu = (Array.isArray(x.menu) ? x.menu : (Array.isArray(x.menus) ? x.menus : [])).map(function(m){
+    if(typeof m === 'string'){ var mm = /^(.+?)\s*[:\-–]\s*([\d,]+)\s*원?$/.exec(m); return mm ? { name:mm[1].trim(), price:num(mm[2]), qty:1, note:'' } : { name:m.trim(), price:0, qty:1, note:'' }; }
+    if(!m || typeof m !== 'object') return null;
+    var nm = String(m.name || m.menu || m.title || '').trim(); if(!nm) return null;
+    return { id: uid('mn'), name:nm, price: Math.max(0, num(m.price || m.cost || 0)), qty: Math.max(1, Math.round(num(m.qty || m.count || 1) || 1)), note:String(m.note || m.memo || m.desc || '').trim() };
+  }).filter(Boolean);
+  var cost = num(x.cost != null ? x.cost : (x.estimatedCost != null ? x.estimatedCost : x.price));
+  return normItem({
+    id: uid('it'), day: clamp(Math.round(num(x.day) || dayDefault || 1), 1, 999),
+    time: normTimeStr(x.time || x.startTime || x.start || ''),
+    cat: cat, title: title || place, place: place,
+    transport: mapTransport(x.transport || x.transportMode || x.mode || ''),
+    transportNote: String(x.transportNote || x.transportMemo || x.moveNote || x.routeNote || '').trim(),
+    cost: Math.max(0, cost), cur: CURRENCIES.indexOf(x.currency) >= 0 ? x.currency : (trip ? trip.currency : 'KRW'),
+    memo: String(x.memo || x.note || x.tip || x.description || '').trim(),
+    menu: menu
+  });
+}
+function normAiResult(raw, trip){
+  var obj = raw && typeof raw === 'object' ? raw : {};
+  if(Array.isArray(obj)) obj = { days: obj };
+  var daysRaw = obj.days || obj.itinerary || obj.courses || obj.schedule || obj.items || [];
+  if(daysRaw && !Array.isArray(daysRaw) && typeof daysRaw === 'object'){
+    daysRaw = Object.keys(daysRaw).sort(function(a, b){ return num(a) - num(b); }).map(function(k){ var v = daysRaw[k]; return (v && typeof v === 'object') ? Object.assign({ day: num(k) }, v) : { day:num(k), items:v }; });
+  }
+  var days = [];
+  (Array.isArray(daysRaw) ? daysRaw : []).forEach(function(d, di){
+    if(!d || typeof d !== 'object') return;
+    var dayNum = clamp(Math.round(num(d.day || d.dayNumber || 0) || (di + 1)), 1, 999);
+    var list = d.items || d.places || d.activities || d.spots || d.schedule || [];
+    var items = (Array.isArray(list) ? list : []).map(function(x){ return normAiItem(x, trip, dayNum); }).filter(Boolean);
+    items.forEach(function(it){ it.id = uid('it'); it.day = dayNum; });
+    days.push({ day:dayNum, theme: String(d.theme || d.title || d.summary || '').trim(), items: items });
+  });
+  days = days.filter(function(d){ return d.items.length; });
+  days.sort(function(a, b){ return a.day - b.day; });
+  /* 일정 항목에 미리보기 선택 플래그 */
+  days.forEach(function(d){ d.items.forEach(function(it){ it._sel = true; }); });
+
+  var ckRaw = obj.checklist || obj.packing || obj.packingList || obj.prepare || [];
+  var checklist = (Array.isArray(ckRaw) ? ckRaw : []).map(function(c){
+    if(typeof c === 'string') return { cat: guessCheckCat(c), text:c.trim(), _sel:true };
+    if(!c || typeof c !== 'object') return null;
+    var text = String(c.text || c.item || c.name || '').trim(); if(!text) return null;
+    var cat = String(c.cat || c.category || '').trim();
+    if(CHECK_CATS.indexOf(cat) < 0) cat = guessCheckCat(text);
+    return { cat: cat, text: text, _sel:true };
+  }).filter(Boolean);
+
+  var guideRaw = obj.costGuide || obj.costs || obj.budget || [];
+  var guideArr = Array.isArray(guideRaw) ? guideRaw : Object.keys(guideRaw || {}).map(function(k){ var v = guideRaw[k]; return (v && typeof v === 'object') ? Object.assign({ key:k }, v) : { key:k, label:k, amount:v }; });
+  var costGuide = guideArr.map(function(g){
+    if(!g || typeof g !== 'object') return null;
+    var key = String(g.key || '').trim(), label = String(g.label || g.name || g.item || '').trim();
+    var preset = matchCostPreset(key, label);
+    if(preset){ key = preset.key; label = label || preset.label; }
+    if(!label) return null;
+    return { key: key, label: label, amount: Math.max(0, Math.round(num(g.amount || g.cost || g.price))), memo: String(g.memo || g.note || g.reason || '').trim(), _sel:true };
+  }).filter(Boolean);
+
+  var tips = (Array.isArray(obj.tips) ? obj.tips : []).map(function(t){ return String(t || '').trim(); }).filter(Boolean).slice(0, 8);
+  return { days: days, checklist: checklist, costGuide: costGuide, tips: tips };
+}
+function matchCostPreset(key, label){
+  var k = String(key || '').toLowerCase(), l = String(label || '');
+  var hit = COST_PRESETS.filter(function(p){ return (k && p.key === k) || (l && (l.indexOf(p.label) >= 0 || p.label.indexOf(l) >= 0 || l.indexOf(p.label.split('(')[0].trim()) >= 0)); })[0];
+  if(hit) return hit;
+  if(/flight|항공|비행기/.test(k + l)) return COST_PRESETS[0];
+  if(/roam|esim|유심|통신/.test(k + l)) return COST_PRESETS[1];
+  if(/supplies|준비|쇼핑|장비/.test(k + l)) return COST_PRESETS[2];
+  if(/insurance|보험/.test(k + l)) return COST_PRESETS[3];
+  if(/hotel|숙박|숙소|lodging/.test(k + l)) return COST_PRESETS[4];
+  if(/local|현지|교통|rental|렌터카|패스/.test(k + l)) return COST_PRESETS[5];
+  if(/airport|공항|주차|주차/.test(k + l)) return COST_PRESETS[6];
+  if(/reserve|reserve|예비|비상|budget/.test(k + l)) return COST_PRESETS[7];
+  return null;
+}
+
+/* ------------------------------ AI 여행 자동 추천 ------------------------------ */
+function recSystemPrompt(){
+  return [
+    '너는 한국인 여행자를 위한 베테랑 여행 플래너야. 여행지·기간·인원·스타일에 맞춰 실제 이동 동선이 자연스러운 일차별 코스를 짠다.',
+    '반드시 유효한 JSON 객체 하나만 출력한다. 설명, 인사, 마크다운 코드블록(```) 없이 JSON만 출력한다.',
+    '형식:',
+    '{"days":[{"day":1,"theme":"한 줄 테마","items":[{"time":"09:00","cat":"관광|식당|카페|숙소|이동|쇼핑|기타","title":"장소명","place":"지도에서 검색될 상호·주소(현지어 병기 가능)","transport":"도보|렌터카|택시|버스|전철·지하철|기차|항공|페리·선박|자전거|기타","transportNote":"이동 시간·경로 짧게","cost":0,"currency":"현지 통화 코드","memo":"팁·예약·주의","menu":[{"name":"메뉴명","price":1200,"qty":1,"note":"추천 메모"}]}]}],"checklist":[{"cat":"여권·서류|의류·날씨|전자·통신|상비약·세면|결제·현지","text":"준비물"}],"costGuide":[{"key":"flight","label":"항공권(왕복)","amount":800000,"memo":"참고 근거"}],"tips":["여행 팁"]}',
+    '규칙:',
+    '1) days는 1일차부터 마지막 날까지 빠짐없이. 아침 식사·점심·저녁 흐름이 자연스럽게, 이동 시간을 현실적으로 고려한다.',
+    '2) 식당·카페 항목에는 menu 배열에 대표 메뉴 1~3개를 메뉴명·가격(현지 통화, 숫자)·수량·추천 메모와 함께 꼭 넣는다. 실제로 유명한 현지 메뉴를 적는다.',
+    '3) cost는 현지 통화 기준 예상 비용(무료면 0). 입장료·식비·교통비를 현실적으로.',
+    '4) 이동수단(transport)과 이동 메모(transportNote)를 실제 소요 시간과 함께 적는다.',
+    '5) checklist는 12~20개, 5개 분류(여권·서류, 의류·날씨, 전자·통신, 상비약·세면, 결제·현지)를 골고루. 계절·날씨·스타일에 맞춤.',
+    '6) costGuide는 항공권(왕복), 로밍 / eSIM / 유심, 준비물품 구매, 여행자보험, 숙박비, 현지 교통패스 / 렌터카, 공항 이동 / 주차, 비상·예비비 8개 항목의 예상 금액을 원화(KRW) 정수로. 인원수와 기간을 반영.',
+    '7) 모든 텍스트는 자연스러운 한국어. 과장·광고 금지. 실제 존재할 법한 장소 위주로.',
+    '8) 항목 수는 일정 밀도에 맞추되 전체 22개를 넘기지 말고, memo는 25자 내외로 간결하게 쓴다.',
+    '9) JSON 이외의 글자를 절대 출력하지 않는다.'
+  ].join('\n');
+}
+function buildRecUserPrompt(trip){
+  var nd = nightsDays(trip);
+  var styles = UI.recStyles.slice(); if(trip.customStyle) styles.push(trip.customStyle);
+  var budget = (function(){ var el = $('#recBudget'); return el ? el.value : (UI.recBudget || '보통'); })();
+  var density = (function(){ var el = $('#recDensity'); return el ? el.value : (UI.recDensity || '보통'); })();
+  var extra = (function(){ var el = $('#recExtra'); return el ? el.value.trim() : ''; })();
+  var custom = (function(){ var el = $('#recCustomStyle'); return el ? el.value.trim() : ''; })();
+  return [
+    '다음 여행의 일차별 코스·준비물·예상 비용 가이드를 추천해 주세요.',
+    '- 여행명: ' + trip.name,
+    '- 여행지: ' + ([trip.destination, trip.country].filter(Boolean).join(', ') || '미정'),
+    '- 기간: ' + (trip.startDate || '미정') + ' ~ ' + (trip.endDate || '미정') + ' (' + nd.nights + '박 ' + nd.days + '일)',
+    '- 인원: ' + trip.people + '명',
+    '- 기준 통화: ' + trip.currency + ' (1 ' + trip.currency + ' ≈ ' + trip.rate + '원)',
+    '- 여행 스타일: ' + (styles.join(', ') || '일반적인 여행'),
+    '- 예산 성향: ' + budget,
+    '- 일정 밀도: ' + density,
+    custom ? '- 스타일 직접 입력: ' + custom : '',
+    extra ? '- 추가 요청: ' + extra : '',
+    trip.memo ? '- 여행 메모: ' + trip.memo : '',
+    'days의 각 항목 currency는 ' + trip.currency + ' 로, costGuide의 amount는 원화(KRW)로 주세요.'
+  ].filter(Boolean).join('\n');
+}
+function setRecStatus(cls, html){
+  UI.recStatus = { cls:cls, html:html };
+  var box = $('#recStatus'); if(box){ box.innerHTML = html ? '<div class="ai-status ' + cls + '">' + html + '</div>' : ''; }
+  var btn = $('#recBtn');
+  if(btn){
+    if(UI.recBusy){ btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> AI가 코스를 짜는 중…'; }
+    else { btn.disabled = false; btn.innerHTML = '✨ AI 여행 자동 추천 받기'; }
+  }
+}
+async function runAiRecommend(){
+  if(UI.recBusy) return;
+  var trip = getTrip(); if(!trip){ toast('먼저 여행을 만들어 주세요.', 'warn'); return; }
+  if(!trip.destination){ toast('여행지(도시)를 먼저 입력해 주세요. 여행 정보에서 바꿀 수 있어요.', 'warn'); openTripForm({ mode:'edit', trip: trip }); return; }
+  var eng = activeEngine();
+  if(!eng){
+    setRecStatus('warn', '🔑 <div class="grow"><b>AI API 키가 아직 없습니다.</b> 설정에서 Groq(무료) 또는 Gemini 키를 등록하면 자동 추천을 받을 수 있어요.</div><button class="btn ghost sm" type="button" data-act="open-settings">키 등록</button>');
+    toast('설정에서 AI API 키를 먼저 등록해 주세요.', 'warn');
+    return;
+  }
+  /* 현재 폼 값 보존 */
+  var b = $('#recBudget'); if(b) UI.recBudget = b.value;
+  var den = $('#recDensity'); if(den) UI.recDensity = den.value;
+  var cs = $('#recCustomStyle'); if(cs && cs.value.trim() !== (trip.customStyle || '')){ /* 추천에만 반영 */ }
+  UI.recBusy = true;
+  setRecStatus('info', '<span class="spinner"></span><div><b>' + engineLabel(eng) + '</b>에 ' + nightsDays(trip).days + '일 코스를 요청하고 있어요… 보통 10~30초 걸립니다.</div>');
+  try{
+    var rj = await aiChatJson([
+      { role:'system', content: recSystemPrompt() },
+      { role:'user', content: buildRecUserPrompt(trip) }
+    ], { maxTokens: 6000, temperature: 0.7, json: true, timeout: 90000 });
+    var out = rj.out, raw = rj.raw;
+    var result = normAiResult(raw, trip);
+    if(!result.days.length && !result.checklist.length && !result.costGuide.length) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
+    UI.recBusy = false;
+    setRecStatus('ok', '✅ 추천을 받았습니다 · ' + engineLabel(out.engine) + ' ' + esc(out.model) + ' · 일정 ' + result.days.reduce(function(a, d){ return a + d.items.length; }, 0) + '개 · 준비물 ' + result.checklist.length + '개');
+    openModal('aiPreview', { result: result, engine: out.engine, model: out.model });
+  }catch(e){
+    UI.recBusy = false;
+    if(e.code === 'JSON_PARSE' || e.code === 'EMPTY_RESULT'){
+      setRecStatus('err', '⚠️ AI 응답을 일정 형식으로 읽지 못했습니다. 다시 시도해 주세요.');
+      toast('AI 응답 형식을 읽지 못했습니다. 다시 시도해 주세요.', 'err');
+    } else {
+      var msg = errText(e);
+      setRecStatus('err', '⚠️ ' + esc(msg));
+      toast(msg, 'err');
+    }
+  }
+}
+
+/* ------------------------------ AI 결과 미리보기 모달 ------------------------------ */
+function modalAiPreview(){
+  var d = MODAL.data, r = d.result, trip = getTrip();
+  var itemCount = 0, selCount = 0;
+  var daysHtml = r.days.map(function(day, di){
+    var h = '<div class="prev-day"><div class="prev-day-h"><span class="day-num" style="height:24px;min-width:46px;padding:0 9px;font-size:11.5px">' + day.day + '일차</span>' +
+      (day.theme ? '<span class="theme grow">' + esc(day.theme) + '</span>' : '<span class="grow"></span>') +
+      '<button type="button" class="link-btn" data-act="pv-day-all" data-day="' + di + '">이 날 전체 선택/해제</button></div><div class="prev-items">';
+    day.items.forEach(function(it, ii){
+      itemCount++; if(it._sel) selCount++;
+      var menuTxt = (it.menu || []).map(function(m){ return m.name + (m.price ? ' ' + fmtCur(m.price * (m.qty || 1), it.cur || trip.currency) : '') + (m.qty > 1 ? ' ×' + m.qty : ''); }).join(' · ');
+      h += '<label class="prev-item"><input type="checkbox" class="js-pv-item" data-day="' + di + '" data-i="' + ii + '"' + (it._sel ? ' checked' : '') + ' style="margin-top:3px;accent-color:#10b981">' +
+        '<span class="pi-main"><span class="pi-title">' + (it.time ? esc(it.time) + ' · ' : '') + (CAT_ICON[it.cat] || '') + ' ' + esc(it.title) + '</span>' +
+        '<span class="pi-meta">' + esc(it.cat) + (it.place && it.place !== it.title ? ' · ' + esc(it.place) : '') + (it.transport ? ' · ' + (TRANSPORT_ICON[it.transport] || '') + ' ' + esc(it.transport) : '') + (it.cost ? ' · ' + fmtCur(it.cost, it.cur || trip.currency) : '') + '</span>' +
+        (it.memo ? '<span class="pi-meta">📝 ' + esc(it.memo) + '</span>' : '') +
+        (menuTxt ? '<span class="pi-menu">🍽️ ' + esc(menuTxt) + '</span>' : '') + '</span></label>';
+    });
+    return h + '</div></div>';
+  }).join('');
+
+  var ckHtml = '';
+  if(r.checklist.length){
+    ckHtml = '<div class="sec-head" style="margin-top:14px;margin-bottom:6px"><h3 style="font-size:14.5px">🎒 맞춤 준비물 <span class="tiny muted" style="font-weight:600">' + r.checklist.length + '개</span></h3></div>' +
+      '<div class="prev-checks">' + r.checklist.map(function(c, i){
+        return '<label><input type="checkbox" class="js-pv-ck" data-i="' + i + '"' + (c._sel ? ' checked' : '') + ' style="accent-color:#10b981"><span><span class="badge gray" style="font-size:10px;padding:1px 6px;margin-right:4px">' + esc(c.cat) + '</span>' + esc(c.text) + '</span></label>';
+      }).join('') + '</div>';
+  }
+  var cgHtml = '';
+  if(r.costGuide.length){
+    cgHtml = '<div class="sec-head" style="margin-top:14px;margin-bottom:6px"><h3 style="font-size:14.5px">💡 필수 비용 가이드 <span class="tiny muted" style="font-weight:600">원화 기준</span></h3></div><div>' +
+      r.costGuide.map(function(g, i){
+        return '<label class="prev-cost"><input type="checkbox" class="js-pv-cg" data-i="' + i + '"' + (g._sel ? ' checked' : '') + ' style="accent-color:#10b981"><span style="flex:1;min-width:0"><b>' + esc(g.label) + '</b>' + (g.memo ? ' <span class="muted tiny">' + esc(g.memo) + '</span>' : '') + '</span><b>' + fmtWon(g.amount) + '</b></label>';
+      }).join('') + '</div>';
+  }
+  var tipsHtml = r.tips.length ? '<div class="tl-memo" style="margin-top:12px">💬 ' + r.tips.map(esc).join('<br>💬 ') + '</div>' : '';
+
+  var body = '<div class="tiny muted" style="margin-bottom:10px">' + engineLabel(d.engine) + ' · ' + esc(d.model) + ' 추천 · <b>반영할 항목은 체크</b>를 유지하고 필요 없는 항목은 체크를 풀어 주세요.</div>' +
+    '<div id="pvDays">' + (daysHtml || '<p class="small muted">추천된 일정이 없습니다.</p>') + '</div>' + ckHtml + cgHtml + tipsHtml;
+  var foot = '<span class="left-note" id="pvCount">일정 ' + selCount + ' / ' + itemCount + '개 선택</span>' +
+    '<button class="btn ghost" type="button" data-act="modal-close">취소</button>' +
+    '<button class="btn soft" type="button" data-act="pv-append">기존 일정에 추가</button>' +
+    '<button class="btn primary" type="button" data-act="pv-replace">새로 채우기</button>';
+  return modalShell({ emo:'✨', title:'AI 추천 미리보기', sub:'기존 일정 유지하고 추가하거나, 새 추천으로 채울 수 있어요', size:'lg', body:body, foot:foot });
+}
+function updatePreviewCount(){
+  var box = $('#pvCount'); if(!box || !MODAL || MODAL.kind !== 'aiPreview') return;
+  var r = MODAL.data.result, n = 0, t = 0;
+  r.days.forEach(function(d){ d.items.forEach(function(it){ t++; if(it._sel) n++; }); });
+  box.textContent = '일정 ' + n + ' / ' + t + '개 선택';
+}
+function applyAiResult(mode){
+  if(!MODAL || MODAL.kind !== 'aiPreview') return;
+  var r = MODAL.data.result, trip = getTrip(); if(!trip) return;
+  var picked = 0;
+  var newItems = [];
+  r.days.forEach(function(d){
+    d.items.forEach(function(it){
+      if(!it._sel) return;
+      var copy = JSON.parse(JSON.stringify(it));
+      copy.id = uid('it'); copy.day = d.day; delete copy._sel;
+      newItems.push(normItem(copy)); picked++;
+    });
+  });
+  if(mode === 'replace'){
+    trip.items = [];
+    newItems.forEach(function(it){ insertItemOrdered(trip, it); });
+  } else {
+    newItems.forEach(function(it){ insertItemOrdered(trip, it); });
+  }
+  /* 준비물 */
+  var pickedCk = r.checklist.filter(function(c){ return c._sel; });
+  if(mode === 'replace'){
+    trip.checklist = pickedCk.map(function(c){ return normCheck({ id: uid('ck'), cat:c.cat, text:c.text, done:false }); });
+  } else {
+    var have = {}; trip.checklist.forEach(function(c){ have[c.text.trim()] = 1; });
+    pickedCk.forEach(function(c){ if(!have[c.text.trim()]){ have[c.text.trim()] = 1; trip.checklist.push(normCheck({ id: uid('ck'), cat:c.cat, text:c.text, done:false })); } });
+  }
+  /* 필수 비용 가이드 */
+  var pickedCg = r.costGuide.filter(function(g){ return g._sel && g.amount > 0; });
+  pickedCg.forEach(function(g){
+    var preset = matchCostPreset(g.key, g.label);
+    var target = trip.costs.filter(function(c){ return (preset && c.key === preset.key) || c.label === g.label || (preset && c.label === preset.label); })[0];
+    if(target){
+      if(mode === 'replace' || !(target.amount > 0)) target.amount = Math.round(g.amount);
+      if(g.memo && !target.memo) target.memo = g.memo;
+    } else {
+      trip.costs.push(normCost({ id: uid('cost'), key:(preset && preset.key) || g.key, icon:(preset && preset.icon) || '💡', label:g.label, group:(preset && preset.group) || '기타', hint:g.memo || 'AI 추천 가이드', amount: Math.round(g.amount), included:true, status:'예정', memo:g.memo || '' }));
+    }
+  });
+  touchTrip(trip);
+  closeModal();
+  UI.view = 'plan'; UI.dayFilter = 'all';
+  renderAll();
+  toast((mode === 'replace' ? '추천으로 새로 채웠습니다' : '추천 항목을 추가했습니다') + ' · 일정 ' + picked + '개' + (pickedCk.length ? ' · 준비물 ' + pickedCk.length + '개' : '') + (pickedCg.length ? ' · 비용 가이드 ' + pickedCg.length + '개' : ''), 'ok');
+}
+
+/* ------------------------------ 문서에서 일정 자동 추출 ------------------------------ */
+function extractSystemPrompt(){
+  return [
+    '너는 여행 일정표·예약 확인서·메뉴판 같은 문서에서 여행 일정 항목을 정확히 뽑아내는 도우미다.',
+    '반드시 유효한 JSON 객체 하나만 출력한다. 설명·마크다운 코드블록 없이 JSON만.',
+    '형식: {"items":[{"day":1,"time":"09:00","cat":"관광|식당|카페|숙소|이동|쇼핑|기타","title":"장소·일정명","place":"주소·상호(문서에 있으면)","transport":"도보|렌터카|택시|버스|전철·지하철|기차|항공|페리·선박|기타","transportNote":"이동 시간·경로","cost":0,"currency":"통화 코드","memo":"예약번호·주의","menu":[{"name":"메뉴명","price":0,"qty":1,"note":"메모"}]}]}',
+    '규칙:',
+    '- 문서에 있는 일정·장소·식당·숙소·이동 정보를 빠뜨리지 말고 시간 순서대로 뽑는다.',
+    '- 날짜가 있으면 1일차=첫 날 기준으로 day를 정한다. 날짜가 없으면 day는 1로 둔다.',
+    '- 식당·카페에 메뉴·가격이 적혀 있으면 menu 배열에 넣는다.',
+    '- 비용·가격이 있으면 숫자만 cost 또는 menu.price에 넣는다. 통화는 문서에 적힌 단위를 따른다(원=KRW, 엔=JPY, 달러=USD, 위안=CNY, 유로=EUR, 바트=THB). 문서에 통화가 없을 때만 여행 기준 통화를 쓴다.',
+    '- 문서에 없는 내용은 지어내지 않는다. 항목이 없으면 items는 빈 배열.',
+    '- JSON 이외의 글자를 절대 출력하지 않는다.'
+  ].join('\n');
+}
+async function runFileExtract(id){
+  if(UI.extractBusy) return;
+  var trip = getTrip(); if(!trip) return;
+  var f = findFile(id); if(!f) return;
+  if(!activeEngine()){
+    toast('AI API 키를 먼저 등록해 주세요. 설정을 열어 드립니다.', 'warn');
+    openSettings();
+    return;
+  }
+  var text = await getFileText(id);
+  if(!text){ toast('이 파일에서 추출된 텍스트가 없습니다.', 'warn'); return; }
+  var clipped = text.length > 11000 ? text.slice(0, 11000) + '\n… (이하 생략)' : text;
+  UI.extractBusy = id;
+  if(UI.view === 'files') renderView();
+  if(MODAL && MODAL.kind === 'filePreview'){ closeModal(); }
+  toast('AI가 문서에서 일정을 뽑고 있습니다…', 'info');
+  try{
+    var prompt = '아래 문서는 "' + f.name + '" 파일에서 추출한 텍스트입니다. 여행 일정 항목을 JSON으로 뽑아 주세요.\n\n----- 문서 시작 -----\n' + clipped + '\n----- 문서 끝 -----';
+    var rj = await aiChatJson([
+      { role:'system', content: extractSystemPrompt() },
+      { role:'user', content: prompt }
+    ], { maxTokens: 5000, temperature: 0.2, json: true, timeout: 90000 });
+    var out = rj.out, raw = rj.raw;
+    var arr = Array.isArray(raw) ? raw : (raw.items || raw.schedule || raw.days || raw.itinerary || []);
+    var items = [];
+    if(Array.isArray(raw.days)){ raw.days.forEach(function(d, di){ (d.items || d.places || []).forEach(function(x){ var it = normAiItem(Object.assign({ day: d.day || di + 1 }, x), trip, d.day || di + 1); if(it) items.push(it); }); }); }
+    else { (Array.isArray(arr) ? arr : []).forEach(function(x, i){ var it = normAiItem(x, trip, 1); if(it) items.push(it); }); }
+    if(!items.length) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
+    items.forEach(function(it){ it._sel = true; });
+    UI.extractBusy = null;
+    if(UI.view === 'files') renderView();
+    UI.view = 'files';
+    openModal('extractPreview', { items: items, fileName: f.name, engine: out.engine, model: out.model });
+  }catch(e){
+    UI.extractBusy = null;
+    if(UI.view === 'files') renderView();
+    if(e.code === 'JSON_PARSE' || e.code === 'EMPTY_RESULT') toast('문서에서 일정 항목을 찾지 못했습니다. 다른 파일이나 직접 입력을 이용해 주세요.', 'err');
+    else toast(errText(e), 'err');
+  }
+}
+function modalExtractPreview(){
+  var d = MODAL.data, items = d.items, trip = getTrip();
+  var maxDay = Math.max(tripDayCount(trip), 6);
+  items.forEach(function(it){ if(it.day > maxDay) maxDay = it.day; });
+  var body = '<div class="tiny muted" style="margin-bottom:10px">"' + esc(d.fileName) + '"에서 <b>' + items.length + '개</b> 항목을 찾았습니다. 반영할 항목과 일차를 확인해 주세요.</div>' +
+    '<div class="prev-day"><div class="prev-items">' + items.map(function(it, i){
+      var menuTxt = (it.menu || []).map(function(m){ return m.name + (m.price ? ' ' + fmtCur(m.price * (m.qty || 1), it.cur || trip.currency) : ''); }).join(' · ');
+      return '<div class="prev-item"><input type="checkbox" class="js-ex-item" data-i="' + i + '"' + (it._sel ? ' checked' : '') + ' style="margin-top:3px;accent-color:#10b981">' +
+        '<span class="pi-main"><span class="pi-title">' + (it.time ? esc(it.time) + ' · ' : '') + (CAT_ICON[it.cat] || '') + ' ' + esc(it.title) + '</span>' +
+        '<span class="pi-meta">' + esc(it.cat) + (it.place && it.place !== it.title ? ' · ' + esc(it.place) : '') + (it.transport ? ' · ' + esc(it.transport) : '') + (it.cost ? ' · ' + fmtCur(it.cost, it.cur || trip.currency) : '') + '</span>' +
+        (it.memo ? '<span class="pi-meta">📝 ' + esc(it.memo) + '</span>' : '') +
+        (menuTxt ? '<span class="pi-menu">🍽️ ' + esc(menuTxt) + '</span>' : '') + '</span>' +
+        '<select class="select-in js-ex-day" data-i="' + i + '" style="width:88px;flex:0 0 auto;padding:4px 22px 4px 8px;font-size:11.5px" aria-label="일차">' +
+          (function(){ var o = ''; for(var dd = 1; dd <= maxDay; dd++) o += '<option value="' + dd + '"' + (dd === it.day ? ' selected' : '') + '>' + dd + '일차</option>'; return o; })() +
+        '</select></div>';
+    }).join('') + '</div></div>';
+  var foot = '<span class="left-note">선택한 항목을 현재 여행 일정에 추가합니다</span>' +
+    '<button class="btn ghost" type="button" data-act="modal-close">취소</button>' +
+    '<button class="btn primary" type="button" data-act="ex-add">선택 항목 일정에 추가</button>';
+  return modalShell({ emo:'✨', title:'AI 일정 추출 결과', sub: engineLabel(d.engine) + ' · ' + esc(d.model), size:'lg', body:body, foot:foot });
+}
+function applyExtractPreview(){
+  if(!MODAL || MODAL.kind !== 'extractPreview') return;
+  var items = MODAL.data.items, trip = getTrip(); if(!trip) return;
+  var n = 0;
+  items.forEach(function(it){
+    if(!it._sel) return;
+    var copy = JSON.parse(JSON.stringify(it)); copy.id = uid('it'); delete copy._sel;
+    insertItemOrdered(trip, normItem(copy)); n++;
+  });
+  if(!n){ toast('선택한 항목이 없습니다.', 'warn'); return; }
+  touchTrip(trip);
+  closeModal();
+  UI.view = 'plan'; UI.dayFilter = 'all';
+  renderAll();
+  toast('문서에서 ' + n + '개 일정을 추가했습니다.', 'ok');
+}

@@ -68,3 +68,13 @@ sogic8-web/pickle-workspace (비공개) ← 프롬프트, 첨부파일, 결과�
 - **순서 편집**: 카드를 끌어 놓거나(마우스·터치) `◀ ▶` 버튼으로 옮깁니다. `✎`로 이름·설명·아이콘·색·분류를 바꾸거나 목록에서 숨길 수 있습니다. 바뀐 내용은 그 브라우저의 `localStorage`(`pickleHub.apps.v1`)에 저장됩니다.
 - **+ 추가**: GitHub 공개 API로 `sogic8-web`의 Pages 저장소와 `pickle-pc` 하위 폴더를 훑고, 각 사이트의 `<title>`·`description`을 읽어 이름·아이콘·색을 추천합니다. 이미 있는 주소는 중복되지 않고, 조회 한도(403)에 걸리면 직접 입력 폼으로 넘어갑니다.
 - 새 사이트는 같은 `pickle-pc` 저장소의 하위 폴더(`/pickle-pc/새앱/`)나 별도 Pages 저장소로 배포하면 **+ 추가**에서 자동으로 찾아집니다. `hub/`, `assets/` 폴더는 제외됩니다.
+
+## 여행 보드 (`travel-board/`)
+
+- 주소: <https://sogic8-web.github.io/pickle-pc/travel-board/>
+- 여러 여행을 만들어 전환하며 **일정 타임라인(식당·카페 메뉴 포함) · 필수 비용 · 준비물 체크리스트 · 자료함 · AI 추천**을 관리합니다.
+- 필수 비용 8종(항공권·로밍/eSIM·준비물품·여행자보험·숙박비·교통패스/렌터카·공항 이동/주차·비상 예비비)과 기본 준비물 30개가 새 여행에 자동으로 세팅됩니다.
+- 자료함: 이미지(OCR)·엑셀/CSV·DOCX·HWPX·PDF를 브라우저 안에서 읽어 텍스트를 뽑고, AI로 일정 항목(일차·시간·장소·이동수단·비용·메뉴)을 추출합니다. 구형 `.hwp`는 보관만 합니다.
+- AI: Groq(`openai/gpt-oss-120b`, 무료) 또는 Gemini. 키는 이 브라우저 `localStorage`와 비공개 저장소 `shared/api-keys.json`(병합 저장)에만 둡니다. GitHub 동기화 토큰(`ghp_`) 칸은 따로 있습니다.
+- 데이터 동기화: `pickle-workspace/travel-board/state.json`. 파일 원본과 추출 텍스트는 그 기기의 IndexedDB에만 보관합니다.
+- 피클 PC와 같은 오리진이라 `localStorage`의 `picklePc.token.v1` 토큰을 자동으로 인식합니다.
