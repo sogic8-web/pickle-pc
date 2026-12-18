@@ -279,12 +279,17 @@ async function pullApiKeys(silent){
     var file = res.json;
     var enc = String(file.encoded || '').toLowerCase() === 'base64';
     var keys = file.keys || {};
-    var loaded = [];
+    var loaded = [], needPush = false;
     ['groq', 'gemini'].forEach(function(n){
       var v = String(keys[n] || '').trim(); if(!v) return;
       if(enc){ try{ v = b64dec(v).trim(); }catch(e){ v = ''; } }
       if(!v) return;
       if(!keyOf(n) && (!CFG.keysUpdatedAt || String(file.updatedAt || '') >= String(CFG.keysUpdatedAt || ''))){ CFG.keys[n] = v; loaded.push(n); }
+    });
+    ['groq', 'gemini'].forEach(function(n){
+      if(!keyOf(n)) return;
+      var rv = String(keys[n] || '').trim(); if(rv && enc){ try{ rv = b64dec(rv).trim(); }catch(e){ rv = ''; } }
+      if(rv !== keyOf(n)) needPush = true;
     });
     if(loaded.length){
       CFG.keysUpdatedAt = String(file.updatedAt || new Date().toISOString());
@@ -292,6 +297,7 @@ async function pullApiKeys(silent){
       if(!silent) toast('저장소에서 ' + loaded.map(engineLabel).join('·') + ' API 키를 불러왔습니다.', 'ok');
       if(UI.view === 'ai') renderView();
     }
+    if(needPush && (keyOf('groq') || keyOf('gemini'))) pushApiKeys(true);
     return { loaded: loaded };
   }catch(e){ return { loaded:[], error: e.message }; }
 }

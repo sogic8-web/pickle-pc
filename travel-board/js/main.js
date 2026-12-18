@@ -520,6 +520,7 @@ async function verifyAndSync(){
     }
     await pushState(false);
     if(typeof pullApiKeys === 'function') await pullApiKeys(true);
+    if(typeof pushApiKeys === 'function') await pushApiKeys(true);
     renderAll();
     if(MODAL && MODAL.kind === 'settings'){ renderModal(); updateSettingsSyncView(); settingsMsg('setAiStatus', 'ok', '✓ GitHub 동기화 토큰을 저장했습니다.'); }
     toast('GitHub 비공개 저장소에 연결했습니다. 여행 정보를 동기화했어요.', 'ok');
