@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F2557">
+<title>SDC 통합 업무관리 플랫폼 · 국가데이터처 통계데이터센터</title>
+<script>
+/* 잠금 여부를 화면이 그려지기 전에 정해 잠금 화면이 깜빡이지 않게 한다.
+   - 같은 탭에서 이미 비밀번호를 통과했으면(sessionStorage) 그대로 연다.
+   - 피클 런처(hub)에서 타일을 눌러 열면 주소에 #hub-launch 가 붙고,
+     런처가 같은 오리진 localStorage 에 남긴 실행 시각(15초) 또는 런처에서 넘어온 referrer 로 통과시킨다.
+   - 그 밖의 직접 접속·공유 링크는 비밀번호 화면(0007)을 보여 준다. */
+(function(){
+  var AUTH = 'sdcPlatform.auth.v1';
+  var LAUNCH = 'pickleHub.sdcLaunch.v1';
+  var unlocked = false;
+  var hash = String(location.hash || '');
+  try{ if(sessionStorage.getItem(AUTH) === '1') unlocked = true; }catch(e){}
+  if(!unlocked && hash.indexOf('#hub-launch') === 0){
+    var byRecord = false;
+    try{
+      var t = parseInt(localStorage.getItem(LAUNCH) || '0', 10);
+      byRecord = !!t && (Date.now() - t) < 15000;
+    }catch(e){}
+    var byReferrer = /\/pickle-pc\/hub(\/|$|\?|#)/.test(document.referrer || '');
+    if(byRecord || byReferrer) unlocked = true;
+  }
+  if(unlocked){
+    try{ sessionStorage.setItem(AUTH, '1'); }catch(e){}
+    try{ localStorage.removeItem(LAUNCH); }catch(e){}
+  }
+  if(hash.indexOf('#hub-launch') === 0){
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+  }
+  window.__SDC_LOCKED__ = !unlocked;
+  if(!unlocked){ document.documentElement.className += ' locked'; }
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F2557'/%3E%3Cpath d='M16 46V30h8v16zM28 46V18h8v28zM40 46V24h8v22z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<!-- ================= 잠금 화면 ================= -->
+<div id="lock" class="lock" aria-label="비밀번호 잠금">
+  <div class="lock-bg" aria-hidden="true"></div>
+  <div class="lock-inner">
+    <div class="lock-card" id="lockCard">
+      <div class="lock-emblem" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="44" height="44"><rect x="2" y="2" width="44" height="44" rx="12" fill="#1E3A8A"/><path d="M11 35V22h6v13zM21 35V12h6v23zM31 35V17h6v18z" fill="#fff"/></svg>
+      </div>
+      <div class="lock-org">국가데이터처 · 통계데이터센터 (SDC)</div>
+      <h1 class="lock-title">SDC 통합 업무관리 플랫폼</h1>
+      <p class="lock-desc">업무·일정·성과·예산·자료를 한 곳에서 관리하는 통합 업무관리 화면입니다.<br>접근 비밀번호를 입력해 주세요.</p>
+      <form id="lockForm" autocomplete="off" novalidate>
+        <label class="lock-label" for="lockPw">비밀번호</label>
+        <div class="lock-row">
+          <input id="lockPw" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="••••" aria-label="비밀번호" autocomplete="off">
+          <button type="submit" class="btn primary lock-btn">확인</button>
+        </div>
+        <div id="lockErr" class="lock-err" role="alert"></div>
+      </form>
+      <div class="lock-foot">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+        피클 런처에서 열면 비밀번호 없이 자동으로 통과됩니다.
+      </div>
+    </div>
+    <div class="lock-copy">국가데이터처 국가데이터기획협력과 · 통계데이터센터 총괄</div>
+  </div>
+</div>
+
+<!-- ================= 앱 ================= -->
+<div id="app" class="app" aria-hidden="true">
+
+  <aside id="sidebar" class="sidebar" aria-label="주 메뉴">
+    <div class="sb-brand">
+      <div class="sb-logo" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="34" height="34"><rect x="1" y="1" width="38" height="38" rx="10" fill="rgba(255,255,255,.12)"/><path d="M10 29V19h5v10zM18 29V10h5v19zM26 29V15h5v14z" fill="#fff"/></svg>
+      </div>
+      <div class="sb-brand-txt">
+        <b>SDC 업무관리</b>
+        <span>국가데이터처 통계데이터센터</span>
+      </div>
+      <button id="sbClose" class="icon-btn sb-close" aria-label="메뉴 닫기">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <nav class="sb-nav" id="sbNav">
+      <div class="sb-sec">업무 관리</div>
+      <button class="sb-item" data-view="dash"><span class="sb-ic" data-ic="dash"></span><span class="sb-lb">종합 대시보드</span></button>
+      <button class="sb-item" data-view="fields"><span class="sb-ic" data-ic="layers"></span><span class="sb-lb">업무 분야 관리</span></button>
+      <button class="sb-item" data-view="tasks"><span class="sb-ic" data-ic="task"></span><span class="sb-lb">업무·일정 관리</span><span class="sb-badge" id="navAlertBadge" hidden></span></button>
+      <button class="sb-item" data-view="kpi"><span class="sb-ic" data-ic="target"></span><span class="sb-lb">성과관리</span></button>
+      <button class="sb-item" data-view="budget"><span class="sb-ic" data-ic="wallet"></span><span class="sb-lb">예산관리</span></button>
+      <button class="sb-item" data-view="docs"><span class="sb-ic" data-ic="folder"></span><span class="sb-lb">관련 자료 관리</span></button>
+      <div class="sb-sec">지원 · 시스템</div>
+      <button class="sb-item" data-view="ai"><span class="sb-ic" data-ic="spark"></span><span class="sb-lb">AI 업무지원</span><span class="sb-tag">AI</span></button>
+      <button class="sb-item" data-view="settings"><span class="sb-ic" data-ic="gear"></span><span class="sb-lb">백업·설정·안내</span></button>
+    </nav>
+
+    <div class="sb-foot">
+      <div class="sb-user">
+        <div class="sb-avatar" aria-hidden="true">윤</div>
+        <div class="sb-user-txt">
+          <b>윤기준 총괄사무관</b>
+          <span>국가데이터기획협력과</span>
+        </div>
+      </div>
+      <button id="sbSync" class="sb-sync" type="button" title="동기화 상태 · 설정으로 이동">
+        <span class="dot"></span><span id="sbSyncTxt">이 기기에만 저장</span>
+      </button>
+    </div>
+  </aside>
+  <div id="scrim" class="scrim" aria-hidden="true"></div>
+
+  <div class="main">
+    <header class="topbar" id="topbar">
+      <button id="menuBtn" class="icon-btn menu-btn" aria-label="메뉴 열기">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
+      </button>
+      <div class="tb-title" id="tbTitle">종합 대시보드</div>
+      <div class="tb-search" id="tbSearchWrap">
+        <span class="tb-search-ic" data-ic="search"></span>
+        <input id="globalSearch" type="search" placeholder="업무·사업·성과·예산·자료 통합검색" aria-label="통합검색" autocomplete="off">
+        <button id="searchClear" class="tb-search-clear" hidden aria-label="검색어 지우기">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <div id="searchPanel" class="search-panel" hidden></div>
+      </div>
+      <button id="quickAdd" class="btn primary tb-add">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+        <span>빠른 업무 등록</span>
+      </button>
+      <button id="syncChip" class="sync-chip" type="button" title="동기화 상태">
+        <span class="dot"></span><span id="syncChipTxt">이 기기에만 저장</span>
+      </button>
+    </header>
+
+    <main id="view" class="view" tabindex="-1"></main>
+  </div>
+
+  <nav id="tabbar" class="tabbar" aria-label="빠른 메뉴">
+    <button class="tab-item" data-view="dash"><span data-ic="dash"></span><b>대시보드</b></button>
+    <button class="tab-item" data-view="tasks"><span data-ic="task"></span><b>업무</b></button>
+    <button class="tab-item" data-view="kpi"><span data-ic="target"></span><b>성과</b></button>
+    <button class="tab-item" data-view="budget"><span data-ic="wallet"></span><b>예산</b></button>
+    <button class="tab-item" data-view="ai"><span data-ic="spark"></span><b>AI지원</b></button>
+  </nav>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/vendor/xlsx.full.min.js"></script>
+<script src="assets/seed.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/views.js"></script>
+<script src="assets/views2.js"></script>
+<script src="assets/ai.js"></script>
+<script src="assets/settings.js"></script>
+</body>
+</html>
