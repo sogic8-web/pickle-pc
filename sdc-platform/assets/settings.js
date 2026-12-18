@@ -332,13 +332,20 @@ async function handleExcelImport(file){
     var summary = counts.map(function(x){ return '• ' + labelMap[x.k] + ' ' + x.n + '건'; }).join('<br>');
     confirmModal({
       title:'엑셀 · CSV 가져오기 미리보기', submitLabel:'가져오기',
-      html:'<b>' + esc(file.name) + '</b> 파일에서 다음 데이터를 찾았습니다.<br><div style="margin:8px 0">' + summary + '</div>기존 항목 중 <b>ID가 같은 항목은 갱신</b>하고, 나머지는 <b>새로 추가</b>합니다. 분야·사업 이름이 목록에 없으면 새로 만들어 연결합니다.' + (parsed.detail.length ? '<div class="tiny muted" style="margin-top:8px">시트 판별: ' + esc(parsed.detail.join(' · ')) + '</div>' : ''),
+      html:'<b>' + esc(file.name) + '</b> 파일에서 다음 데이터를 찾았습니다.<br><div style="margin:8px 0">' + summary + '</div>기존 항목 중 <b>ID(또는 분야·사업명)가 같은 항목은 갱신</b>하고, 나머지는 <b>새로 추가</b>합니다. 분야·사업 이름이 목록에 없으면 새로 만들어 연결합니다.' + (parsed.detail.length ? '<div class="tiny muted" style="margin-top:8px">시트 판별: ' + esc(parsed.detail.join(' · ')) + '</div>' : ''),
       onConfirm: function(){
         var added = 0, updated = 0;
         ['fields', 'projects', 'tasks', 'kpis', 'budgets', 'docs', 'directives', 'schedules', 'budgetTimeline'].forEach(function(cn){
           (plan[cn] || []).forEach(function(rec){
             var exist = col(cn).find(function(x){ return x.id === rec.id; });
-            if(exist){ if(cn === 'budgets'){ rec.monthly = exist.monthly || {}; rec.plan = exist.plan || {}; } Object.assign(exist, rec); updated++; }
+            /* 업무분야·사업은 내보낸 표에 ID 열이 없으므로 같은 이름이 이미 있으면 새로 만들지 않고 갱신한다 */
+            if(!exist && (cn === 'fields' || cn === 'projects')) exist = col(cn).find(function(x){ return x.name === rec.name; });
+            if(exist){
+              if(cn === 'fields'){ delete rec.order; rec.id = exist.id; }
+              if(cn === 'projects'){ rec.milestones = exist.milestones || rec.milestones || []; rec.id = exist.id; }
+              if(cn === 'budgets'){ rec.monthly = exist.monthly || {}; rec.plan = exist.plan || {}; }
+              Object.assign(exist, rec); updated++;
+            }
             else { DB[cn].push(rec); added++; }
           });
         });
