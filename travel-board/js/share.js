@@ -92,6 +92,151 @@ async function shareTransformBytes(bytes, ctorName){
   var ab = await new Response(stream).arrayBuffer();
   return new Uint8Array(ab);
 }
+
+/* ------------------------------ 순수 JS deflate-raw 디코더 (RFC 1951) ------------------------------ */
+/* 카카오톡 인앱 브라우저 등 DecompressionStream('deflate-raw')을 지원하지 않는 WebView에서도
+   '1...' 압축 공유 링크를 열 수 있도록, stored(0)·fixed Huffman(1)·dynamic Huffman(2) 블록을
+   모두 지원하는 표준 inflateRaw를 외부 의존 없이 내장합니다. */
+var SHARE_INFLATE_LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+var SHARE_INFLATE_LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+var SHARE_INFLATE_DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+var SHARE_INFLATE_DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+var SHARE_INFLATE_CL_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+function shareInflateHuffman(lengths, count){
+  var counts = new Uint16Array(16), offs = new Uint16Array(16), symbols = new Uint16Array(count);
+  for(var i = 0; i < count; i++) counts[lengths[i]]++;
+  counts[0] = 0;
+  var sum = 0;
+  for(var b = 1; b < 16; b++){ offs[b] = sum; sum += counts[b]; }
+  for(var j = 0; j < count; j++){
+    if(lengths[j]) symbols[offs[lengths[j]]++] = j;
+  }
+  return { counts:counts, symbols:symbols };
+}
+function shareInflateDecode(h, readBits){
+  var code = 0, first = 0, index = 0;
+  for(var len = 1; len <= 15; len++){
+    code |= readBits(1);
+    var cnt = h.counts[len];
+    if(code - first < cnt) return h.symbols[index + (code - first)];
+    index += cnt;
+    first = (first + cnt) << 1;
+    code <<= 1;
+  }
+  throw new Error('압축 데이터가 손상되었습니다.');
+}
+function shareInflateRaw(input){
+  if(!(input instanceof Uint8Array)) input = new Uint8Array(input || []);
+  var inLen = input.length, pos = 0, bitBuf = 0, bitCnt = 0;
+  function readBits(n){
+    while(bitCnt < n){
+      if(pos >= inLen) throw new Error('압축 데이터가 잘렸습니다.');
+      bitBuf |= input[pos++] << bitCnt;
+      bitCnt += 8;
+    }
+    var v = bitBuf & ((1 << n) - 1);
+    bitBuf >>>= n; bitCnt -= n;
+    return v;
+  }
+  var MAX_OUT = 64 * 1024 * 1024;
+  var out = new Uint8Array(Math.max(1024, inLen * 2));
+  var outLen = 0;
+  function ensure(extra){
+    if(outLen + extra <= out.length) return;
+    if(outLen + extra > MAX_OUT) throw new Error('공유 데이터가 너무 큽니다.');
+    var cap = out.length;
+    while(cap < outLen + extra) cap *= 2;
+    var next = new Uint8Array(cap);
+    next.set(out.subarray(0, outLen));
+    out = next;
+  }
+  function putByte(b){ ensure(1); out[outLen++] = b & 255; }
+  var fixedLit = null, fixedDist = null;
+  function fixedTables(){
+    if(fixedLit) return;
+    var ll = new Uint8Array(288), i = 0;
+    for(; i < 144; i++) ll[i] = 8;
+    for(; i < 256; i++) ll[i] = 9;
+    for(; i < 280; i++) ll[i] = 7;
+    for(; i < 288; i++) ll[i] = 8;
+    fixedLit = shareInflateHuffman(ll, 288);
+    var dl = new Uint8Array(32);
+    for(var j = 0; j < 32; j++) dl[j] = 5;
+    fixedDist = shareInflateHuffman(dl, 32);
+  }
+  function inflateBlock(lit, dist){
+    for(;;){
+      var sym = shareInflateDecode(lit, readBits);
+      if(sym < 256){ putByte(sym); continue; }
+      if(sym === 256) return;
+      var li = sym - 257;
+      if(li >= 29) throw new Error('압축 데이터가 손상되었습니다.');
+      var len = SHARE_INFLATE_LEN_BASE[li] + (SHARE_INFLATE_LEN_EXTRA[li] ? readBits(SHARE_INFLATE_LEN_EXTRA[li]) : 0);
+      var dsym = shareInflateDecode(dist, readBits);
+      if(dsym >= 30) throw new Error('압축 데이터가 손상되었습니다.');
+      var d = SHARE_INFLATE_DIST_BASE[dsym] + (SHARE_INFLATE_DIST_EXTRA[dsym] ? readBits(SHARE_INFLATE_DIST_EXTRA[dsym]) : 0);
+      if(d > outLen) throw new Error('압축 데이터가 손상되었습니다.');
+      ensure(len);
+      for(var k = 0; k < len; k++){ out[outLen] = out[outLen - d]; outLen++; }
+    }
+  }
+  var last = 0;
+  while(!last){
+    last = readBits(1);
+    var type = readBits(2);
+    if(type === 0){
+      /* stored 블록: 남은 비트를 버리고 다음 바이트 경계로 정렬 */
+      bitBuf = 0; bitCnt = 0;
+      if(pos + 4 > inLen) throw new Error('압축 데이터가 잘렸습니다.');
+      var slen = input[pos] | (input[pos + 1] << 8);
+      var nlen = input[pos + 2] | (input[pos + 3] << 8);
+      pos += 4;
+      if((slen ^ 0xffff) !== nlen) throw new Error('압축 데이터가 손상되었습니다.');
+      if(pos + slen > inLen) throw new Error('압축 데이터가 잘렸습니다.');
+      ensure(slen);
+      out.set(input.subarray(pos, pos + slen), outLen);
+      outLen += slen; pos += slen;
+    } else if(type === 1){
+      fixedTables();
+      inflateBlock(fixedLit, fixedDist);
+    } else if(type === 2){
+      var hlit = readBits(5) + 257;
+      var hdist = readBits(5) + 1;
+      var hclen = readBits(4) + 4;
+      if(hlit > 286 || hdist > 30) throw new Error('압축 데이터가 손상되었습니다.');
+      var clLens = new Uint8Array(19);
+      for(var ci = 0; ci < hclen; ci++) clLens[SHARE_INFLATE_CL_ORDER[ci]] = readBits(3);
+      var clh = shareInflateHuffman(clLens, 19);
+      var total = hlit + hdist;
+      var lens = new Uint8Array(total);
+      var idx = 0;
+      while(idx < total){
+        var s = shareInflateDecode(clh, readBits);
+        if(s < 16){ lens[idx++] = s; continue; }
+        var rep = 0, val = 0;
+        if(s === 16){
+          if(idx === 0) throw new Error('압축 데이터가 손상되었습니다.');
+          val = lens[idx - 1]; rep = 3 + readBits(2);
+        } else if(s === 17){
+          rep = 3 + readBits(3);
+        } else if(s === 18){
+          rep = 11 + readBits(7);
+        } else {
+          throw new Error('압축 데이터가 손상되었습니다.');
+        }
+        if(idx + rep > total) throw new Error('압축 데이터가 손상되었습니다.');
+        while(rep-- > 0) lens[idx++] = val;
+      }
+      var lit = shareInflateHuffman(lens.subarray(0, hlit), hlit);
+      var dist = shareInflateHuffman(lens.subarray(hlit, total), hdist);
+      inflateBlock(lit, dist);
+    } else {
+      throw new Error('압축 데이터가 손상되었습니다.');
+    }
+  }
+  return out.subarray(0, outLen);
+}
+
 async function encodeSharePayload(obj){
   var json = JSON.stringify(obj);
   var bytes = shareUtf8Encode(json);
@@ -110,7 +255,11 @@ async function decodeSharePayload(token){
   if(flag === '1'){
     var out = null;
     try{ out = await shareTransformBytes(bytes, 'DecompressionStream'); }catch(e){ out = null; }
-    if(!out) throw new Error('이 브라우저에서는 압축된 공유 링크를 열 수 없습니다. 최신 브라우저에서 다시 열어 주세요.');
+    if(!out){
+      /* DecompressionStream 미지원(카톡 인앱 브라우저 등) 또는 실패 시 순수 JS inflateRaw로 복원 */
+      try{ out = shareInflateRaw(bytes); }
+      catch(e){ throw new Error('공유 링크를 읽지 못했습니다. 링크가 잘렸거나 손상되었습니다.'); }
+    }
     bytes = out;
   }
   var data = null;
@@ -349,7 +498,7 @@ function shareResultHtml(trip, m){
       return '<div class="share-result"><h4>📄 사진 포함 일정표 파일 <span class="badge green">사진 ' + included + '장 포함</span></h4>' +
         '<div class="share-file-card"><span class="sf-ico" aria-hidden="true">📄</span><span class="grow"><b>' + esc(m.htmlName) + '</b><small>첨부 사진 ' + included + '/' + total + '장 · 약 ' + fmtSize(m.htmlSize || 0) + ' · 읽기 전용 HTML' + (m.htmlMissing ? ' · 찾지 못한 사진 ' + m.htmlMissing + '장 제외' : '') + '</small></span></div>' +
         '<div class="share-actions">' +
-          '<button class="btn primary sm" type="button" data-act="share-html-native">📱 파일로 바로 공유</button>' +
+          '<button class="btn share-cta" type="button" data-act="share-html-native">💬 일정표 파일 카톡·앱으로 공유</button>' +
           '<button class="btn ghost sm" type="button" data-act="share-html-save">⬇️ 일정표 파일(.html) 저장</button>' +
         '</div>' +
         '<div class="share-tip">받은 사람은 앱 설치 없이 브라우저에서 바로 열 수 있어요. 사진은 파일 안에만 담겨 있으며 서버로 전송되지 않습니다.</div>' +
@@ -369,8 +518,8 @@ function shareResultHtml(trip, m){
   if(m.linkState === 'err') body += '<div class="ai-status err">⚠️ <div class="grow">' + esc(m.linkErr || '링크를 만들지 못했습니다.') + '</div></div>';
   body += '<div class="share-link-row"><input type="text" id="shLinkInput" readonly value="' + esc(m.link || '') + '" placeholder="' + (m.linkState === 'busy' ? '링크 만드는 중…' : '공유 링크') + '" aria-label="공유 링크"></div>' + longNote +
     '<div class="share-actions">' +
-      '<button class="btn primary sm" type="button" data-act="share-copy-link"' + (m.linkState === 'busy' ? ' disabled' : '') + '>🔗 공유 링크 복사</button>' +
-      '<button class="btn ghost sm" type="button" data-act="share-native"' + (m.linkState === 'busy' ? ' disabled' : '') + '>📱 바로 공유</button>' +
+      '<button class="btn share-cta" type="button" data-act="share-native"' + (m.linkState === 'busy' ? ' disabled' : '') + '>💬 카카오톡·앱으로 바로 공유</button>' +
+      '<button class="btn ghost sm" type="button" data-act="share-copy-link"' + (m.linkState === 'busy' ? ' disabled' : '') + '>🔗 링크 복사</button>' +
     '</div>' +
     '<div class="share-tip">링크를 받은 사람은 앱 설치·로그인 없이 브라우저에서 읽기 전용으로 볼 수 있어요. 내 여행보드 데이터는 바뀌지 않습니다.</div></div>';
   return body;
@@ -378,8 +527,8 @@ function shareResultHtml(trip, m){
 function shareTextBoxHtml(trip){
   return '<div class="share-text-box"><h4 style="font-size:13px;margin-bottom:7px">💬 카톡용 텍스트</h4>' +
     '<div class="share-actions" style="margin-top:0">' +
-      '<button class="btn soft sm" type="button" data-act="share-text-copy">📋 카톡용 텍스트 복사</button>' +
-      '<button class="btn ghost sm" type="button" data-act="share-text-native">📱 텍스트 공유</button>' +
+      '<button class="btn share-cta-soft" type="button" data-act="share-text-native">💬 텍스트 카톡·앱으로 공유</button>' +
+      '<button class="btn ghost sm" type="button" data-act="share-text-copy">📋 텍스트 복사</button>' +
     '</div>' +
     '<pre class="share-text-preview" id="shTextPreview">' + esc(buildShareText(trip)) + '</pre></div>';
 }
