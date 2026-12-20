@@ -726,6 +726,15 @@ table.tbl tfoot td .cd{color:var(--muted2)}
   .auto-strip .as-clock{font-size:10.5px;padding:3px 6px}
 }
 
+/* ---------- 🤖 Gemini AI 종목 선정 보조 ---------- */
+.chip.gem{background:rgba(120,160,255,.14);color:#d7e6ff}
+.chip.gem.on{background:rgba(33,200,119,.14);color:#c8f5dc}
+.gem-badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:900;padding:2px 8px;border-radius:999px;background:rgba(120,160,255,.14);border:1px solid rgba(120,160,255,.34);color:#d7e6ff;white-space:nowrap;vertical-align:middle}
+.gem-badge.on{background:rgba(33,200,119,.12);border-color:rgba(33,200,119,.36);color:#c8f5dc}
+.pk-why .gem-mini{margin-right:3px}
+.pr-gem{color:#b9d2ff;opacity:1}
+@media(max-width:640px){ .gem-badge{font-size:10px;padding:2px 6px} }
+
 /* ================= ☁️ 클라우드 중계 ================= */
 .cl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-top:10px}
 .cl-kv{background:#0a1322;border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
@@ -1243,6 +1252,40 @@ python trader.py --serve</div>
         </div>
 
         <div class="stack">
+          <div class="card" id="geminiCard">
+            <div class="card-h">
+              <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg> 🤖 Gemini AI 종목 선정 보조</h2>
+              <span class="chip" id="gemChip">미설정</span>
+            </div>
+            <div class="card-b">
+              <div class="sync-state" id="gemStateRow"><span class="dot" id="gemStateDot"></span><span id="gemStateText">Gemini API 키를 넣으면 10분 재선정 때 보조 판단을 받습니다</span></div>
+              <div class="switch-row" style="margin-top:12px">
+                <div><div class="t">보조 종목 선정 사용</div><div class="s">10분마다(장세 급변·다시 선정 때) 상위 12개 후보를 Gemini가 한 번 더 걸러 과열·위험 종목을 제외하고 한 줄 근거를 답니다. 손절·익절·주문 타이밍은 기존 내장 알고리즘이 그대로 처리합니다.</div></div>
+                <button class="switch on" id="swGem" role="switch" aria-checked="true" aria-label="Gemini 보조 종목 선정 사용"></button>
+              </div>
+              <div class="field full" style="margin-top:12px">
+                <label for="inpGemKey">Gemini API 키 <span class="opt">무료 · aistudio.google.com/apikey</span></label>
+                <div class="input-wrap">
+                  <input id="inpGemKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+                  <button class="eye" id="btnGemEye" type="button" aria-label="Gemini API 키 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                </div>
+                <div class="help">키는 이 기기(localStorage)와 비공개 저장소 <b>shared/api-keys.json</b>에만 저장됩니다. 공개 저장소·동기화 기록에는 올리지 않습니다. GitHub 토큰이 연결돼 있으면 저장소의 Gemini 키를 자동으로 불러오고, 새로 저장할 때 다른 키(groq·openai·genesis 등)는 덮어쓰지 않고 병합합니다.</div>
+              </div>
+              <div class="field full" style="margin-top:10px">
+                <label for="inpGemModel">모델 <span class="opt">비워두면 자동 · 기본 gemini-4-hydrogen</span></label>
+                <div class="input-wrap"><input id="inpGemModel" type="text" autocomplete="off" spellcheck="false" placeholder="비워두면 자동 (gemini-4-hydrogen)"></div>
+                <div class="help">503·404·타임아웃이면 gemini-4-neon · gemini-flash-latest · gemini-3.8-flash 등 사용 가능한 모델로 자동 재시도합니다. 성공한 모델은 자동 저장됩니다.</div>
+              </div>
+              <div id="gemMsg" style="display:none;margin-top:10px"></div>
+              <div class="btn-row" style="margin-top:12px">
+                <button class="btn primary" id="btnGemTest" style="flex:1 1 130px">연결 테스트</button>
+                <button class="btn" id="btnGemSave">키 저장</button>
+                <button class="btn ghost" id="btnGemClear" disabled>키 지우기</button>
+              </div>
+              <div class="kv" style="margin-top:10px"><span class="l">마지막 Gemini 보조</span><span class="v" id="gemLast" style="max-width:66%;white-space:normal;font-weight:700">아직</span></div>
+              <div class="notice info" style="margin-top:10px"><div><b>안전</b> — Gemini는 종목 선정 단계의 보조 참모로만 씁니다. 응답이 느리거나 한도(429)·혼잡(503)으로 실패하면 즉시 기존 자체 점수(<b>aiSelect</b>)로 선정하고 피드에 한 줄만 남긴 뒤 매매를 계속합니다. 손절·익절·트레일링·주문 타이밍은 0.001초 내장 알고리즘이 그대로 담당합니다.</div></div>
+            </div>
+          </div>
           <div class="card">
             <div class="card-h">
               <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg> AI 전략 · 리스크</h2>
@@ -2179,7 +2222,7 @@ python trader.py --serve</div>
       renderDesk('live');
       if (S.bridge.available || isCloudMode()) { refreshStatus(); startLivePoll(); } else { stopLivePoll(); }
     } else stopLivePoll();
-    if (name === 'settings') { fillSettingsForm(); renderScreenTable(); renderBridgePanel(); renderSyncUI(); renderLockUI(); }
+    if (name === 'settings') { fillSettingsForm(); renderScreenTable(); renderBridgePanel(); renderSyncUI(); renderLockUI(); gemRenderUI(); gemAutoPull(true); }
     saveSettings();
   }
 
@@ -2511,7 +2554,12 @@ python trader.py --serve</div>
     var key = acc.simSpeed === 'simday' ? (acc.dayKey || dateKey()) : dateKey();
     var sel2 = aiSelect(prof || autoScanProfile(acc), s, key, {});
     sel2.source = 'local';
-    return applyAutoSelection(acc, sel2, reason, s);
+    /* 🤖 Gemini 보조가 켜져 있으면 자체 선정은 조용히 먼저 반영해 두고(매매 지연 0),
+       Gemini가 상위 후보를 한 번 더 검토한 결과를 받으면 그때 교체한다. 실패·한도 초과면 위 자체 선정 그대로 + 피드 한 줄. */
+    var useGem = gemActive();
+    var applied = applyAutoSelection(acc, sel2, reason, s, useGem);
+    if (applied && useGem) geminiKick(acc, applied, s, key, applied.profile || prof || autoScanProfile(acc), reason);
+    return applied;
   }
   function autoRescan(acc, reason, snap) {
     var prof = autoScanProfile(acc);
@@ -2533,7 +2581,9 @@ python trader.py --serve</div>
           }),
           source: 'bridge'
         };
-        return applyAutoSelection(acc, sel, reason, snap);
+        var applied = applyAutoSelection(acc, sel, reason, snap);
+        if (applied && gemActive()) geminiKick(acc, applied, snap, key, prof, reason);
+        return applied;
       }).catch(function () { return autoRescanLocal(acc, reason, snap, prof); });
     }
     return autoRescanLocal(acc, reason, snap, prof);
@@ -3352,7 +3402,9 @@ python trader.py --serve</div>
     });
     var selNew = ensureSelection(acc, { force: true });
     /* 새 장의 선정도 자동 재선정 회차로 기록해 둔다(피드에는 아래 장 시작 줄이 대신 남는다). */
-    if (selNew) applyAutoSelection(acc, selNew, 'day', marketSnapshot(acc), true);
+    var snapDay = selNew ? marketSnapshot(acc) : null;
+    if (selNew) applyAutoSelection(acc, selNew, 'day', snapDay, true);
+    if (selNew && gemActive()) geminiKick(acc, selNew, snapDay, selNew.dayKey, selNew.profile || acc.profile, 'day');
     pushFeed(acc, 'scan', '', '', '', (acc.simSpeed === 'simday' ? '가상 ' + acc.simNo + '일차 장 시작' : shortDate(acc.dayKey) + ' 장 시작') +
       ' — 전체 시장 재스캔 · ' + selNew.regimeText + ' 기준 AI ' + selNew.picks.length + '종목 선정 (' +
       selNew.picks.slice(0, 5).map(function (x) { return x.name; }).join('·') + (selNew.picks.length > 5 ? ' 외' : '') + ')');
@@ -3742,7 +3794,7 @@ python trader.py --serve</div>
     h += '  <div class="stack">';
     h += '    <div class="card feed-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 1 4 4v1a5 5 0 0 1 3 4.6V15l2 3H3l2-3v-3.4A5 5 0 0 1 8 7V6a4 4 0 0 1 4-4z"/><path d="M10 21h4"/></svg> AI 매매 판단 피드</h2><span class="feed-head-live" id="' + m + '-feedLive" style="display:none"><span class="dot run"></span> LIVE</span></div>';
     h += '      <div class="card-b"><ul class="feed" id="' + m + '-feed"><li class="feed-empty" id="' + m + '-feedEmpty">AI가 대기 중입니다.<br>' + (live ? '계좌를 연결하고 시작을 누르면 실주문 판단이 기록됩니다.' : '투자금액을 확인하고 <b>AI 자동매매 시작</b>을 누르면 왜 샀는지·왜 팔았는지 한 줄씩 쌓입니다.') + '</li></ul></div></div>';
-    h += '    <div class="card pick-card"><div class="card-h"><h2>🔍 AI 오늘의 선정 종목 <span class="chip ok" id="' + m + '-pickCount">—</span></h2>' +
+    h += '    <div class="card pick-card"><div class="card-h"><h2>🔍 AI 오늘의 선정 종목 <span class="chip ok" id="' + m + '-pickCount">—</span><span class="chip gem" id="' + m + '-pickGem">🤖 Gemini 보조</span></h2>' +
       '<span class="auto-badge" id="' + m + '-pickAutoBadge" title="자동매매가 돌면 AI가 장중에 직접 다시 선정합니다"><span class="d"></span><span>🤖 자동 재선정 · <b id="' + m + '-pickAutoCad">10분</b></span></span>' +
       '<button class="btn sm ghost" id="' + m + '-pickRefresh" type="button">↻ 다시 선정</button></div>' +
       '<div class="card-b"><div class="pick-regime" id="' + m + '-pickRegime"></div>' +
@@ -4224,17 +4276,26 @@ python trader.py --serve</div>
     var tradable = scanAcc.simSpeed === 'simday' ? true : !!mkt.trade;
     var cnt = $('#' + m + '-pickCount');
     if (cnt) { cnt.textContent = sel.picks.length + '종목'; cnt.className = 'chip ok'; cnt.title = sel.picks.length + '종목 선정 · 전체 ' + (sel.pool || MARKET.length) + '종목 스캔'; }
+    var gchip = $('#' + m + '-pickGem');
+    if (gchip) {
+      if (sel.gemini) { gchip.textContent = '🤖 Gemini 보조'; gchip.className = 'chip gem on'; gchip.title = 'Gemini가 상위 후보를 한 번 더 걸러 선정했습니다' + (sel.geminiModel ? ' (' + sel.geminiModel + ')' : ''); }
+      else { gchip.textContent = '🧮 자체 알고리즘'; gchip.className = 'chip neutral'; gchip.title = gemActive() ? 'Gemini 보조 응답이 없어 내장 알고리즘(aiScore·aiSelect) 결과로 자동 백업했습니다' : '내장 퀀트 알고리즘(aiScore·aiSelect) 선정 · 설정에서 Gemini 보조를 켤 수 있습니다'; }
+    }
     var reg = $('#' + m + '-pickRegime');
     if (reg) {
       var tone = sel.regime === 'risk_on' ? 'up' : sel.regime === 'risk_off' ? 'down' : 'flat';
       var whenTxt = sel.at ? ((sel.dayKey === dateKey() ? '오늘' : (sel.dayKey ? shortDate(sel.dayKey) : '')) + ' ' + timeOf(sel.at) + ' 선정') : '';
+      var gemTxt = sel.gemini ? (' · 🤖 Gemini ' + esc(sel.geminiModel || '보조')) : (gemActive() ? ' · 🧮 자체 알고리즘(자동 백업)' : '');
+      var exclTxt = (sel.gemini && sel.geminiExcluded && sel.geminiExcluded.length)
+        ? '<br><span class="pr-when pr-gem">🤖 Gemini 제외: ' + sel.geminiExcluded.slice(0, 4).map(function (x) { return esc(x.name) + '(' + esc(x.reason) + ')'; }).join(', ') + '</span>' : '';
       reg.innerHTML = '<div class="pr-head"><span class="pr-regime ' + tone + '">' + (sel.regime === 'risk_on' ? '📈' : sel.regime === 'risk_off' ? '📉' : '⚖️') + ' 오늘 장세 · ' +
-        esc(sel.regimeText) + '</span><span class="pick-sub">장세 따라 자동 교체</span></div><span class="pr-meta">시장 평균 ' + fmt2(sel.breadth) + '% · 상승 ' + (sel.adv || 0) + ' / 하락 ' + (sel.dec || 0) +
+        esc(sel.regimeText) + '</span><span class="pick-sub' + (sel.gemini ? ' gem' : '') + '">' + (sel.gemini ? '🤖 Gemini 보조' : '장세 따라 자동 교체') + '</span></div><span class="pr-meta">시장 평균 ' + fmt2(sel.breadth) + '% · 상승 ' + (sel.adv || 0) + ' / 하락 ' + (sel.dec || 0) +
         ' · 재무 통과 ' + (sel.passed || 0) + '/' + (sel.pool || MARKET.length) + (sel.source === 'bridge' ? ' · 브리지 실시간 스캔' : '') +
         (sel.themes && sel.themes.hot && sel.themes.hot.length ? '<br><span class="pr-when">오늘 수급 집중 섹터: ' + esc(sel.themes.hot.join(' · ')) + '</span>' : '') +
         '<br><span class="pr-when">' + (whenTxt || '선정 시각 확인 중') +
         (sel.auto ? ' · 🤖 자동 ' + (sel.autoNo || 1) + '회차' : '') +
-        (scanAcc.simSpeed === 'simday' ? ' · 가상 ' + (scanAcc.simNo || 1) + '일차' : '') + '</span></span>';
+        (scanAcc.simSpeed === 'simday' ? ' · 가상 ' + (scanAcc.simNo || 1) + '일차' : '') + gemTxt + '</span>' +
+        (sel.geminiNote ? '<br><span class="pr-when pr-gem">🤖 Gemini 장세 판단: ' + esc(sel.geminiNote) + '</span>' : '') + exclTxt + '</span>';
     }
     /* 🤖 자동 재선정 상태 — 남은 시간·최근 갱신 시각을 같이 보여 준다. */
     var badge = $('#' + m + '-pickAutoBadge');
@@ -4286,19 +4347,22 @@ python trader.py --serve</div>
       list.innerHTML = sel.picks.map(function (p, i) {
         var held = accHoldsCode(scanAcc, p.code);
         var chg = isFinite(p.dayChg) ? p.dayChg : 0;
+        var localWhy = (p.reasons || []).join(' · ');
+        var whyHtml = p.aiReason ? ('<span class="gem-mini">🤖</span>' + esc(p.aiReason)) : esc(localWhy);
         return '<div class="pick-item' + (held ? ' held' : '') + '">' +
           '<span class="pk-rank">' + (i + 1) + '</span>' +
           '<div class="pk-main"><div class="pk-top"><b>' + esc(p.name) + '</b><span class="cd">' + p.code + '</span>' +
           (held ? '<span class="chip up">보유</span>' : '') + '</div>' +
-          '<div class="pk-why">' + esc((p.reasons || []).join(' · ')) + '</div>' +
+          '<div class="pk-why"' + (localWhy ? ' title="알고리즘 근거: ' + esc(localWhy) + '"' : '') + '>' + whyHtml + '</div>' +
           '<div class="pk-meta">' + esc(p.sector) + ' · ' + (p.price ? fmt(p.price) + '원' : '—') +
-          ' <b class="' + signCls(chg) + '">' + pct(chg) + '</b></div></div>' +
+          ' <b class="' + signCls(chg) + '">' + pct(chg) + '</b>' + (p.aiReason && localWhy ? ' · ' + esc(localWhy) : '') + '</div></div>' +
           '<span class="pk-score"><b>' + fmt2(p.score) + '</b><span>점</span></span>' +
           '</div>';
       }).join('');
     }
     var foot = $('#' + m + '-pickFoot');
-    if (foot) foot.textContent = '🛡️ 안전형은 추세·저변동·재무 우량주, 🔥 위험형은 거래량 급증·모멘텀·강세 섹터를 골라 두 전략이 서로 다른 종목을 담습니다. 장 시작과 장중 ' + cadWord + ' 전체 ' + (sel.pool || MARKET.length) + '종목을 다시 스캔하고, 선정에서 빠진 보유 종목도 계속 익절·손절로 관리합니다.';
+    if (foot) foot.textContent = '🛡️ 안전형은 추세·저변동·재무 우량주, 🔥 위험형은 거래량 급증·모멘텀·강세 섹터를 골라 두 전략이 서로 다른 종목을 담습니다. 장 시작과 장중 ' + cadWord + ' 전체 ' + (sel.pool || MARKET.length) + '종목을 다시 스캔하고, 선정에서 빠진 보유 종목도 계속 익절·손절로 관리합니다.' +
+      (gemActive() ? ' 🤖 Gemini 보조가 켜져 있어 재선정 때 상위 12개 후보를 한 번 더 검토합니다(응답이 없으면 자체 알고리즘으로 자동 백업).' : '');
   }
 
   /* ---------------- 차트 ---------------- */
@@ -6209,6 +6273,8 @@ python trader.py --serve</div>
        KIS 초당 2회 제한(500ms 큐)에 걸리지 않아 실주문 루프가 밀리지 않는다. */
     autoScanStep(acc, 'live', { running: true });
     var sel = ensureSelection(acc);
+    /* 장이 바뀌어 새로 계산된 선정(또는 저장된 옛 선정)에도 Gemini 보조를 한 번 태운다 — 이미 본 선정은 gemTried로 건너뛴다. */
+    if (sel && E.phase === 'running' && gemActive() && !sel.gemini && !sel.gemTried) geminiKick(acc, sel, marketSnapshot(acc), sel.dayKey, E.profile, 'period');
     E.selection = acc.selection;
     E.autoScan = acc.autoScan || E.autoScan;
     var codes = sel ? sel.picks.map(function (p) { return p.code; }) : [];
@@ -7904,6 +7970,7 @@ python trader.py --serve</div>
       sync.busy = false;
       saveSyncMeta();
       try { localStorage.setItem(SYNC_TOKEN_KEY, tok); } catch (e) {}
+      gemAutoPull(true);
       sync.status = sync.dirty ? 'pending' : 'ready';
       renderSyncUI();
       toast('🔗 GitHub 저장소를 연결했습니다 — 폰·태블릿 동기화 준비 완료');
@@ -8223,6 +8290,604 @@ python trader.py --serve</div>
     scheduleLockExpiry();
   }
 
+  /* =========================================================
+     🤖 Gemini AI 보조 종목 선정 (무료 API · 선택)
+     - 손절·익절·트레일링·주문 타이밍은 지금처럼 내장 퀀트(aiScore/aiSelect)가 그대로 담당한다.
+     - 10분 재선정(또는 수동 재선정·장세 급변) 때만 상위 12개 후보와 장세 요약을 Gemini에 보내
+       과열·위험 종목을 거르게 하고, 성향에 맞는 최종 선정 종목·한 줄 근거를 받아 반영한다.
+     - 키가 없거나 503·429·404·타임아웃이면 즉시 기존 aiSelect 결과로 백업한다(매매는 멈추지 않음).
+     - Gemini 키는 이 기기 localStorage와 비공개 저장소 pickle-workspace/shared/api-keys.json에만 저장한다.
+       공개 저장소·auto-trader/state.json에는 절대 넣지 않는다.
+     ========================================================= */
+  var LS_GEM = 'kisTrader.gemini.v1';
+  var GEM_KEYS_PATH = 'shared/api-keys.json';
+  var GEMINI_DEFAULT = 'gemini-4-hydrogen';
+  var GEMINI_CANDIDATES = ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-flash-latest', 'gemini-3.8-flash'];
+  var GEMINI_RETRY_STATUS = [404, 204, 500, 502, 503, 504];
+  var GEM_CANDS = 12;              /* Gemini에 보여 주는 상위 후보 수 (6~8종목 + 예비 후보) */
+  var gem = {
+    on: true, key: '', model: '',
+    keysMeta: { updatedAt: '', pending: {}, deleted: {} },
+    lastOk: 0, lastModel: '', lastError: '', lastErrAt: 0, lastAt: 0, lastFallbackAt: 0, lastNote: '',
+    testing: false, busyN: 0, _inflight: {}
+  };
+
+  function loadGem() {
+    var d = readJSON(LS_GEM);
+    if (!d || typeof d !== 'object') return;
+    gem.on = typeof d.on === 'boolean' ? d.on : true;
+    gem.key = typeof d.key === 'string' ? d.key.trim() : '';
+    gem.model = typeof d.model === 'string' ? d.model.trim() : '';
+    gem.lastOk = Number(d.lastOk) || 0;
+    gem.lastModel = typeof d.lastModel === 'string' ? d.lastModel : '';
+    gem.lastError = typeof d.lastError === 'string' ? d.lastError : '';
+    gem.lastErrAt = Number(d.lastErrAt) || 0;
+    gem.lastAt = Number(d.lastAt) || 0;
+    gem.lastFallbackAt = Number(d.lastFallbackAt) || 0;
+    gem.lastNote = typeof d.lastNote === 'string' ? d.lastNote : '';
+    if (d.keysMeta && typeof d.keysMeta === 'object') {
+      gem.keysMeta = { updatedAt: String(d.keysMeta.updatedAt || ''), pending: d.keysMeta.pending || {}, deleted: d.keysMeta.deleted || {} };
+    }
+  }
+  function saveGemMeta() {
+    writeJSON(LS_GEM, {
+      on: !!gem.on, key: gem.key || '', model: gem.model || '', updatedAt: Date.now(),
+      lastOk: gem.lastOk || 0, lastModel: gem.lastModel || '', lastError: gem.lastError || '', lastErrAt: gem.lastErrAt || 0,
+      lastAt: gem.lastAt || 0, lastFallbackAt: gem.lastFallbackAt || 0, lastNote: gem.lastNote || '', keysMeta: gem.keysMeta
+    });
+  }
+  function gemActive() { return !!(gem.on && String(gem.key || '').trim()); }
+
+  /* ---- 비공개 저장소 shared/api-keys.json (Base64 · 병합 저장 · 다른 키 보존) ---- */
+  function gemGhToken() {
+    if (sync.token) return sync.token;
+    if (sync.optOut) return '';
+    try { return localStorage.getItem(SYNC_TOKEN_KEY) || ''; } catch (e) { return ''; }
+  }
+  function gemKeysUrl() { return 'https://api.github.com/repos/' + syncRepoName() + '/contents/' + GEM_KEYS_PATH; }
+  function gemGhErr(status) {
+    if (status === 401) return 'GitHub 토큰이 올바르지 않거나 만료되었습니다';
+    if (403 === status) return 'GitHub 토큰 권한이 부족합니다 (repo · Contents 권한 필요)';
+    if (status === 404) return '비공개 저장소(pickle-workspace)나 shared/api-keys.json을 찾을 수 없습니다';
+    if (status === 409 || status === 422) return '다른 기기가 먼저 저장했습니다 · 다시 시도해 주세요';
+    return 'GitHub 응답 오류 (HTTP ' + status + ')';
+  }
+  function gemGhPull() {
+    var tok = gemGhToken();
+    if (!tok) return Promise.resolve({ noToken: true, status: 0 });
+    return fetch(gemKeysUrl() + '?ref=main', { headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + tok }, cache: 'no-store' })
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          var body = null; try { body = JSON.parse(txt); } catch (e) { body = null; }
+          if (res.status === 404) return { status: 404, noFile: true };
+          if (!res.ok) return { status: res.status, error: gemGhErr(res.status) };
+          var file = null; try { file = JSON.parse(b64dec((body && body.content) || '')); } catch (e) { file = null; }
+          return { status: res.status, sha: (body && body.sha) || '', file: (file && typeof file === 'object') ? file : null, body: body };
+        });
+      }, function () { return { status: 0, error: '인터넷 연결을 확인해 주세요' }; });
+  }
+  function gemKeysDecode(file) {
+    if (!file || typeof file !== 'object' || !file.keys) return {};
+    var enc = String(file.encoded || '').toLowerCase() === 'base64';
+    var out = {};
+    Object.keys(file.keys).forEach(function (n) {
+      var v = String(file.keys[n] || '').trim();
+      if (!v) { out[n] = ''; return; }
+      if (enc) { try { out[n] = b64dec(v).trim(); } catch (e) { out[n] = ''; } }
+      else out[n] = v;
+    });
+    return out;
+  }
+  /* 저장소의 shared/api-keys.json에서 gemini 키를 자동으로 불러와 채운다 — 다른 키는 건드리지 않는다. */
+  function gemAutoPull(silent) {
+    if (!gemGhToken()) return Promise.resolve({ loaded: false, noToken: true });
+    return gemGhPull().then(function (r) {
+      if (!r || r.error) { return { loaded: false, error: (r && r.error) || '실패' }; }
+      if (r.noFile || !r.file) return { loaded: false };
+      var keys = gemKeysDecode(r.file);
+      var rk = String(keys.gemini || '').trim();
+      if (!rk) return { loaded: false, empty: true };
+      var meta = gem.keysMeta || {};
+      if ((meta.deleted || {}).gemini || ((meta.pending || {}).gemini && gem.key)) return { loaded: false, kept: true };
+      var remoteNewer = !meta.updatedAt || String(r.file.updatedAt || '') > String(meta.updatedAt || '');
+      if (!gem.key || remoteNewer) {
+        if (gem.key !== rk) {
+          gem.key = rk;
+          gem.keysMeta.updatedAt = String(r.file.updatedAt || '');
+          saveGemMeta(); gemRenderUI();
+          if (!silent) toast('저장소에서 Gemini API 키를 불러왔습니다');
+          return { loaded: true };
+        }
+      }
+      return { loaded: false };
+    }).catch(function (e) { return { loaded: false, error: String((e && e.message) || e) }; });
+  }
+  /* 새 Gemini 키를 기존 shared/api-keys.json(groq·openai·genesis 등)에 병합 저장한다 — 다른 키는 덮어쓰지 않는다. */
+  function gemSyncPush() {
+    var tok = gemGhToken();
+    var key = String(gem.key || '').trim();
+    if (!tok) return Promise.resolve({ pushed: false, noToken: true });
+    var deleted = !!(gem.keysMeta.deleted || {}).gemini;
+    if (!key && !deleted) return Promise.resolve({ pushed: false, empty: true });
+    return gemGhPull().then(function (r) {
+      if (r && r.error) throw new Error(r.error);
+      var raw = (r && r.file) ? r.file : {};
+      var payload = Object.assign({}, raw, { version: raw.version || 1, encoded: 'base64', updatedAt: new Date().toISOString(), keys: Object.assign({}, raw.keys || {}) });
+      if (String(raw.encoded || '').toLowerCase() !== 'base64') {
+        Object.keys(payload.keys).forEach(function (n) { var v = String(payload.keys[n] || '').trim(); if (v) payload.keys[n] = b64enc(v); });
+      }
+      /* 이번에 고친 gemini 칸만 바꾼다. 다른 앱의 키와 다른 필드는 원본 그대로 둔다. */
+      if (deleted && !key) payload.keys.gemini = '';
+      else if (key) payload.keys.gemini = b64enc(key);
+      var body = { message: 'chore(shared): Gemini API 키 동기화', content: b64enc(JSON.stringify(payload, null, 1)), branch: 'main' };
+      if (r && r.sha) body.sha = r.sha;
+      function put(b) {
+        return fetch(gemKeysUrl(), {
+          method: 'PUT', headers: { Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(b)
+        }).then(function (res) {
+          return res.text().then(function (txt) { var j = null; try { j = JSON.parse(txt); } catch (e) {} return { ok: res.ok, status: res.status, json: j }; });
+        });
+      }
+      return put(body).then(function (res) {
+        if (res.status === 409 || res.status === 422) {
+          return gemGhPull().then(function (r2) { if (r2 && r2.sha) body.sha = r2.sha; else delete body.sha; return put(body); });
+        }
+        return res;
+      }).then(function (res) {
+        if (!res.ok) throw new Error(gemGhErr(res.status));
+        gem.keysMeta = { updatedAt: payload.updatedAt, pending: {}, deleted: {} };
+        saveGemMeta();
+        return { pushed: true, at: payload.updatedAt };
+      });
+    }).catch(function (e) {
+      return { pushed: false, error: String((e && e.message) || e) };
+    });
+  }
+
+  /* ---- Gemini API 호출 ---- */
+  function gemErr(status, text) { var e = new Error(text || ('HTTP ' + status)); e.status = status; return e; }
+  function gemFetch(url, opt, ms) {
+    opt = opt || {};
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = null;
+    if (ctl) { opt.signal = ctl.signal; timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, ms || 30000); }
+    return fetch(url, opt).then(function (res) { if (timer) clearTimeout(timer); return res; }, function (err) { if (timer) clearTimeout(timer); throw err; });
+  }
+  function gemListModels(key) {
+    return gemFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key), {}, 15000)
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          if (!res.ok) throw gemErr(res.status, txt);
+          var j = {}; try { j = JSON.parse(txt); } catch (e) {}
+          return j.models || [];
+        });
+      });
+  }
+  function gemPickModels(list) {
+    var ids = [];
+    (list || []).forEach(function (m) {
+      var id = String(m.name || '').replace(/^models\//, '');
+      if (!id || !/^gemini-/i.test(id)) return;
+      if (/embedding|embed|imagen|image|tts|audio|live|veo|vision|aqa|learnlm/i.test(id)) return;
+      var methods = m.supportedGenerationMethods || [];
+      if (methods.length && methods.indexOf('generateContent') < 0) return;
+      ids.push(id);
+    });
+    var out = [];
+    GEMINI_CANDIDATES.forEach(function (c) { if (ids.indexOf(c) >= 0 && out.indexOf(c) < 0) out.push(c); });
+    ids.filter(function (id) { return out.indexOf(id) < 0 && /^gemini-[34]/i.test(id); }).sort().reverse().forEach(function (id) { out.push(id); });
+    ids.filter(function (id) { return out.indexOf(id) < 0; }).forEach(function (id) { out.push(id); });
+    var light = /lite|8b|thinking|preview|exp/i;
+    return out.filter(function (id) { return !light.test(id); }).concat(out.filter(function (id) { return light.test(id); }));
+  }
+  function gemOnce(key, model, payload, ms) {
+    return gemFetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key),
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, ms || 30000)
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          if (!res.ok) throw gemErr(res.status, txt);
+          var j = {}; try { j = JSON.parse(txt); } catch (e) { throw gemErr(204, '빈 응답'); }
+          var cand = j.candidates && j.candidates[0];
+          var parts = cand && cand.content && cand.content.parts;
+          var text = parts ? parts.map(function (p) { return p.text || ''; }).join('') : '';
+          if (!text) throw gemErr(204, '빈 응답');
+          return { model: model, text: text };
+        });
+      });
+  }
+  function gemRetryable(e) {
+    if (!e) return false;
+    if (e.name === 'AbortError' || /aborted/i.test(String(e.message || ''))) return true;
+    return GEMINI_RETRY_STATUS.indexOf(Number(e.status)) >= 0;
+  }
+  function gemFallbackOrder(list, failed) {
+    var seen = {}, out = [];
+    gemPickModels(list || []).concat(GEMINI_CANDIDATES).forEach(function (m) { if (!m || m === failed || seen[m]) return; seen[m] = 1; out.push(m); });
+    return out;
+  }
+  function gemErrText(e) {
+    var st = e && e.status ? Number(e.status) : 0;
+    if (e && (e.name === 'AbortError' || /aborted/i.test(String(e.message || '')))) return '응답 시간 초과';
+    if (st === 429) return '무료 한도 초과(429)';
+    if (st === 400 || st === 401 || st === 403) return 'API 키 확인 필요(' + st + ')';
+    if (st === 404) return '모델 없음(404)';
+    if (st >= 500) return 'Gemini 서버 혼잡(' + st + ')';
+    if (!st) return '네트워크 연결 오류';
+    return 'Gemini 오류(' + st + ')';
+  }
+  /* 한 번 호출 → 404·204·5xx·타임아웃이면 목록(listGeminiModels)에서 후보를 골라 최대 4개까지 순서대로 재시도.
+     429(무료 한도 초과)는 재시도하지 않고 바로 실패 처리해 기존 자체 알고리즘으로 백업한다. */
+  function gemRun(key, payload, prefModel, opt) {
+    opt = opt || {};
+    var model = String(prefModel || gem.model || '').trim() || GEMINI_DEFAULT;
+    var timeout = opt.timeout || 25000;
+    return gemOnce(key, model, payload, timeout).then(null, function (e) {
+      if (!gemRetryable(e)) throw e;
+      var wasTimeout = (e.name === 'AbortError' || /aborted/i.test(String(e.message || '')));
+      var rt = wasTimeout ? 15000 : (opt.timeout || 20000);
+      return gemListModels(key).catch(function () { return []; }).then(function (list) {
+        var tries = gemFallbackOrder(list, model).slice(0, 4);
+        if (!tries.length) throw e;
+        var chain = Promise.reject(e);
+        tries.forEach(function (m) {
+          chain = chain.catch(function () { return gemOnce(key, m, payload, rt); });
+        });
+        return chain;
+      });
+    }).then(function (out) {
+      gem.lastOk = Date.now(); gem.lastModel = out.model; gem.lastError = ''; gem.lastErrAt = 0;
+      if (gem.model !== out.model) gem.model = out.model;
+      saveGemMeta(); gemRenderUI();
+      return out;
+    }, function (e) {
+      gem.lastError = gemErrText(e); gem.lastErrAt = Date.now();
+      saveGemMeta(); gemRenderUI();
+      throw e;
+    });
+  }
+
+  /* ---- 후보·장세 요약 → Gemini 요청 JSON ---- */
+  function gemPayload(profKey, snap, dayKey, baseSel, wide) {
+    var n = baseSel.picks.length;
+    var cands = (wide.picks || []).slice(0, GEM_CANDS);
+    var themes = baseSel.themes || wide.themes || dayThemes(snap, dayKey);
+    var lines = cands.map(function (p, i) {
+      var row = snap.byCode[p.code] || {};
+      var st = STK[p.code] || {};
+      var flags = [];
+      if (st.big) flags.push('대형주');
+      if (st.defensive) flags.push('방어주');
+      if (st.financial) flags.push('금융업');
+      var trend = row.trendUp ? '10/30선 정배열' : (row.m10 && row.price > row.m10 ? '10일선 위' : '추세 약함');
+      return (i + 1) + '. ' + p.code + ' ' + p.name + ' [' + p.sector + '] ' + fmt2(p.score) + '점 · ' + trend +
+        (row.breakout ? ' · 20일 고점 돌파' : '') +
+        ' · 당일 ' + pct(p.dayChg) + ' · 5일 ' + pct(p.chg5) + ' · 변동성 ±' + fmt2(p.volDay) + '% · 거래량 ' + fmt2(p.vr) + 'x' +
+        (flags.length ? ' · ' + flags.join('/') : '') +
+        (p.reasons && p.reasons.length ? ' · 점수 근거: ' + p.reasons.join(', ') : '');
+    });
+    var tot = (snap.adv || 0) + (snap.dec || 0);
+    var advPct = tot ? Math.round((snap.adv || 0) / tot * 100) : 0;
+    var why = profKey === 'aggressive'
+      ? '🔥 위험형 — 고변동성 모멘텀·거래량 급증·당일 강세 섹터를 선호하고, 급락·과열 추격은 경계'
+      : '🛡️ 안전형 — 우량주·저변동·추세 정배열·방어주를 선호하고, 고변동·단기 급등은 경계';
+    var user = '[성향] ' + why + '\n' +
+      '[오늘 선정할 종목 수] ' + n + '개\n' +
+      '[장세 요약] ' + (baseSel.regimeText || snap.regimeText) + ' · 시장 평균 등락률 ' + fmt2(snap.breadth) + '% · 상승 ' + (snap.adv || 0) + ' / 하락 ' + (snap.dec || 0) + ' (상승 비율 ' + advPct + '%)\n' +
+      '[오늘 수급 집중 섹터] ' + ((themes.hot && themes.hot.length) ? themes.hot.join(', ') : '없음') + (themes.cold ? ' / 소외: ' + themes.cold : '') + '\n' +
+      '[AI 점수 상위 후보 ' + cands.length + '종목 — 점수 높은 순]\n' + lines.join('\n') + '\n\n' +
+      '위 후보만 사용해 아래를 판단하고 JSON 하나만 출력하세요.\n' +
+      '1) 과열·위험 종목(단기 급등, 당일 급락, 추세 이탈, 이 성향과 맞지 않음)은 excluded에 코드와 사유를 적고 최종 선정에서 빼세요.\n' +
+      '2) 이 성향과 오늘 장세에 가장 맞는 종목을 위 후보에서 ' + n + '개 이하로 골라 picks에 추천 순서대로 넣으세요. 필요하면 순위를 바꾸거나 과열 종목을 제외하고, 모자라면 남은 후보 중에서 채우세요.\n' +
+      '3) 각 reason은 왜 지금 이 성향·장세에 맞는지 한국어 한 줄(40자 이내, 종목명 없이)로 쓰세요.\n' +
+      '4) market_note는 오늘 장세와 제외·조정의 핵심을 한국어 한 줄(40자 이내)로 쓰세요.\n\n' +
+      '출력 형식(다른 텍스트 금지):\n' +
+      '{"picks":[{"code":"005930","reason":"..."}],"excluded":[{"code":"000660","reason":"..."}],"market_note":"..."}';
+    return {
+      systemInstruction: { parts: [{ text: '당신은 한국 주식 자동매매 엔진의 종목 선정 보조 참모입니다. 주문은 하지 않고, 엔진이 점수로 추린 후보를 성향과 장세에 맞게 한 번 더 거릅니다. 반드시 후보 목록에 있는 종목 코드만 쓰고, 설명 없이 유효한 JSON 객체 하나만 한국어로 출력하세요.' }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { temperature: 0.25, maxOutputTokens: 1000, responseMimeType: 'application/json' }
+    };
+  }
+  function gemParseJSON(text) {
+    var t = String(text || '').trim();
+    t = t.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+    var a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    var s = t.slice(a, b + 1);
+    try { return JSON.parse(s); } catch (e) {}
+    try { return JSON.parse(s.replace(/,\s*([}\]])/g, '$1')); } catch (e2) {}
+    return null;
+  }
+  function gemCleanLine(v, max) {
+    var s = String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, '').trim();
+    if (max && s.length > max) s = s.slice(0, max - 1).trim() + '…';
+    return s;
+  }
+  /* Gemini JSON을 검증해 최종 선정(aiSelect 결과를 대체)으로 바꾼다. 후보에 없는 코드는 버리고,
+     유효 선정이 3종목 미만이면 null을 돌려 자체 알고리즘 결과를 그대로 유지한다. */
+  function gemApplyParsed(baseSel, wide, parsed, model) {
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.picks)) return null;
+    var pool = {}, byName = {};
+    (wide.picks || []).forEach(function (p) { pool[p.code] = p; byName[p.name] = p.code; });
+    var n = baseSel.picks.length;
+    var picks = [], seen = {};
+    (parsed.picks || []).forEach(function (x) {
+      if (picks.length >= n) return;
+      var raw = (x && typeof x === 'object') ? x : { code: x };
+      var code = String(raw.code == null ? '' : raw.code).replace(/[^0-9A-Za-z]/g, '');
+      if (!pool[code] && byName[String(raw.code || raw.name || '').trim()]) code = byName[String(raw.code || raw.name || '').trim()];
+      var src = pool[code];
+      if (!src || seen[code]) return;
+      seen[code] = 1;
+      var p = Object.assign({}, src);
+      p.aiReason = gemCleanLine(raw.reason, 70) || ((src.reasons && src.reasons.length) ? src.reasons.join(' · ') : 'Gemini 보조 선정');
+      p.gemini = true;
+      picks.push(p);
+    });
+    if (picks.length < Math.min(3, n)) return null;
+    var excluded = [];
+    (Array.isArray(parsed.excluded) ? parsed.excluded : []).forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      var code = String(x.code == null ? '' : x.code).replace(/[^0-9A-Za-z]/g, '');
+      var src = pool[code];
+      if (!src) return;
+      excluded.push({ code: code, name: src.name, reason: gemCleanLine(x.reason, 40) || '제외' });
+    });
+    var sel = Object.assign({}, baseSel);
+    sel.picks = picks;
+    sel.at = Date.now();
+    sel.gemini = true;
+    sel.geminiModel = model || '';
+    sel.geminiAt = Date.now();
+    sel.geminiNote = gemCleanLine(parsed.market_note, 70);
+    sel.geminiExcluded = excluded.slice(0, 8);
+    sel.gemTried = Date.now();
+    return sel;
+  }
+
+  /* ---- 선정 반영: 자체 선정(quiet) 직후 Gemini 결과가 오면 교체(성공) / 자체 결과 유지(실패 백업) ---- */
+  function gemStillCurrent(acc, baseSel) {
+    if (!acc || !acc.selection || !baseSel) return false;
+    var s = acc.selection;
+    return s === baseSel || (s.dayKey === baseSel.dayKey && s.profile === baseSel.profile && s.at === baseSel.at);
+  }
+  function geminiKick(acc, baseSel, snap, dayKey, profile, reason) {
+    if (!acc || !baseSel || !baseSel.picks || !baseSel.picks.length) return false;
+    if (!gemActive() || baseSel.gemini || baseSel.gemTried) return false;
+    baseSel.gemTried = Date.now();
+    var prof = profile === 'aggressive' ? 'aggressive' : 'safe';
+    var key = String(gem.key).trim();
+    var s = snap || marketSnapshot(acc);
+    var wide = (baseSel.source === 'bridge') ? baseSel : aiSelect(prof, s, dayKey, { count: GEM_CANDS });
+    var payload = gemPayload(prof, s, dayKey, baseSel, wide);
+    var flight = prof + ':' + dayKey + ':' + baseSel.at;
+    if (!gem._inflight) gem._inflight = {};
+    if (gem._inflight[flight]) return false;
+    gem._inflight[flight] = 1;
+    gem.busyN = (gem.busyN || 0) + 1;
+    gemRenderUI();
+    gemRun(key, payload, gem.model, { timeout: 25000 }).then(function (out) {
+      delete gem._inflight[flight];
+      gem.busyN = Math.max(0, (gem.busyN || 0) - 1);
+      if (!gemActive()) { gemRenderUI(); return; }
+      var parsed = gemParseJSON(out.text);
+      var gemSel = gemApplyParsed(baseSel, wide, parsed, out.model);
+      if (!gemSel) { gemFallback(acc, baseSel, '응답 형식 오류'); return; }
+      gemApplyResult(acc, baseSel, gemSel, reason, s);
+    }).catch(function (err) {
+      delete gem._inflight[flight];
+      gem.busyN = Math.max(0, (gem.busyN || 0) - 1);
+      if (!gemActive()) { gemRenderUI(); return; }
+      gemFallback(acc, baseSel, gemErrText(err));
+    });
+    return true;
+  }
+  function gemFallback(acc, baseSel, errTxt) {
+    gem.lastAt = Date.now(); gem.lastFallbackAt = Date.now(); gem.lastErrAt = Date.now(); gem.lastError = errTxt || gem.lastError || '일시 지연';
+    saveGemMeta(); gemRenderUI();
+    if (!gemStillCurrent(acc, baseSel)) return;
+    pushFeed(acc, 'scan', '', '', '', 'Gemini 일시 지연으로 자체 알고리즘 기준으로 선정했습니다');
+    gemPersist(acc);
+  }
+  function gemApplyResult(acc, baseSel, gemSel, reason, snap) {
+    if (!gemStillCurrent(acc, baseSel)) return;
+    var prevCodes = baseSel.picks.map(function (p) { return p.code; });
+    var newCodes = gemSel.picks.map(function (p) { return p.code; });
+    var added = gemSel.picks.filter(function (p) { return prevCodes.indexOf(p.code) < 0; });
+    var dropped = baseSel.picks.filter(function (p) { return newCodes.indexOf(p.code) < 0; });
+    gemSel.auto = !!baseSel.auto; gemSel.autoAt = baseSel.autoAt || Date.now(); gemSel.autoNo = baseSel.autoNo; gemSel.autoReason = baseSel.autoReason || reason || 'period';
+    acc.selection = gemSel;
+    var m = acc.autoScan || autoScanMeta(acc);
+    m.picks = newCodes.slice();
+    m.geminiAt = Date.now(); m.geminiModel = gemSel.geminiModel || '';
+    if (acc === S.live) S.liveScan = gemSel;
+    gem.lastAt = Date.now(); gem.lastNote = gemSel.geminiNote || '';
+    saveGemMeta(); gemRenderUI();
+    var whyTxt = gemSel.autoReason === 'regime' ? '장세 급변'
+      : gemSel.autoReason === 'jump' ? '시장 평균 급변'
+      : gemSel.autoReason === 'day' ? '새 장 시작'
+      : gemSel.autoReason === 'manual' ? '직접 요청'
+      : gemSel.autoReason === 'start' ? '자동매매 시작' : '정기 재선정';
+    var parts = [];
+    if (added.length || dropped.length) {
+      parts.push('🤖 Gemini 보조 재선정 (' + whyTxt + ')');
+      parts.push('신규: ' + pickNames(added) + ' / 제외: ' + pickNames(dropped));
+    } else if (newCodes.join(',') !== prevCodes.join(',')) {
+      parts.push('🤖 Gemini 보조 순위 조정 (' + whyTxt + ') — ' + gemSel.picks.length + '종목');
+    } else {
+      parts.push('🤖 Gemini 보조 검토 (' + whyTxt + ') — ' + gemSel.picks.length + '종목 유지');
+    }
+    if (gemSel.geminiNote) parts.push(gemSel.geminiNote);
+    var excl = gemSel.geminiExcluded || [];
+    var exclKept = excl.filter(function (x) { return newCodes.indexOf(x.code) < 0 || prevCodes.indexOf(x.code) >= 0; });
+    if (exclKept.length) parts.push('위험 제외: ' + exclKept.slice(0, 4).map(function (x) { return x.name + '(' + x.reason + ')'; }).join(', '));
+    var topR = gemSel.picks.slice(0, 2).map(function (p) { return p.name + ' — ' + p.aiReason; }).join(' / ');
+    parts.push('근거: ' + topR + (gemSel.picks.length > 2 ? ' 외 ' + (gemSel.picks.length - 2) + '종목' : ''));
+    pushFeed(acc, 'scan', '', '', '', parts.join(' · '));
+    var heldOut = dropped.filter(function (p) { return accHoldsCode(acc, p.code); });
+    if (heldOut.length) pushFeed(acc, 'hold', '', '', '', '보유 종목 ' + pickNames(heldOut) + ' — 선정에서 빠졌지만 계속 익절·트레일링·손절로 관리합니다');
+    gemPersist(acc);
+  }
+  function gemPersist(acc) {
+    if (!acc) return;
+    try {
+      if (acc.mode === 'cloud') {
+        var E = null;
+        PROFILE_ORDER.forEach(function (k) { if (engineAcc(cloudEng(k)) === acc) E = cloudEng(k); });
+        if (E) { E.selection = acc.selection; E.autoScan = acc.autoScan || E.autoScan; cloudSave(); }
+        if (S.tab === 'live' || S.tab === 'settings') renderDesk('live');
+        if (S.tab === 'accounts') renderAccounts();
+        updateSide(); updatePills();
+      } else if (acc === S.live) {
+        S.liveScan = acc.selection; saveAccObj('live', acc);
+        if (S.tab === 'live') renderDesk('live');
+      } else {
+        saveAccObj('paper', acc);
+        if (S.tab === 'paper' && S.paperProfile === acc.profile) renderDesk('paper');
+        updateSide(); updatePills();
+      }
+    } catch (e) {}
+  }
+
+  /* ---- 설정 카드 UI ---- */
+  function gemStatusInfo() {
+    if (gem.testing) return { chip: '확인 중', cls: 'warn', row: 'warn', dot: 'run', text: 'Gemini 연결을 확인하는 중…' };
+    if (!gem.key) return { chip: '미설정', cls: '', row: '', dot: '', text: 'Gemini API 키가 없습니다 — 지금은 내장 알고리즘(aiScore·aiSelect)만으로 선정합니다' };
+    if (!gem.on) return { chip: '꺼짐', cls: 'neutral', row: '', dot: '', text: '꺼짐 — 보조 선정을 켜면 10분 재선정 때 Gemini가 상위 후보를 한 번 더 검토합니다' };
+    if (gem.busyN > 0) return { chip: '검토 중', cls: 'ok', row: 'on', dot: 'run', text: '🤖 Gemini가 상위 후보 ' + GEM_CANDS + '종목을 검토하는 중…' };
+    if (gem.lastError && gem.lastErrAt && gem.lastErrAt >= (gem.lastOk || 0)) {
+      return { chip: '자동 백업', cls: 'warn', row: 'warn', dot: 'warn', text: '⚠️ 마지막 호출 실패(' + gem.lastError + ') — 내장 알고리즘으로 자동 백업해 선정했습니다' };
+    }
+    if (gem.lastOk) return { chip: '연결됨', cls: 'ok', row: 'on', dot: 'on', text: '🤖 사용 중 · 최근 성공 ' + timeAgo(gem.lastOk) + (gem.lastModel ? ' (' + gem.lastModel + ')' : '') + ' — 10분 재선정 때 상위 후보를 보조 검토합니다' };
+    return { chip: '준비됨', cls: 'ok', row: 'on', dot: 'on', text: '🟢 사용 설정됨 — 아직 호출 전입니다. 10분 재선정·다시 선정 때 Gemini가 상위 후보를 검토합니다' };
+  }
+  function gemRenderUI() {
+    var sw = $('#swGem');
+    if (sw) { sw.classList.toggle('on', !!gem.on); sw.setAttribute('aria-checked', String(!!gem.on)); }
+    var ki = $('#inpGemKey');
+    if (ki && document.activeElement !== ki) ki.value = gem.key || '';
+    var mi = $('#inpGemModel');
+    if (mi && document.activeElement !== mi) mi.value = gem.model || '';
+    var info = gemStatusInfo();
+    var chip = $('#gemChip');
+    if (chip) { chip.textContent = info.chip; chip.className = 'chip ' + (info.cls || ''); }
+    var row = $('#gemStateRow'), dot = $('#gemStateDot'), txt = $('#gemStateText');
+    if (row) row.className = 'sync-state' + (info.row ? ' ' + info.row : '');
+    if (dot) dot.className = 'dot ' + (info.dot || '');
+    if (txt) txt.textContent = info.text;
+    var clr = $('#btnGemClear'); if (clr) clr.disabled = !gem.key;
+    var tb = $('#btnGemTest'); if (tb) { tb.disabled = !!gem.testing; tb.textContent = gem.testing ? '확인 중…' : '연결 테스트'; }
+    var last = $('#gemLast');
+    if (last) {
+      if (gem.lastOk || gem.lastError) {
+        var okTxt = gem.lastOk ? ('성공 ' + timeAgo(gem.lastOk) + ' · ' + (gem.lastModel || 'Gemini')) : '아직 성공 없음';
+        last.textContent = okTxt + (gem.lastError ? ' · 실패: ' + gem.lastError : '') + (gem.lastNote ? ' · “' + gem.lastNote + '”' : '');
+      } else last.textContent = '아직';
+    }
+  }
+  function gemMsg(kind, html) {
+    var el = $('#gemMsg'); if (!el) return;
+    if (!html) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'block';
+    el.innerHTML = '<div class="notice ' + (kind === 'ok' ? 'ok' : kind === 'warn' ? 'warn' : kind === 'bad' ? 'bad' : 'info') + '"><div>' + html + '</div></div>';
+  }
+  function gemProbePayload() {
+    return { contents: [{ role: 'user', parts: [{ text: '연결 테스트입니다. JSON {"ok":true} 만 출력하세요.' }] }], generationConfig: { temperature: 0, maxOutputTokens: 64, responseMimeType: 'application/json' } };
+  }
+  function gemTestConnection() {
+    if (gem.testing) return;
+    var ki = $('#inpGemKey'), mi = $('#inpGemModel');
+    var typed = ki ? String(ki.value || '').trim() : '';
+    var key = typed || String(gem.key || '').trim();
+    gemMsg('', '');
+    if (!key) { gemMsg('bad', 'Gemini API 키를 먼저 입력해 주세요. <b>aistudio.google.com/apikey</b>에서 무료로 발급받을 수 있습니다.'); toast('Gemini API 키를 입력해 주세요', 'warn'); return; }
+    if (/^(ghp_|github_pat_)/i.test(key)) { gemMsg('bad', '입력한 값은 GitHub 토큰입니다. 아래 <b>폰 · 태블릿 동기화</b>의 GitHub 토큰 칸에 넣어 주세요.'); return; }
+    var pref = mi ? String(mi.value || '').trim() : gem.model;
+    gem.testing = true; gemRenderUI(); gemMsg('info', 'Gemini 연결을 확인하는 중…');
+    gemRun(key, gemProbePayload(), pref, { timeout: 20000 }).then(function (out) {
+      var changed = key !== gem.key;
+      if (changed) {
+        gem.key = key;
+        gem.keysMeta.pending = Object.assign({}, gem.keysMeta.pending, { gemini: true });
+        if (gem.keysMeta.deleted) delete gem.keysMeta.deleted.gemini;
+      }
+      gem.model = out.model;
+      saveGemMeta(); gemRenderUI();
+      var okHtml = '연결 성공! 모델 <b>' + esc(out.model) + '</b>' + (pref && out.model !== pref ? ' (지정 모델 ' + esc(pref) + ' 대신 자동 선택)' : '') +
+        ' · 응답 “' + esc(gemCleanLine(out.text, 40)) + '”' + (changed ? '<br>키를 저장했습니다 — 비공개 저장소 <b>shared/api-keys.json</b>에 동기화합니다.' : '');
+      gemMsg('ok', okHtml);
+      toast('🤖 Gemini 연결 성공 · ' + out.model);
+      if (changed) gemSyncPush().then(function (r) {
+        if (r && r.pushed) gemMsg('ok', '연결 성공! 모델 <b>' + esc(out.model) + '</b> · 키를 이 기기와 비공개 저장소(shared/api-keys.json)에 저장했습니다');
+        else if (r && r.error) gemMsg('warn', '연결 성공 · 이 기기에는 저장했지만 저장소 동기화는 실패했습니다 — ' + esc(r.error));
+        gemRenderUI();
+      });
+    }).catch(function (e) {
+      gemMsg('bad', '연결하지 못했습니다 — ' + esc(gemErrText(e)) + '. ' + (e && Number(e.status) === 429 ? '무료 한도를 잠시 넘었습니다. 이 경우에도 종목 선정은 내장 알고리즘으로 자동 백업됩니다.' : '키·모델을 확인하거나 잠시 뒤 다시 시도해 주세요.'));
+      toast('⚠️ Gemini 연결 실패 — ' + gemErrText(e), 'warn');
+    }).then(function () { gem.testing = false; gemRenderUI(); });
+  }
+  function gemSaveKeyInput() {
+    var ki = $('#inpGemKey');
+    var key = String(ki ? ki.value : '').trim();
+    if (!key) { gemMsg('bad', 'Gemini API 키를 입력해 주세요.'); return; }
+    if (/^(ghp_|github_pat_)/i.test(key)) { gemMsg('bad', '입력한 값은 GitHub 토큰입니다. <b>폰 · 태블릿 동기화</b> 칸에 넣어 주세요.'); return; }
+    var mi = $('#inpGemModel'); if (mi) gem.model = String(mi.value || '').trim();
+    gem.key = key;
+    gem.keysMeta.pending = Object.assign({}, gem.keysMeta.pending, { gemini: true });
+    if (gem.keysMeta.deleted) delete gem.keysMeta.deleted.gemini;
+    gemMsg('info', '키를 저장했습니다 — 비공개 저장소 shared/api-keys.json에 병합 저장하는 중…');
+    saveGemMeta(); gemRenderUI();
+    gemSyncPush().then(function (r) {
+      if (r && r.pushed) gemMsg('ok', 'Gemini 키를 이 기기와 비공개 저장소 <b>shared/api-keys.json</b>에 저장했습니다 (다른 키는 그대로).');
+      else if (r && r.noToken) gemMsg('warn', 'GitHub 토큰이 연결돼 있지 않아 이 기기에만 저장했습니다. 설정의 <b>폰 · 태블릿 동기화</b>에서 토큰을 연결하면 비공개 저장소와 자동으로 맞춥니다.');
+      else if (r && r.error) gemMsg('warn', '이 기기에는 저장했지만 저장소 동기화에 실패했습니다 — ' + esc(r.error));
+      else gemMsg('ok', 'Gemini 키를 이 기기에 저장했습니다.');
+      gemRenderUI();
+    });
+  }
+  function gemClearKey() {
+    if (!gem.key) return;
+    if (!window.confirm('이 기기와 비공개 저장소(shared/api-keys.json)에서 Gemini 키를 지울까요?\n\n· Gemini 보조 선정은 키가 없으면 자동으로 꺼진 상태로 동작합니다(내장 알고리즘은 그대로).\n· 다른 앱의 키(groq·openai 등)는 건드리지 않습니다.')) return;
+    gem.key = '';
+    gem.keysMeta.deleted = Object.assign({}, gem.keysMeta.deleted, { gemini: true });
+    if (gem.keysMeta.pending) delete gem.keysMeta.pending.gemini;
+    gemMsg('', '');
+    saveGemMeta(); gemRenderUI();
+    gemSyncPush().then(function (r) {
+      if (r && r.pushed) toast('Gemini 키를 지웠습니다');
+      else if (r && r.error) toast('이 기기에서만 지웠습니다 · 저장소 동기화 실패', 'warn');
+      gemRenderUI();
+    });
+  }
+  function initGem() {
+    loadGem();
+    var inp = $('#inpGemKey');
+    if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); gemSaveKeyInput(); } });
+    var eye = $('#btnGemEye');
+    if (eye) eye.addEventListener('click', function () {
+      if (!inp) return;
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      eye.style.color = inp.type === 'text' ? 'var(--text)' : '';
+    });
+    var mi = $('#inpGemModel');
+    if (mi) {
+      var applyModel = function () { var v = String(mi.value || '').trim(); if (v !== gem.model) { gem.model = v; saveGemMeta(); gemRenderUI(); } };
+      mi.addEventListener('change', applyModel);
+      mi.addEventListener('blur', applyModel);
+    }
+    var sw = $('#swGem');
+    if (sw) sw.addEventListener('click', function () {
+      gem.on = !gem.on; saveGemMeta(); gemRenderUI();
+      toast(gem.on ? '🤖 Gemini 보조 종목 선정을 켰습니다' : 'Gemini 보조 종목 선정을 껐습니다 — 내장 알고리즘으로만 선정합니다');
+    });
+    var tb = $('#btnGemTest'); if (tb) tb.addEventListener('click', gemTestConnection);
+    var sb = $('#btnGemSave'); if (sb) sb.addEventListener('click', gemSaveKeyInput);
+    var cb = $('#btnGemClear'); if (cb) cb.addEventListener('click', gemClearKey);
+    gemRenderUI();
+    gemAutoPull(true);
+  }
+
   /* ---------------- init ---------------- */
   function init() {
     loadStore();
@@ -8283,6 +8948,7 @@ python trader.py --serve</div>
       if (note) note.textContent = '불러옴 · ' + ((S.report.trades || []).length) + '건 · ' + String(S.report.generated_at).replace('T', ' ');
     }
     initSync();
+    initGem();
     initLock();
     syncBootPending = false;
     autoPull();
@@ -8308,7 +8974,9 @@ python trader.py --serve</div>
     livePhaseNow: livePhaseNow, renderAccounts: renderAccounts,
     cloudOwnBreakdown: cloudOwnBreakdown, cloudOwnerOf: cloudOwnerOf, cloudAssign: cloudAssign,
     cloudUnassign: cloudUnassign, cloudBalance: cloudBalance, krRoundTick: krRoundTick,
-    profSettings: profSettings, profEntry: profEntry, doSell: doSell, migrateTradeSettings: migrateTradeSettings
+    profSettings: profSettings, profEntry: profEntry, doSell: doSell, migrateTradeSettings: migrateTradeSettings,
+    engineAcc: engineAcc,
+    gem: { state: gem, active: gemActive, kick: geminiKick, run: gemRun, payload: gemPayload, parse: gemApplyParsed, syncPush: gemSyncPush, autoPull: gemAutoPull, render: gemRenderUI, test: gemTestConnection, saveKey: gemSaveKeyInput }
   };
 
   init();
