@@ -839,7 +839,7 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
       <div class="brand">
         <span class="brand-mark">Aa</span>
         <span class="brand-txt">
-          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4.4</em></span>
+          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4.5</em></span>
           <span class="b-sub">왕초보부터 AI 원어민 튜터까지</span>
         </span>
       </div>
@@ -5296,7 +5296,7 @@ var GH_OWNER = 'sogic8-web', GH_REPO = 'pickle-workspace', GH_BRANCH = 'main';
 var GH_PATH = 'english-study/state.json';
 var GH_KEYS_PATH = 'shared/api-keys.json';     /* 앱 공용 API 키 — 비공개 저장소에 Base64로만 저장 */
 var SCHEMA = 'pickle.english.state.v1';
-var APP_VER = '1.4.4';
+var APP_VER = '1.4.5';
 var CFG_VER = 2;          /* 2: 자동 읽기·연속 회화 기본 ON (이전 설정은 켜진 것으로 옮깁니다) */
 
 var LEVELS = [
@@ -5318,7 +5318,7 @@ var S = {
   stepOpen:{1:true,2:false,3:false,4:false,5:false},
   data:{ progress:{}, phrases:[], level:1, scenario:'cafe', lastLesson:'', chatTurns:0, days:[] },
   cfg:{ engine:'builtin', keys:{groq:'',gemini:'',openai:''}, models:{groq:'',gemini:'',openai:''},
-        token:'', sync:true, rate:1, autoSpeak:true, continuousTalk:true, showKo:true, cfgVer:CFG_VER },
+        token:'', sync:true, rate:1, autoSpeak:true, continuousTalk:true, showKo:true, keepAwake:true, cfgVer:CFG_VER },
   speaking:false,
   msgs:[], chatBusy:false, turnIdx:0, chatDone:false,
   quiz:{}, orderWords:{},
@@ -5408,6 +5408,7 @@ function loadAll(){
     autoSpeak: legacyCfg ? true : c.autoSpeak !== false,
     continuousTalk: legacyCfg ? true : c.continuousTalk !== false,
     showKo: c.showKo !== false,
+    keepAwake: c.keepAwake !== false,      /* v1.4.5: 화면 켜짐 유지 — 기본 켜짐 */
     cfgVer: CFG_VER
   };
   if(legacyCfg) store(LS_CFG, S.cfg);
@@ -5416,6 +5417,66 @@ function loadAll(){
   if(!S.cfg.token){
     try{ var t = localStorage.getItem(TOKEN_KEY); if(t) S.cfg.token = String(t).trim(); }catch(e){}
   }
+}
+
+/* ---------------- 화면 켜짐 유지 (Screen Wake Lock) --------------
+   공부하거나 AI와 대화하는 동안 폰 화면이 꺼지지 않도록 navigator.wakeLock.request('screen')을 씁니다.
+   · S.cfg.keepAwake가 켜져 있고 화면이 보일 때만 요청합니다(초기 로드 · 첫 터치/클릭 · 화면 복귀 시).
+   · 미지원 브라우저(iOS 구형 사파리 등)나 권한 거부·비보안 주소에서는 에러 없이 조용히 넘어갑니다.
+   · 화면이 꺼지거나 다른 앱으로 가면 브라우저가 자동으로 잠금을 풉니다 → 돌아오면 visibilitychange에서 다시 겁니다. */
+var WAKE = { lock:null, pending:null };
+function wakeLockSupported(){
+  try{ return !!(navigator.wakeLock && typeof navigator.wakeLock.request === 'function'); }catch(e){ return false; }
+}
+function wakeLockActive(){
+  try{ return !!(WAKE.lock && !WAKE.lock.released); }catch(e){ return false; }
+}
+function requestWakeLock(){
+  try{
+    if(!S.cfg.keepAwake) return Promise.resolve(false);
+    if(document.visibilityState !== 'visible') return Promise.resolve(false);
+    if(!wakeLockSupported()) return Promise.resolve(false);
+    if(wakeLockActive()) return Promise.resolve(true);
+    if(WAKE.pending) return WAKE.pending;
+    var req = navigator.wakeLock.request('screen');
+    if(!req || typeof req.then !== 'function') return Promise.resolve(false);
+    WAKE.pending = req.then(function(lock){
+      WAKE.pending = null;
+      /* 기다리는 사이 설정을 끄거나 화면이 가려졌다면 바로 반납합니다 */
+      if(!S.cfg.keepAwake || document.visibilityState !== 'visible'){
+        try{ var r0 = lock.release(); if(r0 && r0.catch) r0.catch(function(){}); }catch(e){}
+        return false;
+      }
+      WAKE.lock = lock;
+      try{
+        lock.addEventListener('release', function(){
+          if(WAKE.lock === lock) WAKE.lock = null;   /* 시스템이 풀면 상태만 비웁니다. 화면 복귀 시 다시 요청 */
+        });
+      }catch(e){}
+      return true;
+    }).catch(function(){
+      WAKE.pending = null;
+      return false;   /* 미지원 · 사용자 제스처 없음 · 권한 거부 — 조용히 무시 */
+    });
+    return WAKE.pending;
+  }catch(e){ WAKE.pending = null; return Promise.resolve(false); }
+}
+function releaseWakeLock(){
+  WAKE.pending = null;
+  var lock = WAKE.lock;
+  WAKE.lock = null;
+  if(!lock) return;
+  try{ var r = lock.release(); if(r && typeof r.catch === 'function') r.catch(function(){}); }catch(e){}
+}
+/* 화면이 다시 보이면(탭 복귀·잠금 해제) 다시 겁니다. 가려지면 브라우저가 풀어 주므로 상태만 정리합니다. */
+if(typeof document !== 'undefined'){
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'visible'){
+      if(typeof S !== 'undefined' && S.cfg && S.cfg.keepAwake) requestWakeLock();
+    } else {
+      releaseWakeLock();
+    }
+  });
 }
 
 /* ---------------- 학습 기록 ---------------- */
@@ -6175,7 +6236,6 @@ var GEMINI_DEFAULT = 'gemini-3.8-flash';   /* v1.4.4: 빠르고 안정적인 Fla
 var OPENAI_DEFAULT = 'gpt-4o-mini';
 var GROQ_CANDIDATES = ['openai/gpt-oss-120b','openai/gpt-oss-20b','llama-3.3-70b-versatile','llama-3.1-8b-instant','qwen/qwen3-32b'];
 var GEMINI_CANDIDATES = ['gemini-3.8-flash','gemini-flash-latest','gemini-4-neon','gemini-4-hydrogen'];
-var GEMINI_SLOW_MODEL = 'gemini-4-hydrogen';   /* v1.4.4: 503·지연이 잦았던 예전 기본 모델 — 자동 저장돼 있으면 비우고 빠른 기본 모델로 옮깁니다 */
 var GEMINI_TIMEOUT = 10000;        /* 첫 시도 10초 — 막힌 모델에서 수십 초를 기다리지 않음 */
 var GEMINI_RETRY_TIMEOUT = 8000;   /* 폴백 재시도 8초 */
 var GEMINI_NO_THINK = {};          /* thinkingConfig 미지원(400)으로 확인된 모델 — 이번 세션에서는 빼고 호출 */
@@ -7162,6 +7222,8 @@ function viewSettings(){
       '<button class="sw' + (S.cfg.autoSpeak ? ' on' : '') + '" data-act="toggle" data-k="autoSpeak" aria-label="자동 읽기"></button></div>' +
     '<div class="switch"><div class="sw-txt"><b>연속 회화</b><span>AI가 영어로 말을 마치면 마이크가 자동으로 다시 켜집니다</span></div>' +
       '<button class="sw' + (S.cfg.continuousTalk ? ' on' : '') + '" data-act="toggle" data-k="continuousTalk" aria-label="연속 회화"></button></div>' +
+    '<div class="switch"><div class="sw-txt"><b>화면 켜짐 유지</b><span>공부하거나 AI와 대화할 때 폰 화면이 꺼지지 않습니다</span></div>' +
+      '<button class="sw' + (S.cfg.keepAwake ? ' on' : '') + '" data-act="toggle" data-k="keepAwake" aria-pressed="' + (S.cfg.keepAwake ? 'true' : 'false') + '" aria-label="화면 켜짐 유지"></button></div>' +
     '<div class="switch"><div class="sw-txt"><b>Lv.3·4에서도 한국어 해석 보기</b><span>끄면 영어만 보고 실전처럼 연습합니다</span></div>' +
       '<button class="sw' + (S.cfg.showKo ? ' on' : '') + '" data-act="toggle" data-k="showKo" aria-label="한국어 해석"></button></div>' +
   '</section>';
@@ -7592,9 +7654,14 @@ document.addEventListener('click', function(e){
     var k = el.getAttribute('data-k');
     S.cfg[k] = !S.cfg[k];
     el.classList.toggle('on', !!S.cfg[k]);
+    el.setAttribute('aria-pressed', S.cfg[k] ? 'true' : 'false');
     saveCfg();
     if(k === 'autoSpeak' && !S.cfg.autoSpeak) stopSpeak();
     if(k === 'continuousTalk' && !S.cfg.continuousTalk) clearTimeout(CONT.startT);
+    if(k === 'keepAwake'){
+      if(S.cfg.keepAwake){ requestWakeLock(); toast('화면 켜짐 유지를 켰습니다.'); }
+      else { releaseWakeLock(); toast('화면 켜짐 유지를 껐습니다. 폰 설정대로 화면이 꺼집니다.'); }
+    }
     return;
   }
   if(act === 'rate'){
@@ -7645,10 +7712,15 @@ function boot(){
   loadAll();
   if(!location.hash) location.hash = '#/learn';
   route();
-  /* 어느 곳을 처음 탭하든 그 제스처 안에서 음성 엔진을 깨워 둡니다(모바일 자동재생 정책) */
+  /* 어느 곳을 처음 탭하든 그 제스처 안에서 음성 엔진을 깨워 두고(모바일 자동재생 정책), 화면 켜짐 유지도 다시 겁니다 */
   ['pointerdown', 'touchend', 'click'].forEach(function(t){
-    document.addEventListener(t, function(){ unlockTTS(); }, { passive:true, capture:true });
+    document.addEventListener(t, function(){
+      unlockTTS();
+      if(S.cfg.keepAwake && !wakeLockActive()) requestWakeLock();   /* 이미 걸려 있으면 requestWakeLock이 바로 true로 끝납니다 */
+    }, { passive:true, capture:true });
   });
+  /* 초기 로드 시 화면 켜짐 유지 요청(제스처 전에는 브라우저가 거절할 수 있어 조용히 무시하고 첫 터치에서 다시 겁니다) */
+  requestWakeLock();
   // 토큰이 있으면 조용히 최신 진도·API 키 확인 (지난번에 못 올린 키가 있으면 다시 올림)
   if(S.cfg.token && S.cfg.sync){
     setTimeout(function(){
