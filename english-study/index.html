@@ -496,6 +496,18 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
 .t-better b{font-size:13.5px;font-weight:800;color:#0d5c43;letter-spacing:-.01em}
 .t-check.fix .t-better b{color:#7d5716}
 .t-check.fix .t-better span{color:#b09a70}
+/* 🧑‍🏫 원어민 강사의 영어 교정 코칭 — 수준에 맞는 자연스러운 영어 */
+.t-coach-en{margin-top:7px;padding:8px 10px;border-radius:10px;background:#fff;border:1px solid #d7ede2}
+.t-check.good .t-coach-en{border-color:#d6e4fb}
+.t-check.fix .t-coach-en{border-color:#f1dfba;background:#fffdf8}
+.tce-lab{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:900;letter-spacing:.01em;color:#5b53c7;margin-bottom:3px}
+.t-check.good .tce-lab{color:#2f6bbf}
+.t-check.fix .tce-lab{color:#b57d1c}
+.tce-emo{font-size:12px;line-height:1}
+.tce-tx{font-size:12.5px;line-height:1.55;font-weight:700;color:#0d5c43;letter-spacing:-.005em}
+.t-check.good .tce-tx{color:#154f8f}
+.t-check.fix .tce-tx{color:#7d5716}
+.t-coach-en .b-row{margin-top:5px}
 .t-coach{font-size:11.5px;line-height:1.62;font-weight:600;color:#14624a;margin-top:6px}
 .t-check.fix .t-coach{color:#7d5716}
 .t-q{background:#fffdf6}
@@ -510,6 +522,8 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
   .bubble.t3 .mini{height:25px;font-size:10.5px;padding:0 8px}
   .bubble.t3 .words{margin-top:5px}
   .bubble.t3 .t-coach{font-size:10.5px;line-height:1.5;margin-top:4px}
+  .bubble.t3 .t-coach-en{padding:6px 8px;margin-top:5px;border-radius:9px}
+  .bubble.t3 .tce-tx{font-size:11.5px;line-height:1.48}
   /* 추천 답변은 한 줄 가로 스크롤로 — 세로 길이를 크게 줄입니다 */
   .hint-chips{flex-direction:row;align-items:center;gap:6px;margin-top:6px;padding-bottom:2px;
     overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -774,6 +788,8 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
   .bubble.t3 .words{margin-top:5px;gap:4px}
   .bubble.t3 .word{font-size:10px;padding:2px 7px}
   .bubble.t3 .t-coach{font-size:10.5px;line-height:1.5;margin-top:4px}
+  .bubble.t3 .t-coach-en{padding:6px 8px;margin-top:5px;border-radius:9px}
+  .bubble.t3 .tce-tx{font-size:11.5px;line-height:1.48}
   .bubble.t3 .t-better b{font-size:12.5px}
   .hint-chips{flex-direction:row;align-items:center;gap:6px;margin-top:6px;padding-bottom:2px;
     overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -823,7 +839,7 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
       <div class="brand">
         <span class="brand-mark">Aa</span>
         <span class="brand-txt">
-          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4.1</em></span>
+          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4.3</em></span>
           <span class="b-sub">왕초보부터 AI 원어민 튜터까지</span>
         </span>
       </div>
@@ -2323,7 +2339,7 @@ var LESSONS = [
   ],
   examples:[
     { en:"Hi, I'm Jun. Nice to meet you.", ko:"안녕하세요, 저는 준입니다. 만나서 반가워요.", tip:"I'm은 '아임', 이름은 살짝 길게." },
-    { en:"I work at a government office.", ko:"저는 정부 기관에서 일해요.", tip:"work at + 기관. at을 '앳'으로 짧게." },
+    { en:"I work at the National Data Office.", ko:"저는 국가데이터처에서 일해요.", tip:"work at + 기관. at을 '앳'으로 짧게." },
     { en:"I like hiking and taking photos.", ko:"등산과 사진 찍기를 좋아해요.", tip:"like + -ing 형태를 기억하세요." },
     { en:"How about you?", ko:"당신은요?", tip:"질문을 되돌려 대화를 이어가는 한 마디." },
     { en:"It was nice meeting you.", ko:"만나서 반가웠습니다.", tip:"헤어질 때는 meeting — 시험에도 자주 나옵니다." }
@@ -5280,7 +5296,7 @@ var GH_OWNER = 'sogic8-web', GH_REPO = 'pickle-workspace', GH_BRANCH = 'main';
 var GH_PATH = 'english-study/state.json';
 var GH_KEYS_PATH = 'shared/api-keys.json';     /* 앱 공용 API 키 — 비공개 저장소에 Base64로만 저장 */
 var SCHEMA = 'pickle.english.state.v1';
-var APP_VER = '1.4.2';
+var APP_VER = '1.4.3';
 var CFG_VER = 2;          /* 2: 자동 읽기·연속 회화 기본 ON (이전 설정은 켜진 것으로 옮깁니다) */
 
 var LEVELS = [
@@ -6278,17 +6294,24 @@ function msgHTML(m, idx){
   var sayEn = m.say || m.en || '';
   var out = '<div class="msg msg-tutor"><div class="av">🧑‍🏫</div><div class="bubble t3">';
 
-  /* ① ✅ 원어민 표현 체크 */
-  if(m.check && (m.check.better || m.check.coach || m.check.eval)){
+  /* ① ✅ 원어민 표현 체크 — 교정 표현 + 원어민 강사의 영어 코칭 + 한국어 보조 설명 */
+  if(m.check && (m.check.better || m.check.coach || m.check.coachEn || m.check.eval)){
     var v = m.check.eval || 'good';
     var badge = v === 'great' ? '원어민처럼 자연스러워요' : v === 'good' ? '잘 통했어요' : '조금 더 다듬어 볼까요';
+    var betterLab = S.data.level <= 2 ? '쉬운 단어로 이렇게 말해 보세요' : '더 자연스러운 표현';
     out += '<section class="t-sec t-check ' + v + '">' +
       '<div class="t-lab"><span class="t-emo">✅</span>원어민 표현 체크<span class="t-badge">' + badge + '</span></div>' +
-      (m.check.better ? '<div class="t-better"><span>쉬운 단어로 이렇게 말해 보세요</span><b>' + esc(m.check.better) + '</b></div>' +
+      (m.check.better ? '<div class="t-better"><span>' + betterLab + '</span><b>' + esc(m.check.better) + '</b></div>' +
         '<div class="b-row"><button class="mini" data-act="say" data-text="' + esc(m.check.better) + '">' + ic('speaker') + ' 듣기</button>' +
         '<button class="mini" data-act="say-slow" data-text="' + esc(m.check.better) + '">🐢 느리게</button>' +
         '<button class="mini" data-act="star" data-en="' + esc(m.check.better) + '" data-ko="">' + ic('star') + '</button></div>' : '') +
-      (m.check.coach ? '<div class="t-coach">' + m.check.coach + '</div>' : '') +
+      (m.check.coachEn ? '<div class="t-coach-en">' +
+        '<div class="tce-lab"><span class="tce-emo" aria-hidden="true">🧑‍🏫</span>원어민 강사 코칭</div>' +
+        '<div class="tce-tx">' + esc(m.check.coachEn) + '</div>' +
+        '<div class="b-row"><button class="mini" data-act="say" data-text="' + esc(m.check.coachEn) + '">' + ic('speaker') + ' 듣기</button>' +
+        '<button class="mini" data-act="say-slow" data-text="' + esc(m.check.coachEn) + '">🐢 느리게</button></div>' +
+      '</div>' : '') +
+      (m.check.coach && (S.data.level <= 2 || S.cfg.showKo) ? '<div class="t-coach">' + m.check.coach + '</div>' : '') +
       '</section>';
   }
 
@@ -6350,6 +6373,7 @@ function paintMsgs(){
 }
 
 /* ---------------- 내장 연습 엔진 — 3단 피드백 ---------------- */
+function inQuotes(s){ return '"' + String(s || '').trim().replace(/[.!?]+$/, '') + '"'; }
 function checkReply(text, turn){
   var lv = S.data.level;
   var raw = String(text || '').trim();
@@ -6360,22 +6384,32 @@ function checkReply(text, turn){
   var chip = (turn.chips || [])[0] || '';
   var better = turn.better || chip;
   if(korean){
-    return { eval:'fix', better: chip, coach:'한국어로 물으셨네요. 영어로는 <b>' + esc(chip) + '</b>라고 말해 보세요.<br>그대로 한 번 따라 읽으면 그게 회화 연습입니다.' };
+    return { eval:'fix', better: chip,
+      coachEn: (lv <= 2 ? 'Good try! Say it in English: ' : 'Nice try! Let\'s say it in English: ') + inQuotes(chip) + '.',
+      coach:'한국어로 물으셨네요. 영어로는 <b>' + esc(chip) + '</b>라고 말해 보세요.<br>그대로 한 번 따라 읽으면 그게 회화 연습입니다.' };
   }
   if(!words.length){
-    return { eval:'fix', better: chip, coach:'한 단어라도 좋으니 영어로 말해 보세요. <b>' + esc(chip) + '</b>부터 시작하면 됩니다.' };
+    return { eval:'fix', better: chip,
+      coachEn: 'Try one word first! Say ' + inQuotes(chip) + '.',
+      coach:'한 단어라도 좋으니 영어로 말해 보세요. <b>' + esc(chip) + '</b>부터 시작하면 됩니다.' };
   }
   if(normalize(better) === normalize(raw) || normalize(chip) === normalize(raw)){
-    return { eval:'great', better:'', coach:'원어민이 쓰는 표현 그대로예요. 이 문장을 입에 붙여 두세요.' };
+    return { eval:'great', better:'', coachEn:'', coach:'원어민이 쓰는 표현 그대로예요. 이 문장을 입에 붙여 두세요.' };
   }
   if(hit > 0 && words.length >= 2){
     var head = lv === 1 ? '아주 잘 통했어요! ' : '잘 통했어요. ';
-    return { eval:'good', better: better, coach: head + '조금 더 자연스럽고 쉬운 단어로는 <b>' + esc(better) + '</b>라고 말합니다.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
+    return { eval:'good', better: better,
+      coachEn: (lv <= 2 ? 'Good job! A more natural way is ' : 'Good try! A more natural way to say it is ') + inQuotes(better) + '.',
+      coach: head + '조금 더 자연스럽고 쉬운 단어로는 <b>' + esc(better) + '</b>라고 말합니다.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
   }
   if(words.length < 2){
-    return { eval:'fix', better: chip, coach:'조금만 더 길게 말해 볼까요? <b>' + esc(chip) + '</b>처럼 한 문장으로 말해 보세요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
+    return { eval:'fix', better: chip,
+      coachEn: 'Good try! Try a full sentence: ' + inQuotes(chip) + '.',
+      coach:'조금만 더 길게 말해 볼까요? <b>' + esc(chip) + '</b>처럼 한 문장으로 말해 보세요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
   }
-  return { eval:'fix', better: better, coach:'이 상황에서는 <b>' + esc(better) + '</b>라고 말해요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
+  return { eval:'fix', better: better,
+    coachEn: (lv <= 2 ? 'Good try! In this situation, say ' : 'Good try! In this situation, a native speaker would say ') + inQuotes(better) + '.',
+    coach:'이 상황에서는 <b>' + esc(better) + '</b>라고 말해요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
 }
 
 /* 튜터의 짧은 반응(쉬운 단어) — 평가 결과에 따라 고릅니다 */
@@ -6591,7 +6625,7 @@ function geminiOnce(key, model, messages, opt){
   if(sys) body.systemInstruction = { parts:[{ text: sys }] };
   return fetchT('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
-  }, 40000).then(function(res){
+  }, opt.timeout || 40000).then(function(res){
     return res.text().then(function(txt){
       if(!res.ok) throw apiErr(res.status, txt, 'gemini');
       var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw apiErr(204, txt, 'gemini'); }
@@ -6603,18 +6637,45 @@ function geminiOnce(key, model, messages, opt){
     });
   });
 }
+/* 404·204·500·502·503·504(서버 혼잡·빈 응답)나 타임아웃이면 다른 Gemini 모델로 차례로 다시 시도합니다 */
+var GEMINI_RETRY_STATUS = [404, 204, 500, 502, 503, 504];
+function geminiRetryable(e){
+  if(!e) return false;
+  if(e.name === 'AbortError' || /aborted/i.test(e.message || '')) return true;
+  return GEMINI_RETRY_STATUS.indexOf(Number(e.status)) >= 0;
+}
+/* 실패한 모델을 뺀 나머지 후보 순서 — 목록(pickGemini) 우선, 없으면 기본 후보 순서 */
+function geminiFallbackOrder(list, model){
+  var seen = {}, out = [];
+  pickGemini(list || []).concat(GEMINI_CANDIDATES).forEach(function(m){
+    if(!m || m === model || seen[m]) return;
+    seen[m] = 1; out.push(m);
+  });
+  return out;
+}
 function runGemini(key, messages, opt){
   opt = opt || {};
   var model = (S.cfg.models.gemini || '').trim() || GEMINI_DEFAULT;
-  return geminiOnce(key, model, messages, opt).catch(function(e){
-    if(e.status !== 404) throw e;
-    return listGeminiModels(key).then(function(list){
-      var picked = pickGemini(list).filter(function(m){ return m !== model; })[0];
-      if(!picked) throw e;
-      return geminiOnce(key, picked, messages, opt).then(function(out){
-        S.cfg.models.gemini = picked; saveCfg();
-        return out;
+  function keep(out){
+    /* 성공한 모델을 설정에 자동 저장 — 비어 있었다면 기본 모델이 채워집니다 */
+    if(!S.cfg.models) S.cfg.models = {};
+    if((S.cfg.models.gemini || '').trim() !== out.model){ S.cfg.models.gemini = out.model; saveCfg(); }
+    return out;
+  }
+  return geminiOnce(key, model, messages, opt).then(keep).catch(function(e){
+    if(!geminiRetryable(e)) throw e;
+    var wasTimeout = (e.name === 'AbortError' || /aborted/i.test(e.message || ''));
+    var retryTimeout = wasTimeout ? 20000 : (opt.timeout || 40000);
+    return listGeminiModels(key).catch(function(){ return []; }).then(function(list){
+      var tries = geminiFallbackOrder(list, model);
+      if(!tries.length) throw e;
+      var chain = Promise.reject(e);
+      tries.slice(0, 4).forEach(function(m){
+        chain = chain.catch(function(){
+          return geminiOnce(key, m, messages, Object.assign({}, opt, { timeout: retryTimeout })).then(keep);
+        });
       });
+      return chain;
     });
   });
 }
@@ -6641,16 +6702,18 @@ function aiSystem(){
   var lv = S.data.level;
   var sc = currentScenario();
   var lvRule = {
-    1:'The learner is a TOTAL beginner Korean speaker. Judge the learner\'s last English sentence for naturalness. "better" = a natural version using very easy words (max 8 words), or "" if it was already natural. "coach" = 1-2 short Korean sentences in very easy words: why it sounds awkward and how to fix it (mention word order or a word meaning if useful). "en" = your own short easy reply (max 10 words, present tense, no idioms). "ko" = easy Korean translation of "en". "question_en" = one easy follow-up question (max 8 words). "question_ko" = easy Korean translation. "chips" = 3 very short English answers the learner can copy (max 6 words each).',
-    2:'The learner knows basic English. Judge the learner\'s last English sentence. "better" = a more natural version in simple words (max 12 words) or "". "coach" = one concise Korean tip about grammar, word choice or a more natural phrase. "en" = short simple English reply (max 16 words). "ko" = short Korean translation. "question_en" = a natural follow-up question (max 12 words). "question_ko" = Korean translation. "chips" = 3 short natural replies (max 10 words).',
-    3:'Converse naturally in English. Judge the learner\'s last sentence: "eval" great/good/fix, "better" = a natural rewrite in plain words, "coach" = gentle Korean correction with the reason. "en" = natural reply (max 26 words). "ko" = Korean translation. "question_en" = natural follow-up question. "question_ko" = Korean translation. "chips" = 2-3 natural replies.',
-    4:'Speak like a friendly native speaker. Judge the learner\'s last sentence: "eval" great/good/fix, "better" = a more idiomatic rewrite, "coach" = brief Korean note on the nuance. "en" = natural reply (max 34 words). "ko" = brief Korean translation. "question_en" = natural follow-up question. "question_ko" = Korean translation. "chips" = 2-3 replies.'
+    1: `The learner is a TOTAL beginner Korean speaker. Judge the learner's last English sentence for grammar, word order and word choice. "eval" = great/good/fix. "better" = a natural version using very easy words (max 8 words), or "" if it was already natural. "coach_en" = 1-2 very short, very easy English sentences (max 12 words) that a kind native teacher would say to gently correct the sentence, always naming the corrected phrase in quotes, like: "Good try! Say: 'I want coffee.' instead." When the sentence is already natural, write a short warm praise like "Perfect! That sounds very natural." instead of a correction. "coach" = 1-2 short Korean sentences in very easy words explaining why (mention word order or a word meaning if useful), so the beginner understands. "en" = your own short easy reply (max 10 words, present tense, no idioms). "ko" = easy Korean translation of "en". "question_en" = one easy follow-up question (max 8 words). "question_ko" = easy Korean translation. "chips" = 3 very short English answers the learner can copy (max 6 words each).`,
+    2: `The learner knows basic English. Judge the learner's last English sentence for grammar, word choice and word order. "eval" = great/good/fix. "better" = a more natural version in simple words (max 12 words), or "" if it was already natural. "coach_en" = 1-2 short, simple English sentences (max 18 words) correcting the sentence like a friendly native teacher, naming the corrected phrase in quotes, like: "Good try! We say 'I'd like a coffee,' not 'I want coffee.'" When the sentence is already natural, write a short warm praise like "Great job! That sounds natural." instead of a correction. "coach" = one concise Korean tip about grammar, word choice or a more natural phrase. "en" = short simple English reply (max 16 words). "ko" = short Korean translation. "question_en" = a natural follow-up question (max 12 words). "question_ko" = Korean translation. "chips" = 3 short natural replies (max 10 words).`,
+    3: `Converse naturally in English. Judge the learner's last sentence for grammar, word choice and naturalness: "eval" = great/good/fix. "better" = a natural rewrite in plain words, or "" if it was already natural. "coach_en" = 2-3 natural English sentences from a native teacher: name the corrected phrase in quotes and briefly explain why (grammar rule, word choice or word order), like: "Nice try! We say 'I want to go home,' not 'I want to go to home,' because we don't use 'to' with 'home.'" When the sentence is already natural, give a short, specific compliment (and a more natural option only if it really helps) instead of a correction. "coach" = a brief Korean summary of the correction. "en" = natural reply (max 26 words). "ko" = Korean translation. "question_en" = natural follow-up question. "question_ko" = Korean translation. "chips" = 2-3 natural replies.`,
+    4: `Speak like a friendly native speaker. Judge the learner's last sentence for grammar, word choice, nuance and register: "eval" = great/good/fix. "better" = a more idiomatic rewrite, or "" if it was already natural. "coach_en" = 2-3 natural, idiomatic English sentences from a native teacher explaining what to fix, why, and the nuance or a more native-sounding option, like: "That's understandable, but native speakers usually say 'I'm good, thanks' instead of 'I'm fine' — it sounds warmer and more relaxed." When the sentence is already natural, give a short specific compliment, and optionally one advanced alternative. "coach" = a brief Korean note on the nuance. "en" = natural reply (max 34 words). "ko" = brief Korean translation. "question_en" = natural follow-up question. "question_ko" = Korean translation. "chips" = 2-3 replies.`
   }[lv];
   return 'You are Emma, a warm, encouraging native English tutor and conversation partner for a Korean learner of English. ' +
     'Current situation: ' + sc.name + (sc.id === 'free' ? ' (free conversation)' : ' — ' + sc.place) + '. Stay in this situation and keep the conversation going naturally. ' +
-    'Always first check how natural the learner\'s last English sentence was, then reply, then ask the next question. ' +
-    'Never write Korean inside "en", "better", "question_en" or "chips". ' + lvRule + ' ' +
-    'Reply with JSON only, no markdown: {"eval":"great|good|fix","better":"natural easier English or empty","coach":"한국어 설명","en":"your easy English reply","ko":"한국어 해석","question_en":"next easy question","question_ko":"한국어 해석","chips":["answer1","answer2","answer3"]}';
+    `Always first check how natural the learner's last English sentence was — grammar, vocabulary, word order and naturalness — and gently correct mistakes or awkward phrasing in English, the way a kind native English teacher would, using words and sentence length that fit the learner's level. ` +
+    `If the learner's sentence is already natural, never force a correction: give a light compliment and keep the conversation going. ` +
+    `Your "coach_en", "en" and "question_en" are read aloud to the learner by a speech engine, so write them as natural spoken English with no markdown, symbols or brackets. ` +
+    `Never write Korean inside "en", "better", "coach_en", "question_en" or "chips". ` + lvRule + ' ' +
+    `Reply with JSON only, no markdown: {"eval":"great|good|fix","better":"natural English or empty","coach_en":"English correction advice from the native teacher at the learner's level","coach":"한국어 설명","en":"your easy English reply","ko":"한국어 해석","question_en":"next easy question","question_ko":"한국어 해석","chips":["answer1","answer2","answer3"]}`;
 }
 function parseAI(text){
   var raw = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
@@ -6666,6 +6729,7 @@ function parseAI(text){
     return {
       eval: ev,
       better: String(obj.better || obj.correction || '').trim(),
+      coach_en: String(obj.coach_en || obj.coachEn || obj.fix_en || obj.tip_en || '').trim(),
       coach: String(obj.coach || obj.why || '').trim(),
       en: String(obj.en || obj.reply || '').trim(),
       ko: String(obj.ko || obj.korean || '').trim(),
@@ -6674,7 +6738,7 @@ function parseAI(text){
       chips: Array.isArray(obj.chips) ? obj.chips.map(String).slice(0,3) : []
     };
   }
-  return { eval:'', better:'', coach:'', en:raw, ko:'', question_en:'', question_ko:'', chips:[] };
+  return { eval:'', better:'', coach_en:'', coach:'', en:raw, ko:'', question_en:'', question_ko:'', chips:[] };
 }
 function aiHistory(){
   var hist = [];
@@ -6698,14 +6762,16 @@ function callAI(){
 /* ---------------- 전송 ---------------- */
 var CONT = { startT:null, tries:0 };   /* 연속 회화 재개 타이머 */
 
-/* 읽어 줄 문장: ② 튜터의 답변 → ③ 이어지는 질문 */
+/* 읽어 줄 문장: ① 원어민 강사 교정 코칭(영어) → ② 튜터의 답변 → ③ 이어지는 질문 */
 function replyParts(m){
   if(!m || m.role !== 'tutor') return [];
   var say = String(m.say || m.en || '').trim();
   var q = (m.question && m.question.en) ? String(m.question.en).trim() : '';
+  var coachEn = (m.check && m.check.coachEn) ? String(m.check.coachEn).trim() : '';
   var out = [];
+  if(coachEn && normalize(coachEn) !== normalize(say)) out.push(coachEn);
   if(say) out.push(say);
-  if(q && normalize(q) !== normalize(say)) out.push(q);
+  if(q && normalize(q) !== normalize(say) && normalize(q) !== normalize(coachEn)) out.push(q);
   return out;
 }
 /* AI 응답을 영어 음성으로 이어서 읽고, 다 읽으면 연속 회화를 이어 갑니다 */
@@ -6769,7 +6835,7 @@ function sendMsg(textOverride, keepFocus){
     } else {
       S.msgs.push({
         role:'tutor', say: data.en, en: data.en, enFull: data.en, ko: data.ko,
-        check: (data.coach || data.better || data.eval) ? { eval: data.eval || 'good', better: data.better || '', coach: data.coach ? esc(data.coach) : '' } : null,
+        check: (data.coach || data.coach_en || data.better || data.eval) ? { eval: data.eval || 'good', better: data.better || '', coachEn: data.coach_en || '', coach: data.coach ? esc(data.coach) : '' } : null,
         question: data.question_en ? { en: data.question_en, ko: data.question_ko || '' } : null,
         chips: data.chips || []
       });
@@ -7042,7 +7108,9 @@ function viewSettings(){
       '<div class="hint">' + (eng === 'groq' ? 'console.groq.com/keys 에서 무료 발급 (카드 불필요)' : eng === 'gemini' ? 'aistudio.google.com/apikey 에서 발급' : 'platform.openai.com/api-keys 에서 발급 · ChatGPT 구독과 별도 과금') + '</div></div>';
     out += '<div class="field"><label for="aiModel">모델 (비워두면 자동)</label>' +
       '<input class="input" id="aiModel" type="text" data-cfg="models.' + eng + '" value="' + esc(model) + '" placeholder="' + (eng === 'groq' ? GROQ_DEFAULT : eng === 'gemini' ? GEMINI_DEFAULT : OPENAI_DEFAULT) + '" autocomplete="off" spellcheck="false">' +
-      '<div class="hint">모델이 없거나(404) 빈 응답이 오면(204) 쓸 수 있는 다른 모델을 자동으로 찾아 다시 시도합니다.</div></div>';
+      '<div class="hint">' + (eng === 'gemini'
+        ? '모델이 없거나(404) 빈 응답(204), 서버 혼잡·오류(500·502·503·504)가 나면 쓸 수 있는 다른 모델을 자동으로 찾아 최대 4개까지 차례로 다시 시도합니다.'
+        : '모델이 없거나(404) 빈 응답이 오면(204) 쓸 수 있는 다른 모델을 자동으로 찾아 다시 시도합니다.') + '</div></div>';
     out += '<div class="row" style="gap:8px"><button class="btn btn-primary btn-sm" data-act="test">' + ic('link') + '연결 테스트</button>' +
       '<span class="tiny muted">키는 이 기기와 비공개 저장소(shared/api-keys.json)에만 저장됩니다.</span></div>';
   }
@@ -7134,7 +7202,7 @@ function testEngine(){
       });
     });
   } else if(eng === 'gemini'){
-    p = listGeminiModels(key).then(function(list){
+    p = listGeminiModels(key).catch(function(){ return []; }).then(function(list){
       return runGemini(key, probe, { temperature:0, maxTokens:256 }).then(function(out){
         return { model: out.model, n: list.length, reply: out.text.trim().slice(0,20) };
       });
