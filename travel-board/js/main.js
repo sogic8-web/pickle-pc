@@ -51,6 +51,10 @@ function bindEvents(){
   document.addEventListener('click', onClick);
   document.addEventListener('change', onChange);
   document.addEventListener('keydown', onKeyDown);
+  /* AI 일정 추출 미리보기 — 새 여행 정보 입력을 고치면 상단 요약도 바로 갱신 */
+  document.addEventListener('input', function(e){
+    if(e.target && e.target.closest && e.target.closest('#exNewTripBox') && typeof updateExtractNewSummary === 'function') updateExtractNewSummary();
+  });
   document.addEventListener('dragover', function(e){
     var dz = e.target.closest && e.target.closest('#dropzone');
     if(dz){ e.preventDefault(); dz.classList.add('drag'); }
@@ -204,6 +208,7 @@ function onClick(e){
     case 'pv-append': applyAiResult('append'); break;
     case 'pv-replace': applyAiResult('replace'); break;
     case 'ex-add': applyExtractPreview(); break;
+    case 'ex-new': applyExtractNewTrip(); break;
     /* 설정 */
     case 'set-engine': switchEngine(ds.engine); break;
     case 'set-eye': toggleEye(ds.target); break;

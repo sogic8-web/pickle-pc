@@ -13,9 +13,13 @@ var GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 var GROQ_CANDIDATES = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'qwen/qwen3-32b'];
 var GEMINI_CANDIDATES = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-4-neon', 'gemini-4-hydrogen'];
 var GEMINI_SLOW_MODEL = 'gemini-4-hydrogen';   /* 503·지연이 잦았던 예전 기본 모델 — 저장돼 있으면 비우고 빠른 기본 모델로 옮깁니다 */
-var GEMINI_TIMEOUT_FIRST = 10000;   /* 첫 시도 10초 — 막힌 모델에서 수십 초를 기다리지 않음 */
-var GEMINI_TIMEOUT_RETRY = 8000;    /* 폴백 재시도 8초 */
-var GEMINI_TIMEOUT_LIST = 8000;     /* 모델 목록 조회 8초 */
+var GEMINI_TIMEOUT_FIRST = 10000;        /* 짧은 호출(연결 테스트 등) 첫 시도 10초 — 막힌 모델에서 수십 초를 기다리지 않음 */
+var GEMINI_TIMEOUT_RETRY = 8000;         /* 짧은 호출 폴백 재시도 8초 */
+var GEMINI_TIMEOUT_LONG_FIRST = 45000;   /* 긴 생성(코스 추천·일정 추출·OCR) 첫 시도 45초 — 수천 토큰 JSON·7박 9일 일정표를 끊지 않음 */
+var GEMINI_TIMEOUT_LONG_RETRY = 35000;   /* 긴 생성 폴백 재시도 35초 */
+var GEMINI_TIMEOUT_LIST = 8000;          /* 모델 목록 조회 8초 */
+var AI_LONG_MAX_TOKENS = 1000;           /* maxTokens가 이 이상이거나 long:true면 긴 생성 호출로 봅니다 */
+var EXTRACT_MAX_CHARS = 20000;           /* 문서에서 AI로 넘기는 최대 글자 수 — 7박 9일 일정표(12,000자대) PDF도 잘리지 않게 */
 var GEMINI_NO_THINK = {};           /* thinkingConfig 미지원(400)으로 확인된 모델 — 이번 세션에서는 빼고 호출 */
 
 /* ------------------------------ 키 상태 ------------------------------ */
@@ -73,7 +77,7 @@ function groqOnce(key, model, messages, opt){
   if(opt.json) body.response_format = { type:'json_object' };
   return fetchT(GROQ_URL, {
     method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key }, body: JSON.stringify(body)
-  }, opt.timeout || 60000).then(function(res){
+  }, opt.timeoutMs || opt.timeout || 60000).then(function(res){
     return res.text().then(function(txt){
       if(!res.ok) throw aiErr(res.status, txt, 'groq');
       var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw aiErr(204, txt, 'groq'); }
@@ -150,6 +154,24 @@ function pickGemini(list){
   var light = /lite|8b|thinking|preview|exp/i;
   return out.filter(function(id){ return !light.test(id); }).concat(out.filter(function(id){ return light.test(id); }));
 }
+/* 호출 성격 구분 — 여행 코스·일정 JSON·OCR처럼 수천 토큰을 생성하는 호출은 maxTokens>=1000 또는 long:true */
+function aiIsLongCall(opt){
+  if(!opt) return false;
+  if(opt.long === true) return true;
+  return Number(opt.maxTokens || 0) >= AI_LONG_MAX_TOKENS;
+}
+/* 긴 호출 45초/35초, 짧은 호출 10초/8초. timeoutMs를 주면 그 값으로, timeout을 주면 상한으로 둡니다 */
+function geminiTimeouts(opt){
+  opt = opt || {};
+  var long = aiIsLongCall(opt);
+  var first = long ? GEMINI_TIMEOUT_LONG_FIRST : GEMINI_TIMEOUT_FIRST;
+  var retry = long ? GEMINI_TIMEOUT_LONG_RETRY : GEMINI_TIMEOUT_RETRY;
+  var custom = Number(opt.timeoutMs || 0);
+  if(custom > 0){ first = custom; retry = custom; }
+  var cap = Number(opt.timeout || 0);
+  if(cap > 0){ first = Math.min(first, cap); retry = Math.min(retry, cap); }
+  return { first: first, retry: retry };
+}
 function listGeminiModels(key, ms){
   return fetchT(GEMINI_BASE + '/models?pageSize=200&key=' + encodeURIComponent(key), {}, ms || 15000).then(function(res){
     return res.text().then(function(txt){
@@ -174,7 +196,7 @@ function geminiOnce(key, model, messages, opt, noThink){
   if(sys) body.systemInstruction = { parts:[{ text: sys }] };
   return fetchT(GEMINI_BASE + '/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
-  }, opt.timeout || GEMINI_TIMEOUT_FIRST).then(function(res){
+  }, opt.timeout || geminiTimeouts(opt).first).then(function(res){
     if(res.status === 400 && useThink){
       GEMINI_NO_THINK[model] = 1;   /* 다음부터는 이 모델에 thinkingConfig를 붙이지 않습니다 */
       return geminiOnce(key, model, messages, opt, true);
@@ -216,8 +238,9 @@ function geminiFallbackOrder(list, model){
   });
   return out;
 }
-/* 첫 시도 10초 → 실패(429 포함)하면 최대 4개 모델을 8초 제한으로 차례로 시도하고 성공한 모델을 설정에 저장 */
-function geminiWithFallback(key, model, attempt){
+/* 짧은 호출은 첫 시도 10초·폴백 8초, 긴 생성 호출은 45초·35초 제한 → 실패(429 포함)하면 최대 4개 모델을 차례로 시도하고 성공한 모델을 설정에 저장 */
+function geminiWithFallback(key, model, attempt, opt){
+  var t = geminiTimeouts(opt);
   function keep(out){
     if(out && out.model){
       if(!CFG.models) CFG.models = {};
@@ -225,7 +248,7 @@ function geminiWithFallback(key, model, attempt){
     }
     return out;
   }
-  return Promise.resolve().then(function(){ return attempt(model, GEMINI_TIMEOUT_FIRST); }).then(keep).catch(function(e){
+  return Promise.resolve().then(function(){ return attempt(model, t.first); }).then(keep).catch(function(e){
     if(!geminiRetryable(e)) throw e;
     return listGeminiModels(key, GEMINI_TIMEOUT_LIST).catch(function(){ return []; }).then(function(list){
       var tries = geminiFallbackOrder(list, model).slice(0, 4);
@@ -234,7 +257,7 @@ function geminiWithFallback(key, model, attempt){
       tries.forEach(function(m){
         chain = chain.catch(function(prev){
           if(prev && !geminiRetryable(prev)) throw prev;
-          return attempt(m, GEMINI_TIMEOUT_RETRY).then(keep);
+          return attempt(m, t.retry).then(keep);
         });
       });
       return chain;
@@ -245,9 +268,9 @@ function runGemini(key, messages, opt){
   opt = opt || {};
   var model = activeModel('gemini');
   return geminiWithFallback(key, model, function(m, ms){
-    var o = Object.assign({}, opt, { timeout: Math.min(opt.timeout || ms, ms) });
+    var o = Object.assign({}, opt, { timeout: ms });
     return geminiModelCall(key, m, messages, o);
-  });
+  }, opt);
 }
 
 /* ------------------------------ 공통 호출 ------------------------------ */
@@ -302,7 +325,7 @@ function geminiVisionOnce(key, b64, mime, model, ms, noThink){
   };
   return fetchT(GEMINI_BASE + '/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
-  }, ms || GEMINI_TIMEOUT_FIRST).then(function(res){
+  }, ms || GEMINI_TIMEOUT_LONG_FIRST).then(function(res){
     if(res.status === 400 && useThink){
       GEMINI_NO_THINK[model] = 1;
       return geminiVisionOnce(key, b64, mime, model, ms, true);
@@ -320,7 +343,7 @@ function geminiVisionOnce(key, b64, mime, model, ms, noThink){
 async function geminiVisionOCR(b64, mime){
   var key = keyOf('gemini'); if(!key) throw new Error('Gemini 키 없음');
   var model = activeModel('gemini');
-  var out = await geminiWithFallback(key, model, function(m, ms){ return geminiVisionOnce(key, b64, mime, m, ms, false); });
+  var out = await geminiWithFallback(key, model, function(m, ms){ return geminiVisionOnce(key, b64, mime, m, ms, false); }, { long: true, maxTokens: 2400 });
   return cleanText(out.text);
 }
 
@@ -484,8 +507,16 @@ function normAiResult(raw, trip){
   /* 일정 항목에 미리보기 선택 플래그 */
   days.forEach(function(d){ d.items.forEach(function(it){ it._sel = true; }); });
 
-  var ckRaw = obj.checklist || obj.packing || obj.packingList || obj.prepare || [];
-  var checklist = (Array.isArray(ckRaw) ? ckRaw : []).map(function(c){
+  var checklist = normAiChecklist(obj.checklist || obj.packing || obj.packingList || obj.prepare || []);
+  var costGuide = normAiCostGuide(obj.costGuide || obj.costs || obj.budget || []);
+
+  var tips = (Array.isArray(obj.tips) ? obj.tips : []).map(function(t){ return String(t || '').trim(); }).filter(Boolean).slice(0, 8);
+  var recommendedDates = normRecommendedDates(obj);
+  return { days: days, checklist: checklist, costGuide: costGuide, tips: tips, recommendedDates: recommendedDates };
+}
+/* AI 응답의 준비물 목록 정리 (추천·문서 추출 공용) */
+function normAiChecklist(ckRaw){
+  return (Array.isArray(ckRaw) ? ckRaw : []).map(function(c){
     if(typeof c === 'string') return { cat: guessCheckCat(c), text:c.trim(), _sel:true };
     if(!c || typeof c !== 'object') return null;
     var text = String(c.text || c.item || c.name || '').trim(); if(!text) return null;
@@ -493,10 +524,11 @@ function normAiResult(raw, trip){
     if(CHECK_CATS.indexOf(cat) < 0) cat = guessCheckCat(text);
     return { cat: cat, text: text, _sel:true };
   }).filter(Boolean);
-
-  var guideRaw = obj.costGuide || obj.costs || obj.budget || [];
+}
+/* AI 응답의 필수 비용 가이드 정리 (추천·문서 추출 공용) */
+function normAiCostGuide(guideRaw){
   var guideArr = Array.isArray(guideRaw) ? guideRaw : Object.keys(guideRaw || {}).map(function(k){ var v = guideRaw[k]; return (v && typeof v === 'object') ? Object.assign({ key:k }, v) : { key:k, label:k, amount:v }; });
-  var costGuide = guideArr.map(function(g){
+  return guideArr.map(function(g){
     if(!g || typeof g !== 'object') return null;
     var key = String(g.key || '').trim(), label = String(g.label || g.name || g.item || '').trim();
     var preset = matchCostPreset(key, label);
@@ -504,10 +536,25 @@ function normAiResult(raw, trip){
     if(!label) return null;
     return { key: key, label: label, amount: Math.max(0, Math.round(num(g.amount || g.cost || g.price))), memo: String(g.memo || g.note || g.reason || '').trim(), _sel:true };
   }).filter(Boolean);
-
-  var tips = (Array.isArray(obj.tips) ? obj.tips : []).map(function(t){ return String(t || '').trim(); }).filter(Boolean).slice(0, 8);
-  var recommendedDates = normRecommendedDates(obj);
-  return { days: days, checklist: checklist, costGuide: costGuide, tips: tips, recommendedDates: recommendedDates };
+}
+/* 비용 가이드를 여행의 필수 비용 칸에 반영합니다 (replace면 금액을 덮어씀) */
+function applyCostGuideToTrip(trip, list, replace){
+  if(!trip || !Array.isArray(list)) return 0;
+  if(!Array.isArray(trip.costs)) trip.costs = defaultCosts();
+  var n = 0;
+  list.forEach(function(g){
+    if(!g || !(g.amount > 0)) return;
+    var preset = matchCostPreset(g.key, g.label);
+    var target = trip.costs.filter(function(c){ return (preset && c.key === preset.key) || c.label === g.label || (preset && c.label === preset.label); })[0];
+    if(target){
+      if(replace || !(target.amount > 0)) target.amount = Math.round(g.amount);
+      if(g.memo && !target.memo) target.memo = g.memo;
+    } else {
+      trip.costs.push(normCost({ id: uid('cost'), key:(preset && preset.key) || g.key, icon:(preset && preset.icon) || '💡', label:g.label, group:(preset && preset.group) || '기타', hint:g.memo || 'AI 추천 가이드', amount: Math.round(g.amount), included:true, status:'예정', memo:g.memo || '' }));
+    }
+    n++;
+  });
+  return n;
 }
 /* 월·일수 선택 모드의 항공권 가성비 추천 날짜(recommended_dates) 정리 */
 function normRecommendedDates(obj){
@@ -748,7 +795,7 @@ async function runAiRecommend(){
     var rj = await aiChatJson([
       { role:'system', content: recSystemPrompt(flex) },
       { role:'user', content: buildRecUserPrompt(trip) }
-    ], { maxTokens: 6000, temperature: 0.7, json: true, timeout: 90000 });
+    ], { maxTokens: 6000, temperature: 0.7, json: true, long: true });
     var out = rj.out, raw = rj.raw;
     var result = normAiResult(raw, trip);
     if(!result.days.length && !result.checklist.length && !result.costGuide.length) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
@@ -888,16 +935,7 @@ function applyAiResult(mode){
   }
   /* 필수 비용 가이드 */
   var pickedCg = r.costGuide.filter(function(g){ return g._sel && g.amount > 0; });
-  pickedCg.forEach(function(g){
-    var preset = matchCostPreset(g.key, g.label);
-    var target = trip.costs.filter(function(c){ return (preset && c.key === preset.key) || c.label === g.label || (preset && c.label === preset.label); })[0];
-    if(target){
-      if(mode === 'replace' || !(target.amount > 0)) target.amount = Math.round(g.amount);
-      if(g.memo && !target.memo) target.memo = g.memo;
-    } else {
-      trip.costs.push(normCost({ id: uid('cost'), key:(preset && preset.key) || g.key, icon:(preset && preset.icon) || '💡', label:g.label, group:(preset && preset.group) || '기타', hint:g.memo || 'AI 추천 가이드', amount: Math.round(g.amount), included:true, status:'예정', memo:g.memo || '' }));
-    }
-  });
+  applyCostGuideToTrip(trip, pickedCg, mode === 'replace');
   touchTrip(trip);
   closeModal();
   UI.view = 'plan'; UI.dayFilter = 'all';
@@ -905,17 +943,68 @@ function applyAiResult(mode){
   toast((mode === 'replace' ? '추천으로 새로 채웠습니다' : '추천 항목을 추가했습니다') + ' · 일정 ' + picked + '개' + (pickedCk.length ? ' · 준비물 ' + pickedCk.length + '개' : '') + (pickedCg.length ? ' · 비용 가이드 ' + pickedCg.length + '개' : '') + dateNote, 'ok');
 }
 
+/* ------------------------------ 문서 추출용 여행 기본 정보(trip_meta) ------------------------------ */
+function normIsoDateLoose(v){
+  var s = String(v == null ? '' : v).trim();
+  if(!s) return '';
+  var m = /^(\d{4})\s*[.\-\/년]?\s*(\d{1,2})\s*[.\-\/월]?\s*(\d{1,2})\s*일?$/.exec(s);
+  if(!m) return '';
+  var y = +m[1], mo = +m[2], d = +m[3];
+  if(mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  var dt = new Date(y, mo - 1, d);
+  if(dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+  return y + '-' + pad2(mo) + '-' + pad2(d);
+}
+/* 문서에서 뽑은 여행 정보 정리 — 날짜가 없고 박수만 있으면 현재 여행 출발일(없으면 오늘) 기준으로 계산 */
+function normTripMeta(raw, trip){
+  var m = raw && typeof raw === 'object' ? raw : {};
+  var curTrip = trip || {};
+  var title = String(m.title || m.name || '').trim();
+  var destination = String(m.destination || m.city || m.dest || '').trim();
+  var country = String(m.country || '').trim();
+  var start = normIsoDateLoose(m.start_date || m.startDate || m.start || '');
+  var end = normIsoDateLoose(m.end_date || m.endDate || m.end || '');
+  var nights = Math.round(num(m.nights != null ? m.nights : (m.nightsCount != null ? m.nightsCount : m.nights_count)));
+  if(!(nights > 0)) nights = 0;
+  if(start && end && end >= start) nights = Math.round((parseISO(end) - parseISO(start)) / 86400000);
+  if(start && !end && nights > 0) end = addDaysISO(start, nights);
+  if(!start && end && nights > 0) start = addDaysISO(end, -nights);
+  if(!start && !end && nights > 0){
+    var base = normIsoDateLoose(curTrip.startDate) || todayISO();
+    start = base; end = addDaysISO(base, nights);
+  }
+  if(start && end && end < start) end = addDaysISO(start, nights);
+  if(!(nights > 0) && start && end && end >= start) nights = Math.round((parseISO(end) - parseISO(start)) / 86400000);
+  nights = clamp(nights, 0, 60);
+  var people = Math.round(num(m.people != null ? m.people : m.travelers));
+  if(!(people > 0)) people = Math.round(num(curTrip.people)) || 2;
+  people = clamp(people, 1, 99);
+  var currency = String(m.currency || m.cur || '').trim().toUpperCase();
+  if(CURRENCIES.indexOf(currency) < 0) currency = '';
+  var destOut = destination || String(curTrip.destination || '').trim();
+  if(!title){
+    if(destOut) title = destOut + (nights > 0 ? (' ' + nights + '박 ' + (nights + 1) + '일') : ' 여행');
+    else title = '문서에서 만든 새 여행';
+  }
+  return { title: title, destination: destOut, country: country, start_date: start, end_date: end, nights: nights, people: people, currency: currency };
+}
+
 /* ------------------------------ 문서에서 일정 자동 추출 ------------------------------ */
 function extractSystemPrompt(){
   return [
-    '너는 여행 일정표·예약 확인서·메뉴판 같은 문서에서 여행 일정 항목을 정확히 뽑아내는 도우미다.',
+    '너는 여행 일정표·예약 확인서·안내서 같은 문서에서 여행 기본 정보(trip_meta)와 여행 일정 항목(items)을 정확히 뽑아내는 도우미다.',
     '반드시 유효한 JSON 객체 하나만 출력한다. 설명·마크다운 코드블록 없이 JSON만.',
-    '형식: {"items":[{"day":1,"time":"09:00","cat":"관광|식당|카페|숙소|이동|쇼핑|기타","title":"장소·일정명","place":"주소·상호(문서에 있으면)","transport":"도보|렌터카|택시|버스|전철·지하철|기차|항공|페리·선박|기타","transportNote":"이동 시간·경로","cost":0,"currency":"통화 코드","memo":"예약번호·주의","menu":[{"name":"메뉴명","price":0,"qty":1,"note":"메모"}]}]}',
+    '형식: {"trip_meta":{"title":"여행 제목(예: 리스본 7박 9일)","destination":"대표 여행지 도시(예: 리스본)","country":"국가(예: 포르투갈)","start_date":"YYYY-MM-DD","end_date":"YYYY-MM-DD","nights":7,"people":2,"currency":"EUR"},"items":[{"day":1,"time":"09:00","cat":"관광|식당|카페|숙소|이동|쇼핑|기타","title":"장소·일정명","place":"주소·상호(문서에 있으면)","transport":"도보|렌터카|택시|버스|전철·지하철|기차|항공|페리·선박|자전거|기타","transportNote":"이동 시간·경로","cost":0,"currency":"통화 코드","memo":"예약번호·주의","menu":[{"name":"메뉴명","price":0,"qty":1,"note":"메모"}]}],"checklist":[{"cat":"여권·서류|의류·날씨|전자·통신|상비약·세면|결제·현지","text":"준비물"}],"costGuide":[{"key":"flight|roaming|supplies|insurance|hotel|local|airport|reserve","label":"항목명","amount":0,"memo":"근거"}]}',
     '규칙:',
-    '- 문서에 있는 일정·장소·식당·숙소·이동 정보를 빠뜨리지 말고 시간 순서대로 뽑는다.',
+    '- trip_meta: 문서의 제목·머리말·요약에서 여행 제목(title), 대표 여행지 도시(destination), 국가(country), 출발일(start_date)·도착일(end_date), 박수(nights), 인원(people), 현지 통화(currency)를 뽑는다.',
+    '- 날짜는 YYYY-MM-DD로 적는다. 연도가 없으면 문서의 다른 날짜·요일에 맞는 연도를 쓰고, 그래도 알 수 없으면 오늘 이후 가장 가까운 해당 날짜로 정한다.',
+    '- 출발일과 도착일을 알면 nights는 두 날짜의 차이(박)다. 날짜가 없고 nights(박수)만 있으면 start_date·end_date는 빈 문자열로 둔다(앱이 날짜를 계산해 채운다). 인원을 알 수 없으면 2로 둔다.',
+    '- title을 알 수 없으면 destination과 박수로 "리스본 7박 8일"처럼 만든다.',
+    '- 문서에 있는 일정·장소·식당·숙소·이동 정보를 빠뜨리지 말고 날짜·시간 순서대로 모두 뽑는다.',
     '- 날짜가 있으면 1일차=첫 날 기준으로 day를 정한다. 날짜가 없으면 day는 1로 둔다.',
     '- 식당·카페에 메뉴·가격이 적혀 있으면 menu 배열에 넣는다.',
     '- 비용·가격이 있으면 숫자만 cost 또는 menu.price에 넣는다. 통화는 문서에 적힌 단위를 따른다(원=KRW, 엔=JPY, 달러=USD, 위안=CNY, 유로=EUR, 바트=THB). 문서에 통화가 없을 때만 여행 기준 통화를 쓴다.',
+    '- checklist는 문서에 준비물·짐 목록이 있을 때만, costGuide는 항공·숙박·교통·예산 같은 비용 정보가 있을 때만 뽑는다. 없으면 빈 배열 []로 둔다.',
     '- 문서에 없는 내용은 지어내지 않는다. 항목이 없으면 items는 빈 배열.',
     '- JSON 이외의 글자를 절대 출력하지 않는다.'
   ].join('\n');
@@ -931,28 +1020,32 @@ async function runFileExtract(id){
   }
   var text = await getFileText(id);
   if(!text){ toast('이 파일에서 추출된 텍스트가 없습니다.', 'warn'); return; }
-  var clipped = text.length > 11000 ? text.slice(0, 11000) + '\n… (이하 생략)' : text;
+  var clipped = text.length > EXTRACT_MAX_CHARS ? text.slice(0, EXTRACT_MAX_CHARS) + '\n… (이하 생략)' : text;
   UI.extractBusy = id;
   if(UI.view === 'files') renderView();
   if(MODAL && MODAL.kind === 'filePreview'){ closeModal(); }
-  toast('AI가 문서에서 일정을 뽑고 있습니다…', 'info');
+  toast('AI가 문서에서 일정을 뽑고 있습니다… (최대 45초)', 'info');
   try{
-    var prompt = '아래 문서는 "' + f.name + '" 파일에서 추출한 텍스트입니다. 여행 일정 항목을 JSON으로 뽑아 주세요.\n\n----- 문서 시작 -----\n' + clipped + '\n----- 문서 끝 -----';
+    var prompt = '아래 문서는 "' + f.name + '" 파일에서 추출한 텍스트입니다. 문서에서 여행 기본 정보(trip_meta)와 여행 일정 항목(items), 있으면 준비물·비용 정보까지 JSON으로 뽑아 주세요.\n\n----- 문서 시작 -----\n' + clipped + '\n----- 문서 끝 -----';
     var rj = await aiChatJson([
       { role:'system', content: extractSystemPrompt() },
       { role:'user', content: prompt }
-    ], { maxTokens: 5000, temperature: 0.2, json: true, timeout: 90000 });
+    ], { maxTokens: 8000, temperature: 0.2, json: true, long: true });
     var out = rj.out, raw = rj.raw;
+    var rawObj = (!raw || Array.isArray(raw)) ? {} : raw;
     var arr = Array.isArray(raw) ? raw : (raw.items || raw.schedule || raw.days || raw.itinerary || []);
     var items = [];
     if(Array.isArray(raw.days)){ raw.days.forEach(function(d, di){ (d.items || d.places || []).forEach(function(x){ var it = normAiItem(Object.assign({ day: d.day || di + 1 }, x), trip, d.day || di + 1); if(it) items.push(it); }); }); }
     else { (Array.isArray(arr) ? arr : []).forEach(function(x, i){ var it = normAiItem(x, trip, 1); if(it) items.push(it); }); }
     if(!items.length) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
     items.forEach(function(it){ it._sel = true; });
+    var meta = normTripMeta(rawObj.trip_meta || rawObj.tripMeta || rawObj.meta || {}, trip);
+    var checklist = normAiChecklist(rawObj.checklist || rawObj.packing || rawObj.packingList || rawObj.prepare || []);
+    var costGuide = normAiCostGuide(rawObj.costGuide || rawObj.costs || rawObj.budget || []);
     UI.extractBusy = null;
     if(UI.view === 'files') renderView();
     UI.view = 'files';
-    openModal('extractPreview', { items: items, fileName: f.name, engine: out.engine, model: out.model });
+    openModal('extractPreview', { items: items, fileName: f.name, fileId: f.id, meta: meta, checklist: checklist, costGuide: costGuide, engine: out.engine, model: out.model });
   }catch(e){
     UI.extractBusy = null;
     if(UI.view === 'files') renderView();
@@ -962,9 +1055,29 @@ async function runFileExtract(id){
 }
 function modalExtractPreview(){
   var d = MODAL.data, items = d.items, trip = getTrip();
-  var maxDay = Math.max(tripDayCount(trip), 6);
+  var meta = d.meta || normTripMeta({}, trip);
+  var metaNd = nightsDays({ startDate: meta.start_date, endDate: meta.end_date });
+  var metaDays = (meta.start_date && meta.end_date) ? metaNd.days : (meta.nights > 0 ? meta.nights + 1 : 0);
+  var maxDay = Math.max(tripDayCount(trip), 6, metaDays);
   items.forEach(function(it){ if(it.day > maxDay) maxDay = it.day; });
-  var body = '<div class="tiny muted" style="margin-bottom:10px">"' + esc(d.fileName) + '"에서 <b>' + items.length + '개</b> 항목을 찾았습니다. 반영할 항목과 일차를 확인해 주세요.</div>' +
+  maxDay = Math.min(maxDay, 60);
+  var cgWithAmount = (d.costGuide || []).filter(function(g){ return g.amount > 0; });
+  var extraBits = [];
+  if(d.checklist && d.checklist.length) extraBits.push('준비물 ' + d.checklist.length + '개');
+  if(cgWithAmount.length) extraBits.push('비용 가이드 ' + cgWithAmount.length + '개');
+  var newTripBox = '<div class="card pad-sm" id="exNewTripBox" style="margin-bottom:12px">' +
+    '<div class="sec-head" style="margin-bottom:6px"><h3 style="font-size:14px">🆕 새 여행으로 만들기</h3><span class="cap">문서에서 읽은 정보 · 고칠 수 있어요</span></div>' +
+    '<div class="small" id="exNewSummary" style="font-weight:800;margin-bottom:8px;line-height:1.5">' + esc(extractNewSummaryText(meta)) + '</div>' +
+    '<div class="form-grid">' +
+      '<label class="fld full"><span class="lbl">✏️ 여행명</span><input type="text" class="text-in" id="exTripTitle" value="' + esc(meta.title) + '" autocomplete="off"></label>' +
+      '<label class="fld"><span class="lbl">📍 여행지</span><input type="text" class="text-in" id="exTripDest" value="' + esc(meta.destination) + '" autocomplete="off"></label>' +
+      '<label class="fld"><span class="lbl">🌏 국가</span><input type="text" class="text-in" id="exTripCountry" value="' + esc(meta.country) + '" autocomplete="off"></label>' +
+      '<label class="fld"><span class="lbl">📅 출발일</span><input type="date" class="text-in" id="exTripStart" value="' + esc(meta.start_date) + '"></label>' +
+      '<label class="fld"><span class="lbl">📅 도착일</span><input type="date" class="text-in" id="exTripEnd" value="' + esc(meta.end_date) + '"></label>' +
+      '<label class="fld"><span class="lbl">👥 인원</span><div class="input-group"><input type="number" id="exTripPeople" min="1" max="99" value="' + esc(meta.people) + '" inputmode="numeric" aria-label="새 여행 인원"><span class="suffix">명</span></div></label>' +
+    '</div></div>';
+  var body = newTripBox +
+    '<div class="tiny muted" style="margin-bottom:10px">"' + esc(d.fileName) + '"에서 <b>' + items.length + '개</b> 항목을 찾았습니다. 반영할 항목과 일차를 확인해 주세요.' + (extraBits.length ? ' <span class="badge green" style="font-size:10px">새 여행에 함께 채움: ' + esc(extraBits.join(' · ')) + '</span>' : '') + '</div>' +
     '<div class="prev-day"><div class="prev-items">' + items.map(function(it, i){
       var menuTxt = (it.menu || []).map(function(m){ return m.name + (m.price ? ' ' + fmtCur(m.price * (m.qty || 1), it.cur || trip.currency) : ''); }).join(' · ');
       return '<div class="prev-item"><input type="checkbox" class="js-ex-item" data-i="' + i + '"' + (it._sel ? ' checked' : '') + ' style="margin-top:3px;accent-color:#10b981">' +
@@ -976,9 +1089,10 @@ function modalExtractPreview(){
           (function(){ var o = ''; for(var dd = 1; dd <= maxDay; dd++) o += '<option value="' + dd + '"' + (dd === it.day ? ' selected' : '') + '>' + dd + '일차</option>'; return o; })() +
         '</select></div>';
     }).join('') + '</div></div>';
-  var foot = '<span class="left-note">선택한 항목을 현재 여행 일정에 추가합니다</span>' +
+  var foot = '<span class="left-note">선택한 항목을 기존 여행에 추가하거나, 새 여행을 만들어 바로 옮깁니다</span>' +
     '<button class="btn ghost" type="button" data-act="modal-close">취소</button>' +
-    '<button class="btn primary" type="button" data-act="ex-add">선택 항목 일정에 추가</button>';
+    '<button class="btn soft" type="button" data-act="ex-add">기존 일정에 추가</button>' +
+    '<button class="btn primary" type="button" data-act="ex-new">🆕 새 여행으로 만들기</button>';
   return modalShell({ emo:'✨', title:'AI 일정 추출 결과', sub: engineLabel(d.engine) + ' · ' + esc(d.model), size:'lg', body:body, foot:foot });
 }
 function applyExtractPreview(){
@@ -996,4 +1110,92 @@ function applyExtractPreview(){
   UI.view = 'plan'; UI.dayFilter = 'all';
   renderAll();
   toast('문서에서 ' + n + '개 일정을 추가했습니다.', 'ok');
+}
+/* -------- AI 일정 추출 미리보기 — 새 여행으로 만들기 -------- */
+function extractNewSummaryText(meta){
+  meta = meta || {};
+  var nd = nightsDays({ startDate: meta.start_date, endDate: meta.end_date });
+  var dayTxt = (meta.start_date && meta.end_date) ? (nd.nights + '박 ' + nd.days + '일')
+    : (meta.nights > 0 ? (meta.nights + '박 ' + (meta.nights + 1) + '일') : '일정 미정');
+  return (meta.title || '새 여행') + ' · ' + (meta.destination || '여행지 미정') + (meta.country ? ', ' + meta.country : '') + ' · ' + dayTxt + ' · ' + (meta.people || 2) + '명';
+}
+/* 미리보기 모달의 수정 입력값을 읽어 새 여행 정보로 정리 */
+function readExtractNewMeta(fallback, trip){
+  fallback = fallback || {};
+  function val(id, fb){ var el = $('#' + id); return el ? String(el.value == null ? '' : el.value).trim() : String(fb == null ? '' : fb).trim(); }
+  var title = val('exTripTitle', fallback.title);
+  var dest = val('exTripDest', fallback.destination);
+  var country = val('exTripCountry', fallback.country);
+  var start = val('exTripStart', fallback.start_date);
+  var end = val('exTripEnd', fallback.end_date);
+  var people = Math.round(num(val('exTripPeople', fallback.people)));
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start) || !parseISO(start)) start = '';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(end) || !parseISO(end)) end = '';
+  var nights = fallback.nights > 0 ? fallback.nights : 0;
+  if(start && !end && nights > 0) end = addDaysISO(start, nights);
+  if(!start && end && nights > 0) start = addDaysISO(end, -nights);
+  if(start && end && end < start) end = nights > 0 ? addDaysISO(start, nights) : start;
+  if(!(people > 0)) people = fallback.people || (trip && trip.people) || 2;
+  people = clamp(people, 1, 99);
+  var span = (start && end) ? Math.max(0, Math.round((parseISO(end) - parseISO(start)) / 86400000)) : 0;
+  if(!title){
+    title = dest ? (dest + (start && end ? (' ' + span + '박 ' + (span + 1) + '일') : ' 여행')) : (fallback.title || '문서에서 만든 새 여행');
+  }
+  return { title: title, destination: dest, country: country, start_date: start, end_date: end, nights: span || nights, people: people, currency: fallback.currency || '' };
+}
+function updateExtractNewSummary(){
+  if(!MODAL || MODAL.kind !== 'extractPreview') return;
+  var el = $('#exNewSummary'); if(!el) return;
+  var trip = getTrip();
+  var m = readExtractNewMeta(MODAL.data.meta || {}, trip);
+  el.textContent = extractNewSummaryText(m);
+}
+async function applyExtractNewTrip(){
+  if(!MODAL || MODAL.kind !== 'extractPreview') return;
+  var d = MODAL.data; if(d._busy) return;
+  var trip = getTrip(); if(!trip) return;
+  var picked = (d.items || []).filter(function(it){ return it._sel; });
+  if(!picked.length){ toast('새 여행에 넣을 항목을 하나 이상 선택해 주세요.', 'warn'); return; }
+  d._busy = true;
+  try{
+    var meta = readExtractNewMeta(d.meta || normTripMeta({}, trip), trip);
+    var cur = meta.currency || trip.currency || 'KRW';
+    /* 새 여행 생성 (buildTrip + normTrip) */
+    var nt = normTrip(buildTrip({
+      name: meta.title, destination: meta.destination, country: meta.country,
+      people: meta.people, startDate: meta.start_date, endDate: meta.end_date,
+      dateMode: 'fixed', currency: cur
+    }));
+    if(!nt) throw new Error('새 여행을 만들지 못했습니다.');
+    /* 추출된 일정(선택 항목) — 식당 메뉴 포함 */
+    picked.forEach(function(it){
+      var copy = JSON.parse(JSON.stringify(it));
+      copy.id = uid('it'); delete copy._sel;
+      if(!copy.cur) copy.cur = cur;
+      insertItemOrdered(nt, normItem(copy));
+    });
+    /* 준비물(문서에 있으면) */
+    var pickedCk = (d.checklist || []).filter(function(c){ return c._sel; });
+    if(pickedCk.length) nt.checklist = pickedCk.map(function(c){ return normCheck({ id: uid('ck'), cat:c.cat, text:c.text, done:false }); });
+    /* 필수 비용(문서에 있으면) */
+    var pickedCg = (d.costGuide || []).filter(function(g){ return g._sel && g.amount > 0; });
+    applyCostGuideToTrip(nt, pickedCg, false);
+    /* 원본 자료도 새 여행 자료함으로 복사(원본·추출 텍스트 이어짐) */
+    var copied = null;
+    if(d.fileId && typeof copyFileToTrip === 'function'){
+      try{ copied = await copyFileToTrip(d.fileId, nt); }catch(e){ copied = null; }
+    }
+    /* 새 여행 추가·활성화 후 새 여행 보드로 전환 */
+    ST.trips.push(nt);
+    ST.activeTripId = nt.id;
+    touchTrip(nt);
+    d._busy = false;
+    closeModal();
+    UI.view = 'plan'; UI.dayFilter = 'all';
+    renderAll();
+    toast('새 여행 "' + nt.name + '"을 만들었습니다 · 일정 ' + picked.length + '개' + (pickedCk.length ? ' · 준비물 ' + pickedCk.length + '개' : '') + (pickedCg.length ? ' · 비용 ' + pickedCg.length + '개' : '') + (copied ? ' · 자료 1개' : ''), 'ok');
+  }catch(e){
+    d._busy = false;
+    toast('새 여행을 만들지 못했습니다. ' + (e && e.message || ''), 'err');
+  }
 }

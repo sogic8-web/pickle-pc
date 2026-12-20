@@ -420,3 +420,18 @@ async function getFileText(id){
   var rec = await idbGet(id);
   return rec && rec.text ? rec.text : '';
 }
+/* 다른 여행의 자료함으로 원본·추출 텍스트까지 복사합니다 (AI 일정 추출 → 새 여행으로 만들기) */
+async function copyFileToTrip(srcId, targetTrip){
+  if(!targetTrip) return null;
+  var f = findFile(srcId);
+  if(!f) return null;
+  var meta = normFile(Object.assign({}, f, { id: uid('f'), addedAt: now() }));
+  if(!meta) return null;
+  try{
+    var rec = await idbGet(srcId);
+    if(rec) await idbPut(Object.assign({}, rec, { id: meta.id }));
+  }catch(e){ /* 원본 복사에 실패해도 새 여행 자료함 목록에는 연결 */ }
+  targetTrip.files = targetTrip.files || [];
+  targetTrip.files.push(meta);
+  return meta;
+}
