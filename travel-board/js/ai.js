@@ -8,10 +8,15 @@
 var GROQ_DEFAULT = 'openai/gpt-oss-120b';
 var GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 var GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
-var GEMINI_DEFAULT = 'gemini-4-hydrogen';
+var GEMINI_DEFAULT = 'gemini-3.8-flash';   /* 빠르고 안정적인 Flash 계열 우선 */
 var GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 var GROQ_CANDIDATES = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'qwen/qwen3-32b'];
-var GEMINI_CANDIDATES = ['gemini-4-hydrogen', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+var GEMINI_CANDIDATES = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-4-neon', 'gemini-4-hydrogen'];
+var GEMINI_SLOW_MODEL = 'gemini-4-hydrogen';   /* 503·지연이 잦았던 예전 기본 모델 — 저장돼 있으면 비우고 빠른 기본 모델로 옮깁니다 */
+var GEMINI_TIMEOUT_FIRST = 10000;   /* 첫 시도 10초 — 막힌 모델에서 수십 초를 기다리지 않음 */
+var GEMINI_TIMEOUT_RETRY = 8000;    /* 폴백 재시도 8초 */
+var GEMINI_TIMEOUT_LIST = 8000;     /* 모델 목록 조회 8초 */
+var GEMINI_NO_THINK = {};           /* thinkingConfig 미지원(400)으로 확인된 모델 — 이번 세션에서는 빼고 호출 */
 
 /* ------------------------------ 키 상태 ------------------------------ */
 function engineLabel(e){ return e === 'gemini' ? 'Gemini' : e === 'groq' ? 'Groq' : 'AI'; }
@@ -145,8 +150,8 @@ function pickGemini(list){
   var light = /lite|8b|thinking|preview|exp/i;
   return out.filter(function(id){ return !light.test(id); }).concat(out.filter(function(id){ return light.test(id); }));
 }
-function listGeminiModels(key){
-  return fetchT(GEMINI_BASE + '/models?pageSize=200&key=' + encodeURIComponent(key), {}, 15000).then(function(res){
+function listGeminiModels(key, ms){
+  return fetchT(GEMINI_BASE + '/models?pageSize=200&key=' + encodeURIComponent(key), {}, ms || 15000).then(function(res){
     return res.text().then(function(txt){
       if(!res.ok) throw aiErr(res.status, txt, 'gemini');
       var j = {}; try{ j = JSON.parse(txt); }catch(e){}
@@ -154,19 +159,26 @@ function listGeminiModels(key){
     });
   });
 }
-function geminiOnce(key, model, messages, opt){
+function geminiOnce(key, model, messages, opt, noThink){
   opt = opt || {};
   var sys = messages.filter(function(m){ return m.role === 'system'; }).map(function(m){ return m.content; }).join('\n');
   var contents = messages.filter(function(m){ return m.role !== 'system'; }).map(function(m){
     return { role: m.role === 'assistant' ? 'model' : 'user', parts:[{ text: m.content }] };
   });
   var gen = { temperature: opt.temperature == null ? 0.6 : opt.temperature, maxOutputTokens: opt.maxTokens || 900 };
+  /* Thinking 최소화: thinkingBudget 0을 요청하고, 모델이 지원하지 않아 400이 나오면 thinkingConfig를 빼고 즉시 1회 재시도합니다 */
+  var useThink = !noThink && !opt.noThinking && !GEMINI_NO_THINK[model];
+  if(useThink) gen.thinkingConfig = { thinkingBudget: 0 };
   if(opt.json) gen.responseMimeType = 'application/json';
   var body = { contents: contents, generationConfig: gen };
   if(sys) body.systemInstruction = { parts:[{ text: sys }] };
   return fetchT(GEMINI_BASE + '/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
-  }, opt.timeout || 60000).then(function(res){
+  }, opt.timeout || GEMINI_TIMEOUT_FIRST).then(function(res){
+    if(res.status === 400 && useThink){
+      GEMINI_NO_THINK[model] = 1;   /* 다음부터는 이 모델에 thinkingConfig를 붙이지 않습니다 */
+      return geminiOnce(key, model, messages, opt, true);
+    }
     return res.text().then(function(txt){
       if(!res.ok) throw aiErr(res.status, txt, 'gemini');
       var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw aiErr(204, txt, 'gemini'); }
@@ -178,21 +190,63 @@ function geminiOnce(key, model, messages, opt){
     });
   });
 }
-function runGemini(key, messages, opt){
-  opt = opt || {};
-  var model = activeModel('gemini');
-  var call = function(m){ return geminiOnce(key, m, messages, opt).catch(function(e){ if(e.status === 400 && opt.json) return geminiOnce(key, m, messages, Object.assign({}, opt, { json:false })); throw e; }); };
-  return call(model).catch(function(e){
-    if(e.status !== 404 && e.status !== 204) throw e;
-    return listGeminiModels(key).then(function(list){
-      var tries = pickGemini(list).filter(function(m){ return m !== model; }).slice(0, 4);
-      if(e.status === 204) tries = tries.concat(GEMINI_CANDIDATES.filter(function(m){ return m !== model && tries.indexOf(m) < 0; })).slice(0, 4);
+/* JSON 응답(400이면 responseMimeType을 빼고) 한 번 더 시도 */
+function geminiModelCall(key, model, messages, opt){
+  return geminiOnce(key, model, messages, opt).catch(function(e){
+    if(e && e.status === 400 && opt && opt.json) return geminiOnce(key, model, messages, Object.assign({}, opt, { json:false }));
+    throw e;
+  });
+}
+/* 404·204·500·502·503·504(서버 혼잡·빈 응답)나 타임아웃·네트워크 오류면 다른 Gemini 모델로 차례로 다시 시도합니다.
+   429(한도 초과)와 401·403·400(키·요청 오류)은 즉시 안내합니다. */
+var GEMINI_RETRY_STATUS = [404, 204, 500, 502, 503, 504];
+function geminiRetryable(e){
+  if(!e) return false;
+  if(Number(e.status) === 429) return false;
+  if(e.name === 'AbortError' || /aborted|timed?\s*out/i.test(e.message || '')) return true;
+  if(e.status == null || e.status === 0) return true;   /* 네트워크 오류(fetch 실패) — 상태 코드 없음 */
+  return GEMINI_RETRY_STATUS.indexOf(Number(e.status)) >= 0;
+}
+/* 실패한 모델을 뺀 나머지 후보 순서 — 빠른 Flash 기본 후보(GEMINI_CANDIDATES) 우선, 이어서 listGeminiModels에서 찾은 모델 */
+function geminiFallbackOrder(list, model){
+  var seen = {}, out = [];
+  pickGemini(list || []).concat(GEMINI_CANDIDATES).forEach(function(m){
+    if(!m || m === model || seen[m]) return;
+    seen[m] = 1; out.push(m);
+  });
+  return out;
+}
+/* 첫 시도 10초 → 실패하면 최대 4개 모델을 8초 제한으로 차례로 시도하고 성공한 모델을 설정에 저장 */
+function geminiWithFallback(key, model, attempt){
+  function keep(out){
+    if(out && out.model){
+      if(!CFG.models) CFG.models = {};
+      if(String(CFG.models.gemini || '').trim() !== out.model){ CFG.models.gemini = out.model; saveCfg(); }
+    }
+    return out;
+  }
+  return Promise.resolve().then(function(){ return attempt(model, GEMINI_TIMEOUT_FIRST); }).then(keep).catch(function(e){
+    if(!geminiRetryable(e)) throw e;
+    return listGeminiModels(key, GEMINI_TIMEOUT_LIST).catch(function(){ return []; }).then(function(list){
+      var tries = geminiFallbackOrder(list, model).slice(0, 4);
+      if(!tries.length) throw e;
       var chain = Promise.reject(e);
       tries.forEach(function(m){
-        chain = chain.catch(function(prev){ if(prev && (prev.status === 401)) throw prev; return call(m).then(function(out){ CFG.models.gemini = m; saveCfg(); return out; }); });
+        chain = chain.catch(function(prev){
+          if(prev && !geminiRetryable(prev)) throw prev;
+          return attempt(m, GEMINI_TIMEOUT_RETRY).then(keep);
+        });
       });
       return chain;
     });
+  });
+}
+function runGemini(key, messages, opt){
+  opt = opt || {};
+  var model = activeModel('gemini');
+  return geminiWithFallback(key, model, function(m, ms){
+    var o = Object.assign({}, opt, { timeout: Math.min(opt.timeout || ms, ms) });
+    return geminiModelCall(key, m, messages, o);
   });
 }
 
@@ -235,37 +289,39 @@ async function aiChatJson(messages, opt){
   }
   throw Object.assign(new Error('JSON_PARSE'), { code:'JSON_PARSE' });
 }
-async function geminiVisionOCR(b64, mime){
-  var key = keyOf('gemini'); if(!key) throw new Error('Gemini 키 없음');
-  var model = activeModel('gemini');
+function geminiVisionOnce(key, b64, mime, model, ms, noThink){
+  var gen = { temperature:0.1, maxOutputTokens: 2400 };
+  var useThink = !noThink && !GEMINI_NO_THINK[model];
+  if(useThink) gen.thinkingConfig = { thinkingBudget: 0 };
   var body = {
     contents:[{ role:'user', parts:[
       { inline_data:{ mime_type: mime || 'image/jpeg', data: b64 } },
       { text:'이 이미지에 있는 모든 글자(한국어·영어·일본어·숫자)를 줄바꿈을 살려 그대로 옮겨 적어 주세요. 설명 없이 글자만 출력하세요.' }
     ] }],
-    generationConfig:{ temperature:0.1, maxOutputTokens: 2400 }
+    generationConfig: gen
   };
-  var call = function(m){
-    return fetchT(GEMINI_BASE + '/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(key), {
-      method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
-    }, 60000).then(function(res){
-      return res.text().then(function(txt){
-        if(!res.ok) throw aiErr(res.status, txt, 'gemini');
-        var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw aiErr(204, txt, 'gemini'); }
-        var parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
-        return parts ? parts.map(function(p){ return p.text || ''; }).join('') : '';
-      });
+  return fetchT(GEMINI_BASE + '/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
+    method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
+  }, ms || GEMINI_TIMEOUT_FIRST).then(function(res){
+    if(res.status === 400 && useThink){
+      GEMINI_NO_THINK[model] = 1;
+      return geminiVisionOnce(key, b64, mime, model, ms, true);
+    }
+    return res.text().then(function(txt){
+      if(!res.ok) throw aiErr(res.status, txt, 'gemini');
+      var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw aiErr(204, txt, 'gemini'); }
+      var parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
+      var text = parts ? parts.map(function(p){ return p.text || ''; }).join('') : '';
+      if(!text || !text.trim()) throw aiErr(204, 'empty', 'gemini');
+      return { model:model, text:text, engine:'gemini' };
     });
-  };
-  try{ return cleanText(await call(model)); }
-  catch(e){
-    if(e.status !== 404) throw e;
-    var list = await listGeminiModels(key);
-    var p = pickGemini(list).filter(function(m){ return m !== model; })[0];
-    if(!p) throw e;
-    CFG.models.gemini = p; saveCfg();
-    return cleanText(await call(p));
-  }
+  });
+}
+async function geminiVisionOCR(b64, mime){
+  var key = keyOf('gemini'); if(!key) throw new Error('Gemini 키 없음');
+  var model = activeModel('gemini');
+  var out = await geminiWithFallback(key, model, function(m, ms){ return geminiVisionOnce(key, b64, mime, m, ms, false); });
+  return cleanText(out.text);
 }
 
 /* ------------------------------ 공용 API 키 동기화 (shared/api-keys.json) ------------------------------ */
@@ -475,12 +531,13 @@ function recSystemPrompt(){
     '형식:',
     '{"days":[{"day":1,"theme":"한 줄 테마","items":[{"time":"09:00","cat":"관광|식당|카페|숙소|이동|쇼핑|기타","title":"장소명","place":"지도에서 검색될 상호·주소(현지어 병기 가능)","transport":"도보|렌터카|택시|버스|전철·지하철|기차|항공|페리·선박|자전거|기타","transportNote":"이동 시간·경로 짧게","cost":0,"currency":"현지 통화 코드","memo":"팁·예약·주의","menu":[{"name":"메뉴명","price":1200,"qty":1,"note":"추천 메모"}]}]}],"checklist":[{"cat":"여권·서류|의류·날씨|전자·통신|상비약·세면|결제·현지","text":"준비물"}],"costGuide":[{"key":"flight","label":"항공권(왕복)","amount":800000,"memo":"참고 근거"}],"tips":["여행 팁"]}',
     '규칙:',
-    '1) days는 1일차부터 마지막 날까지 빠짐없이. 아침 식사·점심·저녁 흐름이 자연스럽게, 이동 시간을 현실적으로 고려한다.',
+    '1) days는 1일차부터 마지막 날까지 빠짐없이. 첫날과 마지막 날의 도착·출발 시간대가 주어지면 그 시간에 맞춰 첫날/마지막 날 일정을 가볍게 짠다. 아침 식사·점심·저녁 흐름이 자연스럽게, 이동 시간을 현실적으로 고려한다.',
     '2) 식당·카페 항목에는 menu 배열에 대표 메뉴 1~3개를 메뉴명·가격(현지 통화, 숫자)·수량·추천 메모와 함께 꼭 넣는다. 실제로 유명한 현지 메뉴를 적는다.',
     '3) cost는 현지 통화 기준 예상 비용(무료면 0). 입장료·식비·교통비를 현실적으로.',
-    '4) 이동수단(transport)과 이동 메모(transportNote)를 실제 소요 시간과 함께 적는다.',
+    '4) 이동수단(transport)과 이동 메모(transportNote)를 실제 소요 시간과 함께 적는다. 주 이동수단이 주어지면 모든 이동을 그 수단 중심으로(렌터카면 주차·주행 시간, 대중교통·택시면 노선·요금, 도보·혼합이면 도보 위주) 짜고 다른 수단은 꼭 필요할 때만 쓴다.',
     '5) checklist는 12~20개, 5개 분류(여권·서류, 의류·날씨, 전자·통신, 상비약·세면, 결제·현지)를 골고루. 계절·날씨·스타일에 맞춤.',
-    '6) costGuide는 항공권(왕복), 로밍 / eSIM / 유심, 준비물품 구매, 여행자보험, 숙박비, 현지 교통패스 / 렌터카, 공항 이동 / 주차, 비상·예비비 8개 항목의 예상 금액을 원화(KRW) 정수로. 인원수와 기간을 반영.',
+    '6) costGuide는 항공권(왕복), 로밍 / eSIM / 유심, 준비물품 구매, 여행자보험, 숙박비, 현지 교통패스 / 렌터카, 공항 이동 / 주차, 비상·예비비 8개 항목의 예상 금액을 원화(KRW) 정수로. 인원수·기간·동행 구성·주 이동수단·숙소 스타일·예약 여부를 반영한다.',
+    '6-1) 숙소 스타일(가성비 시내 / 리조트·휴양 / 자유)에 맞는 숙소를 일정에 반영하고, 동행 구성(아이·부모님 동반 등)에 맞는 장소·이동 난이도·준비물을 고른다. 항공·숙소 예약 여부가 "항공만 예약"이면 숙소 추천을, "항공·숙소 확정"이면 이미 정한 항공·숙소 시간에 맞춘 일정을 짜고, "미정(추천 필요)"이면 항공·숙소 추천도 함께 제안한다.',
     '7) 모든 텍스트는 자연스러운 한국어. 과장·광고 금지. 실제 존재할 법한 장소 위주로.',
     '8) 항목 수는 일정 밀도에 맞추되 전체 22개를 넘기지 말고, memo는 25자 내외로 간결하게 쓴다.',
     '9) JSON 이외의 글자를 절대 출력하지 않는다.'
@@ -499,6 +556,11 @@ function buildRecUserPrompt(trip){
     '- 여행지: ' + ([trip.destination, trip.country].filter(Boolean).join(', ') || '미정'),
     '- 기간: ' + (trip.startDate || '미정') + ' ~ ' + (trip.endDate || '미정') + ' (' + nd.nights + '박 ' + nd.days + '일)',
     '- 인원: ' + trip.people + '명',
+    '- 동행 구성: ' + (trip.companions || '미지정'),
+    '- 첫날/마지막 날 시간대: ' + (trip.dayTimes || '미정'),
+    '- 항공·숙소 예약 여부: ' + (trip.bookingStatus || '미정(추천 필요)'),
+    '- 주 이동수단: ' + (trip.transportMode || '미지정 (동선에 맞는 최적 수단으로 추천)'),
+    '- 숙소 스타일: ' + (trip.lodgingStyle || '자유'),
     '- 기준 통화: ' + trip.currency + ' (1 ' + trip.currency + ' ≈ ' + trip.rate + '원)',
     '- 여행 스타일: ' + (styles.join(', ') || '일반적인 여행'),
     '- 예산 성향: ' + budget,
@@ -508,6 +570,54 @@ function buildRecUserPrompt(trip){
     trip.memo ? '- 여행 메모: ' + trip.memo : '',
     'days의 각 항목 currency는 ' + trip.currency + ' 로, costGuide의 amount는 원화(KRW)로 주세요.'
   ].filter(Boolean).join('\n');
+}
+/* AI 추천 화면의 '📍 여행 기본 정보' 입력값을 현재 여행에 반영합니다(값이 바뀌면 여행 정보도 함께 저장). */
+function applyRecTripInfo(){
+  var trip = getTrip(); if(!trip) return null;
+  var destEl = $('#recDest');
+  if(!destEl) return trip;   /* 기본 정보 폼이 없는 호출(다른 화면의 빠른 추천 등)은 기존 여행 그대로 */
+  var dest = destEl.value.trim();
+  if(!dest){ toast('여행지(도시)를 입력해 주세요.', 'warn'); destEl.focus(); return null; }
+  var sEl = $('#recStart'), eEl = $('#recEnd'), pEl = $('#recPeople'), nameEl = $('#recName'), cEl = $('#recCountry');
+  var start = sEl ? sEl.value : '', end = eEl ? eEl.value : '';
+  if(start && end && end < start){ toast('도착일(종료일)은 출발일보다 빠를 수 없습니다.', 'warn'); if(eEl) eEl.focus(); return null; }
+  var people = clamp(Math.round(num(pEl ? pEl.value : trip.people) || 1), 1, 99);
+  var next = {
+    destination: dest,
+    country: cEl ? cEl.value.trim() : (trip.country || ''),
+    startDate: start,
+    endDate: end,
+    people: people,
+    transportMode: $('#recTransport') ? $('#recTransport').value : (trip.transportMode || ''),
+    lodgingStyle: $('#recLodging') ? $('#recLodging').value : (trip.lodgingStyle || ''),
+    dayTimes: $('#recDayTimes') ? $('#recDayTimes').value : (trip.dayTimes || ''),
+    companions: $('#recCompanions') ? $('#recCompanions').value : (trip.companions || ''),
+    bookingStatus: $('#recBooking') ? $('#recBooking').value : (trip.bookingStatus || ''),
+    customStyle: $('#recCustomStyle') ? $('#recCustomStyle').value.trim() : (trip.customStyle || '')
+  };
+  var autoName = '';
+  if(nameEl){
+    autoName = nameEl.value.trim();
+    if(!autoName){
+      var nd = nightsDays(next);
+      autoName = dest + (nd.nights > 0 ? (' ' + nd.nights + '박 ' + nd.days + '일') : ' 여행');
+      nameEl.value = autoName;   /* 비워 둔 여행명을 여행지 기반 자동 이름으로 채워 보여 줍니다 */
+    }
+  } else {
+    autoName = trip.name;
+  }
+  next.name = autoName;
+  var changed = false;
+  Object.keys(next).forEach(function(k){
+    if(String(trip[k] == null ? '' : trip[k]) !== String(next[k] == null ? '' : next[k])){ trip[k] = next[k]; changed = true; }
+  });
+  if(changed){
+    touchTrip(trip);
+    if(typeof renderHeader === 'function') renderHeader();
+    if(typeof renderTabs === 'function') renderTabs();
+    toast('여행 기본 정보를 저장했습니다.', 'ok');
+  }
+  return trip;
 }
 function setRecStatus(cls, html){
   UI.recStatus = { cls:cls, html:html };
@@ -521,7 +631,9 @@ function setRecStatus(cls, html){
 async function runAiRecommend(){
   if(UI.recBusy) return;
   var trip = getTrip(); if(!trip){ toast('먼저 여행을 만들어 주세요.', 'warn'); return; }
-  if(!trip.destination){ toast('여행지(도시)를 먼저 입력해 주세요. 여행 정보에서 바꿀 수 있어요.', 'warn'); openTripForm({ mode:'edit', trip: trip }); return; }
+  trip = applyRecTripInfo();
+  if(!trip) return;
+  if(!trip.destination){ toast('여행지(도시)를 먼저 입력해 주세요.', 'warn'); return; }
   var eng = activeEngine();
   if(!eng){
     setRecStatus('warn', '🔑 <div class="grow"><b>AI API 키가 아직 없습니다.</b> 설정에서 Groq(무료) 또는 Gemini 키를 등록하면 자동 추천을 받을 수 있어요.</div><button class="btn ghost sm" type="button" data-act="open-settings">키 등록</button>');

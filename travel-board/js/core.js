@@ -6,7 +6,7 @@
 'use strict';
 
 var APP = 'pickle.travel-board.v1';
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 var TOKEN_KEY = 'picklePc.token.v1';
 var LS_STATE = 'travelBoard.v1.state';
 var LS_CFG = 'travelBoard.v1.cfg';
@@ -50,6 +50,11 @@ var CHECK_PRESETS = {
 };
 
 var STYLES = ['힐링·휴양', '맛집 탐방', '가족 여행', '가성비', '액티비티', '문화·역사', '자연·풍경', '쇼핑', '카페 투어', '야경·밤거리'];
+var TRANSPORT_MODES = ['렌터카', '대중교통·택시', '도보·혼합'];
+var LODGING_STYLES = ['가성비 시내', '리조트·휴양', '자유'];
+var DAYTIME_PATTERNS = ['오전 도착 · 오후 출발', '오후 도착 · 오전 출발', '오후 도착 · 저녁 출발', '미정'];
+var COMPANION_TYPES = ['성인만', '아이 동반', '부모님 동반', '혼자'];
+var BOOKING_STATES = ['미정(추천 필요)', '항공만 예약', '항공·숙소 확정'];
 
 /* ------------------------------ 상태 ------------------------------ */
 var ST = { version:1, app:APP, updatedAt:0, activeTripId:null, trips:[], deleted:[] };
@@ -206,6 +211,11 @@ function normTrip(x){
     rate: num(x.rate) > 0 ? num(x.rate) : (RATES[cur] || 1),
     style: (Array.isArray(x.style) ? x.style : []).map(function(s){ return String(s || '').trim(); }).filter(Boolean),
     customStyle: String(x.customStyle == null ? '' : x.customStyle).trim(),
+    transportMode: String(x.transportMode == null ? '' : x.transportMode).trim(),
+    lodgingStyle: String(x.lodgingStyle == null ? '' : x.lodgingStyle).trim(),
+    dayTimes: String(x.dayTimes == null ? '' : x.dayTimes).trim(),
+    companions: String(x.companions == null ? '' : x.companions).trim(),
+    bookingStatus: String(x.bookingStatus == null ? '' : x.bookingStatus).trim(),
     memo: String(x.memo == null ? '' : x.memo).trim(),
     items: (Array.isArray(x.items) ? x.items : []).map(normItem).filter(Boolean),
     costs: (Array.isArray(x.costs) ? x.costs : []).map(normCost).filter(Boolean),
@@ -250,7 +260,7 @@ function buildTrip(d){
     destination: d.destination || '', country: d.country || '',
     people: d.people || 1, startDate: d.startDate || '', endDate: d.endDate || '',
     currency: cur, rate: d.rate || RATES[cur] || 1,
-    style: d.style || [], customStyle: d.customStyle || '', memo: d.memo || '',
+    style: d.style || [], customStyle: d.customStyle || '', transportMode: d.transportMode || '', lodgingStyle: d.lodgingStyle || '', dayTimes: d.dayTimes || '', companions: d.companions || '', bookingStatus: d.bookingStatus || '', memo: d.memo || '',
     costs: d.costs || defaultCosts(),
     checklist: d.checklist || defaultChecklist(),
     items: d.items || [], files: d.files || [],
@@ -300,6 +310,8 @@ function loadCfg(){
     CFG.models = { groq: String((c.models && c.models.groq) || '').trim(), gemini: String((c.models && c.models.gemini) || '').trim() };
     CFG.token = String(c.token || '').trim();
     CFG.keysUpdatedAt = String(c.keysUpdatedAt || '');
+    /* 예전 기본 모델 gemini-4-hydrogen은 503·지연이 잦아 비우고 빠른 Flash 기본 모델(gemini-3.8-flash)로 옮깁니다 */
+    if(CFG.models.gemini === 'gemini-4-hydrogen'){ CFG.models.gemini = ''; saveCfg(); }
   }
 }
 

@@ -177,6 +177,19 @@ function onClick(e){
       saveUi();
       break;
     }
+    case 'rec-pick': {
+      var hid = document.getElementById(ds.hidden || '');
+      if(hid) hid.value = ds.val || '';
+      var wrap = el.parentNode;
+      if(wrap && wrap.querySelectorAll){
+        Array.prototype.forEach.call(wrap.querySelectorAll('.chip'), function(b){
+          var on = (b === el);
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      break;
+    }
     /* AI 미리보기 */
     case 'pv-day-all': {
       if(!MODAL || MODAL.kind !== 'aiPreview') break;
@@ -256,6 +269,27 @@ function onChange(e){
     if(trip){ trip.customStyle = t.value.trim(); touchTrip(trip); }
     return;
   }
+  if(t.id === 'recStart' || t.id === 'recEnd'){
+    var rs = $('#recStart'), re = $('#recEnd');
+    if(rs && re){
+      if(t.id === 'recStart' && rs.value && (!re.value || re.value < rs.value)) re.value = addDaysISO(rs.value, 2);
+      if(t.id === 'recEnd' && rs.value && re.value && re.value < rs.value) re.value = rs.value;
+      updateRecNights();
+    }
+    return;
+  }
+  if(t.id === 'recPeople' && t.value !== ''){
+    var pv = clamp(Math.round(num(t.value) || 1), 1, 99);
+    if(String(pv) !== String(t.value)) t.value = pv;
+    return;
+  }
+}
+function updateRecNights(){
+  var out = $('#recNights'); if(!out) return;
+  var s = $('#recStart') ? $('#recStart').value : '', e = $('#recEnd') ? $('#recEnd').value : '';
+  var a = parseISO(s), b = parseISO(e);
+  if(a && b && b >= a){ var n = Math.round((b - a) / 86400000); out.textContent = n + '박 ' + (n + 1) + '일'; }
+  else out.textContent = '날짜를 선택하면 자동 계산';
 }
 function onKeyDown(e){
   if(e.key === 'Escape' && MODAL){ closeModal(); return; }
@@ -466,7 +500,7 @@ async function doAiTest(){
     showTestResult('warn', '🔑 AI API 키가 없습니다. 설정에서 Groq 또는 Gemini 키를 먼저 등록해 주세요.');
     return;
   }
-  showTestResult('info', '⏳ ' + engineLabel(eng) + ' 연결을 확인하고 있어요… (최대 30초)');
+  showTestResult('info', '⏳ ' + engineLabel(eng) + ' 연결을 확인하고 있어요… (최대 40초)');
   try{
     var r = await aiTestConnection();
     showTestResult('ok', '✅ <b>' + engineLabel(r.engine) + ' 연결 성공</b> · 모델 ' + esc(r.model) + ' · 응답: “' + esc(r.text || '연결됨') + '”');

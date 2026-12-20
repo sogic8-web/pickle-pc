@@ -523,13 +523,22 @@ function fileCardHtml(f){
 }
 
 /* ------------------------------ AI 화면 ------------------------------ */
+function recChipsHtml(hiddenId, groupId, opts, cur){
+  return '<div class="chips rec-chips" id="' + groupId + '">' + opts.map(function(o){
+    var on = o === cur;
+    return '<button type="button" class="chip' + (on ? ' active' : '') + '" data-act="rec-pick" data-hidden="' + hiddenId + '" data-val="' + esc(o) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(o) + '</button>';
+  }).join('') + '</div><input type="hidden" id="' + hiddenId + '" value="' + esc(cur || '') + '">';
+}
 function viewAi(trip){
   var eng = (typeof activeEngine === 'function') ? activeEngine() : null;
   var engineLabel = eng ? (eng === 'groq' ? 'Groq' : 'Gemini') : null;
-  var model = eng ? ((CFG.models && CFG.models[eng]) || (eng === 'groq' ? 'openai/gpt-oss-120b' : 'gemini-4-hydrogen')) : '';
+  var model = eng ? (((CFG.models && CFG.models[eng]) || (eng === 'groq' ? 'openai/gpt-oss-120b' : (typeof GEMINI_DEFAULT !== 'undefined' ? GEMINI_DEFAULT : 'gemini-3.8-flash')))) : '';
+  var nd = nightsDays(trip);
+  var hasRange = !!(trip.startDate && trip.endDate && trip.endDate >= trip.startDate);
+  var ndTxt = hasRange ? (nd.nights + '박 ' + nd.days + '일') : '날짜를 선택하면 자동 계산';
   var h = '<div class="stack">';
   h += '<div class="ai-hero"><h2>✨ AI 여행 플래너</h2><p>여행지·기간·인원·스타일을 바탕으로 일차별 코스(식당 추천 메뉴 포함), 맞춤 준비물, 예상 비용 가이드를 한 번에 추천받아 보드를 채워 보세요.</p>' +
-    '<div class="ai-steps"><div class="ai-step"><b>① 조건 확인</b>여행지·기간·인원·스타일</div><div class="ai-step"><b>② AI 추천</b>코스·메뉴·준비물·비용</div><div class="ai-step"><b>③ 골라서 반영</b>미리보기 후 선택 추가</div></div></div>';
+    '<div class="ai-steps"><div class="ai-step"><b>① 기본 정보 입력</b>여행지·날짜·인원·이동수단</div><div class="ai-step"><b>② AI 추천</b>코스·메뉴·준비물·비용</div><div class="ai-step"><b>③ 골라서 반영</b>미리보기 후 선택 추가</div></div></div>';
 
   /* 연결 상태 */
   if(engineLabel){
@@ -540,12 +549,25 @@ function viewAi(trip){
     h += '<div class="ai-status warn">🔑 <div class="grow">AI API 키가 아직 없습니다. <b>설정</b>에서 Groq(무료·카드 불필요) 또는 Gemini 키를 연결하면 자동 추천을 쓸 수 있어요. 키가 없어도 일정·비용·준비물·자료 보관은 모두 사용할 수 있습니다.</div><button class="btn ghost sm" type="button" data-act="open-settings">키 등록</button></div>';
   }
 
-  /* 추천 폼 */
-  h += '<div class="card"><div class="sec-head"><h3>🧭 어떤 여행을 추천받을까요?</h3><span class="cap">현재 여행 기준</span></div>' +
-    '<div class="small muted" style="background:#f7fafd;border:1px solid var(--line-2);border-radius:11px;padding:9px 12px;margin-bottom:12px">' +
-      '📍 <b style="color:var(--navy-2)">' + esc([trip.destination, trip.country].filter(Boolean).join(', ') || '여행지 미정') + '</b> · 🗓️ ' + (trip.startDate ? esc(fmtDateFull(trip.startDate)) + (trip.endDate ? ' ~ ' + esc(fmtDateFull(trip.endDate)) : '') : '날짜 미정') + ' · ' + nightsDays(trip).nights + '박 ' + nightsDays(trip).days + '일 · 👥 ' + trip.people + '명' +
-      (trip.destination ? '' : ' <span style="color:var(--rose)"> — 여행지와 날짜를 먼저 입력하면 더 정확해요</span>') +
-    '</div>' +
+  /* 여행 기본 정보 — 여기서 바로 입력·수정하고 AI 추천을 누르면 현재 여행에도 저장됩니다 */
+  h += '<div class="card" id="recTripCard"><div class="sec-head"><h3>📍 여행 기본 정보</h3><span class="cap">바꾸고 AI 추천을 누르면 여행 정보에도 저장됩니다</span></div>' +
+    '<div class="form-grid">' +
+      '<label class="fld"><span class="lbl">📍 여행지 (도시)</span><input type="text" class="text-in" id="recDest" value="' + esc(trip.destination) + '" placeholder="예: 이시가키" autocomplete="off"></label>' +
+      '<label class="fld"><span class="lbl">🌏 국가 <span class="tiny muted" style="font-weight:600">(선택)</span></span><input type="text" class="text-in" id="recCountry" value="' + esc(trip.country) + '" placeholder="예: 일본" autocomplete="off"></label>' +
+      '<label class="fld full"><span class="lbl">✏️ 여행명 <span class="tiny muted" style="font-weight:600">(선택 · 비우면 여행지로 자동)</span></span><input type="text" class="text-in" id="recName" value="' + esc(trip.name) + '" placeholder="비우면 여행지 기반으로 자동" autocomplete="off"></label>' +
+      '<label class="fld"><span class="lbl">📅 출발일</span><input type="date" class="text-in" id="recStart" value="' + esc(trip.startDate) + '"></label>' +
+      '<label class="fld"><span class="lbl">📅 도착일 (종료일)</span><input type="date" class="text-in" id="recEnd" value="' + esc(trip.endDate) + '"></label>' +
+      '<div class="fld"><span class="lbl">🕒 기간</span><div style="padding:3px 0"><span class="badge green" id="recNights" style="font-size:12.5px;padding:7px 12px">' + esc(ndTxt) + '</span></div></div>' +
+      '<label class="fld"><span class="lbl">👥 인원</span><div class="input-group"><input type="number" id="recPeople" min="1" max="99" value="' + esc(trip.people || 1) + '" inputmode="numeric" aria-label="여행 인원"><span class="suffix">명</span></div></label>' +
+      '<div class="fld full"><span class="lbl">🚗 주 이동수단</span>' + recChipsHtml('recTransport', 'recTransportChips', TRANSPORT_MODES, trip.transportMode || '') + '<div class="hint">선택하지 않으면 동선에 맞는 이동수단으로 추천합니다.</div></div>' +
+      '<div class="fld full"><span class="lbl">🏨 숙소 스타일 <span class="tiny muted" style="font-weight:600">(선택)</span></span>' + recChipsHtml('recLodging', 'recLodgingChips', LODGING_STYLES, trip.lodgingStyle || '') + '</div>' +
+      '<div class="fld full"><span class="lbl">🛫 첫날 / 마지막 날 시간대 <span class="tiny muted" style="font-weight:600">(선택)</span></span>' + recChipsHtml('recDayTimes', 'recDayTimesChips', DAYTIME_PATTERNS, trip.dayTimes || '') + '</div>' +
+      '<div class="fld full"><span class="lbl">👪 동행 구성 <span class="tiny muted" style="font-weight:600">(선택)</span></span>' + recChipsHtml('recCompanions', 'recCompanionsChips', COMPANION_TYPES, trip.companions || '') + '</div>' +
+      '<div class="fld full"><span class="lbl">🎫 항공·숙소 예약 여부 <span class="tiny muted" style="font-weight:600">(선택)</span></span>' + recChipsHtml('recBooking', 'recBookingChips', BOOKING_STATES, trip.bookingStatus || '') + '</div>' +
+    '</div></div>';
+
+  /* 추천 조건 폼 */
+  h += '<div class="card"><div class="sec-head"><h3>🧭 어떤 여행을 추천받을까요?</h3><span class="cap">위 기본 정보 기준</span></div>' +
     '<div class="fld"><span class="lbl">여행 스타일 <span class="tiny muted" style="font-weight:600">(여러 개 선택 가능)</span></span>' +
       '<div class="chips style-chips">' + STYLES.map(function(s){
         return '<button type="button" class="chip' + (UI.recStyles.indexOf(s) >= 0 ? ' active' : '') + '" data-act="style-toggle" data-style="' + esc(s) + '" aria-pressed="' + (UI.recStyles.indexOf(s) >= 0 ? 'true' : 'false') + '">' + esc(s) + '</button>';
@@ -1005,7 +1027,7 @@ function modalSettings(){
         '<div class="key-field"><input type="password" id="setAiKey" value="' + esc(key) + '" placeholder="' + (eng === 'groq' ? 'gsk_로 시작하는 Groq API 키' : 'AIza로 시작하는 Gemini API 키') + '" autocomplete="off" spellcheck="false" aria-label="AI API 키">' +
         '<button type="button" class="eye" data-act="set-eye" data-target="setAiKey" aria-label="키 보기/숨기기">👁️</button></div>' +
         '<div class="hint">' + (eng === 'groq' ? 'console.groq.com/keys 에서 무료 발급 · <b>gsk_</b>로 시작' : 'aistudio.google.com/apikey 에서 발급 · <b>AIza</b>로 시작') + ' · GitHub 토큰(ghp_)은 아래 동기화 칸에 넣으세요.</div></label>' +
-      '<label class="fld"><span class="lbl">🧠 모델 (비워 두면 자동)</span><input type="text" class="text-in" id="setAiModel" value="' + esc(model) + '" placeholder="' + (eng === 'groq' ? 'openai/gpt-oss-120b' : 'gemini-4-hydrogen') + '" autocomplete="off" spellcheck="false"><div class="hint">비워 두면 기본 모델을 쓰고, 404·빈 응답이 나면 쓸 수 있는 모델을 자동으로 찾습니다.</div></label>' +
+      '<label class="fld"><span class="lbl">🧠 모델 (비워 두면 자동)</span><input type="text" class="text-in" id="setAiModel" value="' + esc(model) + '" placeholder="' + (eng === 'groq' ? 'openai/gpt-oss-120b' : 'gemini-3.8-flash') + '" autocomplete="off" spellcheck="false"><div class="hint">' + (eng === 'gemini' ? '빠른 Flash 모델 우선 · Thinking 최소화(thinkingBudget 0). 404·503·타임아웃(10초) 시 쓸 수 있는 모델로 자동 전환해 최대 4개까지 차례로 시도합니다(재시도 8초). 400이면 Thinking 설정을 빼고 즉시 다시 시도하고, 429 한도 초과는 바로 안내합니다.' : '비워 두면 기본 모델을 쓰고, 404·빈 응답이 나면 쓸 수 있는 모델을 자동으로 찾습니다.') + '</div></label>' +
       '<div id="setAiStatus"></div>' +
       '<div class="set-actions"><button class="btn primary sm" type="button" data-act="set-save-ai">AI 키 저장</button>' +
         '<button class="btn ghost sm" type="button" data-act="set-test-ai">🔌 AI 연결 테스트</button>' +
