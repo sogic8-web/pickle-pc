@@ -6,7 +6,7 @@
 'use strict';
 
 var APP = 'pickle.travel-board.v1';
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var TOKEN_KEY = 'picklePc.token.v1';
 var LS_STATE = 'travelBoard.v1.state';
 var LS_CFG = 'travelBoard.v1.cfg';
@@ -118,6 +118,40 @@ function nightsDays(trip){
   var maxDay = 1; (trip.items || []).forEach(function(it){ if(+it.day > maxDay) maxDay = +it.day; });
   return { nights:Math.max(0, maxDay - 1), days:maxDay };
 }
+/* -------- 월·일수 선택(항공권 가성비 날짜 추천) 모드 -------- */
+function flexMonthLabel(ym){
+  var m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+  return m ? (+m[1]) + '년 ' + (+m[2]) + '월' : String(ym || '');
+}
+function flexMonthList(){
+  var out = [], d = new Date(); d.setDate(1);
+  for(var i = 0; i < 12; i++){
+    var y = d.getFullYear(), m = d.getMonth() + 1;
+    out.push({ value: y + '-' + pad2(m), label: y + '년 ' + m + '월' });
+    d.setMonth(d.getMonth() + 1);
+  }
+  return out;
+}
+function flexMonthOptions(cur){
+  var list = flexMonthList();
+  if(/^\d{4}-(0[1-9]|1[0-2])$/.test(String(cur || '')) && !list.some(function(o){ return o.value === cur; })){
+    list.unshift({ value: cur, label: flexMonthLabel(cur) });
+  }
+  return list;
+}
+function flexMonthOf(trip){
+  var list = flexMonthList();
+  var has = function(v){ return list.some(function(o){ return o.value === v; }); };
+  if(trip && trip.flexMonth && has(trip.flexMonth)) return trip.flexMonth;
+  if(trip && /^\d{4}-\d{2}/.test(trip.startDate || '')){ var sm = trip.startDate.slice(0, 7); if(has(sm)) return sm; }
+  return list[0].value;
+}
+function flexNightsOf(trip){
+  if(trip && trip.flexNights != null && isFinite(+trip.flexNights)) return clamp(Math.round(+trip.flexNights), 0, 30);
+  var nd = trip ? nightsDays(trip) : { nights:0 };
+  if(nd.nights > 0 && nd.nights <= 30) return nd.nights;
+  return 2;
+}
 function ddayInfo(trip){
   var s = parseISO(trip.startDate), e = parseISO(trip.endDate), t = new Date(); t.setHours(0, 0, 0, 0);
   if(!s) return { label:'일정 미정', sub:'날짜를 입력하세요', cls:'' };
@@ -207,6 +241,9 @@ function normTrip(x){
     people: clamp(Math.round(num(x.people) || 1), 1, 99),
     startDate: /^\d{4}-\d{2}-\d{2}$/.test(x.startDate || '') ? x.startDate : '',
     endDate: /^\d{4}-\d{2}-\d{2}$/.test(x.endDate || '') ? x.endDate : '',
+    dateMode: x.dateMode === 'flex' ? 'flex' : 'fixed',
+    flexMonth: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(x.flexMonth || '')) ? String(x.flexMonth) : '',
+    flexNights: (x.flexNights !== undefined && x.flexNights !== null && x.flexNights !== '' && isFinite(+x.flexNights)) ? clamp(Math.round(+x.flexNights), 0, 30) : null,
     currency: cur,
     rate: num(x.rate) > 0 ? num(x.rate) : (RATES[cur] || 1),
     style: (Array.isArray(x.style) ? x.style : []).map(function(s){ return String(s || '').trim(); }).filter(Boolean),
@@ -259,6 +296,7 @@ function buildTrip(d){
     name: d.name || '새 여행',
     destination: d.destination || '', country: d.country || '',
     people: d.people || 1, startDate: d.startDate || '', endDate: d.endDate || '',
+    dateMode: d.dateMode || 'fixed', flexMonth: d.flexMonth || '', flexNights: (d.flexNights != null ? d.flexNights : null),
     currency: cur, rate: d.rate || RATES[cur] || 1,
     style: d.style || [], customStyle: d.customStyle || '', transportMode: d.transportMode || '', lodgingStyle: d.lodgingStyle || '', dayTimes: d.dayTimes || '', companions: d.companions || '', bookingStatus: d.bookingStatus || '', memo: d.memo || '',
     costs: d.costs || defaultCosts(),

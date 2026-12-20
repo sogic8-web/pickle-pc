@@ -190,6 +190,8 @@ function onClick(e){
       }
       break;
     }
+    case 'rec-date-mode': setRecDateMode(ds.mode); break;
+    case 'rec-flex-nights': setRecFlexNights(+ds.nights); break;
     /* AI 미리보기 */
     case 'pv-day-all': {
       if(!MODAL || MODAL.kind !== 'aiPreview') break;
@@ -278,6 +280,18 @@ function onChange(e){
     }
     return;
   }
+  if(t.id === 'recFlexMonth'){
+    var fmTrip = getTrip();
+    if(fmTrip){ fmTrip.dateMode = 'flex'; fmTrip.flexMonth = t.value; touchTrip(fmTrip); }
+    updateRecFlexBadge();
+    return;
+  }
+  if(t.id === 'recFlexNightsNum'){
+    var fnTrip = getTrip();
+    syncFlexNightsUi();
+    if(fnTrip){ fnTrip.dateMode = 'flex'; fnTrip.flexMonth = $('#recFlexMonth') ? $('#recFlexMonth').value : flexMonthOf(fnTrip); fnTrip.flexNights = clamp(Math.round(num(t.value)), 0, 30); touchTrip(fnTrip); }
+    return;
+  }
   if(t.id === 'recPeople' && t.value !== ''){
     var pv = clamp(Math.round(num(t.value) || 1), 1, 99);
     if(String(pv) !== String(t.value)) t.value = pv;
@@ -290,6 +304,73 @@ function updateRecNights(){
   var a = parseISO(s), b = parseISO(e);
   if(a && b && b >= a){ var n = Math.round((b - a) / 86400000); out.textContent = n + '박 ' + (n + 1) + '일'; }
   else out.textContent = '날짜를 선택하면 자동 계산';
+}
+/* -------- 월·일수 선택(항공권 추천) 모드 -------- */
+function setRecDateMode(mode){
+  var trip = getTrip(); if(!trip) return;
+  mode = mode === 'flex' ? 'flex' : 'fixed';
+  var fixedPane = $('#recDateFixed'), flexPane = $('#recDateFlex'), hint = $('#recDateModeHint');
+  if(!fixedPane || !flexPane) return;
+  var mSel = $('#recFlexMonth'), nInp = $('#recFlexNightsNum');
+  if(mode === 'flex'){
+    /* 저장해 둔 월·박수가 있으면 그대로 유지하고, 없을 때만 직접 지정하던 날짜에서 가져옵니다 */
+    var s = $('#recStart') ? $('#recStart').value : '', e = $('#recEnd') ? $('#recEnd').value : '';
+    if(mSel && !(trip.flexMonth && flexMonthOptions(trip.flexMonth).some(function(o){ return o.value === trip.flexMonth; }))){
+      if(s){
+        var sm = s.slice(0, 7);
+        if(flexMonthOptions(sm).some(function(o){ return o.value === sm; })) mSel.value = sm;
+      }
+    }
+    if(nInp && trip.flexNights == null && s && e && e >= s){
+      nInp.value = clamp(Math.round((parseISO(e) - parseISO(s)) / 86400000), 0, 30);
+    }
+    trip.dateMode = 'flex';
+    trip.flexMonth = mSel && mSel.value ? mSel.value : flexMonthOf(trip);
+    trip.flexNights = (nInp && nInp.value !== '') ? clamp(Math.round(num(nInp.value)), 0, 30) : flexNightsOf(trip);
+    syncFlexNightsUi();
+  } else {
+    trip.dateMode = 'fixed';
+    trip.flexMonth = mSel && mSel.value ? mSel.value : (trip.flexMonth || '');
+    var nv = nInp ? nInp.value : '';
+    trip.flexNights = nv !== '' ? clamp(Math.round(num(nv)), 0, 30) : (trip.flexNights != null ? trip.flexNights : null);
+  }
+  fixedPane.classList.toggle('hidden', mode !== 'fixed');
+  flexPane.classList.toggle('hidden', mode !== 'flex');
+  Array.prototype.forEach.call(document.querySelectorAll('#recDateMode button'), function(b){
+    var on = b.getAttribute('data-mode') === mode;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if(hint) hint.textContent = mode === 'flex' ? '여행 월과 박수만 고르면 AI가 항공권·숙소 가격이 가장 유리한 출발~귀국 날짜를 추천해 드립니다.' : '출발일·도착일을 직접 지정합니다. 월과 일수만 골라 항공권 가성비 날짜를 추천받을 수도 있어요.';
+  updateRecFlexBadge();
+  if(mode === 'flex'){ trip.dateMode = 'flex'; trip.flexMonth = $('#recFlexMonth') ? $('#recFlexMonth').value : trip.flexMonth; trip.flexNights = $('#recFlexNightsNum') && $('#recFlexNightsNum').value !== '' ? clamp(Math.round(num($('#recFlexNightsNum').value)), 0, 30) : trip.flexNights; }
+  touchTrip(trip);
+  toast(mode === 'flex' ? '월·일수 선택 모드로 바꿨습니다. 월과 박수를 고르고 AI 추천을 받아 보세요.' : '날짜 직접 지정 모드로 바꿨습니다.', 'ok');
+}
+function updateRecFlexBadge(){
+  var badge = $('#recFlexBadge'); if(!badge) return;
+  var fm = $('#recFlexMonth') ? $('#recFlexMonth').value : '', nv = $('#recFlexNightsNum') ? $('#recFlexNightsNum').value : '';
+  var n = clamp(Math.round(num(nv)), 0, 30);
+  badge.textContent = n + '박 ' + (n + 1) + '일 · ' + flexMonthLabel(fm);
+  var hint = $('#recFlexNightsHint'); if(hint) hint.textContent = n + '박 ' + (n + 1) + '일 여행';
+}
+function syncFlexNightsUi(){
+  var nInp = $('#recFlexNightsNum'); if(!nInp) return;
+  var n = clamp(Math.round(num(nInp.value)), 0, 30);
+  nInp.value = n;
+  Array.prototype.forEach.call(document.querySelectorAll('#recFlexNightsChips .chip'), function(b){
+    var on = +b.getAttribute('data-nights') === n;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  updateRecFlexBadge();
+}
+function setRecFlexNights(n){
+  var nInp = $('#recFlexNightsNum'); if(!nInp) return;
+  nInp.value = clamp(Math.round(+n || 0), 0, 30);
+  syncFlexNightsUi();
+  var trip = getTrip();
+  if(trip){ trip.dateMode = 'flex'; trip.flexMonth = $('#recFlexMonth') ? $('#recFlexMonth').value : flexMonthOf(trip); trip.flexNights = clamp(Math.round(+n || 0), 0, 30); touchTrip(trip); }
 }
 function onKeyDown(e){
   if(e.key === 'Escape' && MODAL){ closeModal(); return; }

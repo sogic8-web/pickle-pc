@@ -529,6 +529,46 @@ function recChipsHtml(hiddenId, groupId, opts, cur){
     return '<button type="button" class="chip' + (on ? ' active' : '') + '" data-act="rec-pick" data-hidden="' + hiddenId + '" data-val="' + esc(o) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(o) + '</button>';
   }).join('') + '</div><input type="hidden" id="' + hiddenId + '" value="' + esc(cur || '') + '">';
 }
+/* 일정 입력 방식: 📅 날짜 직접 지정 vs ✈️ 월·일수 선택(항공권 가성비 날짜 추천) */
+function recDateModeHtml(trip, ndTxt){
+  var mode = trip.dateMode === 'flex' ? 'flex' : 'fixed';
+  var fm = flexMonthOf(trip), fn = flexNightsOf(trip);
+  var months = flexMonthOptions(trip.flexMonth || fm);
+  var flexBadge = fn + '박 ' + (fn + 1) + '일 · ' + flexMonthLabel(fm);
+  var chipOpts = [1, 2, 3, 4, 5];
+  return '<div class="fld full">' +
+      '<span class="lbl">🗓️ 일정 입력 방식</span>' +
+      '<div class="seg rec-date-seg" id="recDateMode" role="tablist" aria-label="일정 입력 방식">' +
+        '<button type="button" class="' + (mode === 'fixed' ? 'active' : '') + '" data-act="rec-date-mode" data-mode="fixed" role="tab" aria-selected="' + (mode === 'fixed' ? 'true' : 'false') + '">📅 날짜 직접 지정</button>' +
+        '<button type="button" class="' + (mode === 'flex' ? 'active' : '') + '" data-act="rec-date-mode" data-mode="flex" role="tab" aria-selected="' + (mode === 'flex' ? 'true' : 'false') + '">✈️ 월·일수 선택 (항공권 추천)</button>' +
+      '</div>' +
+      '<div class="hint" id="recDateModeHint">' + (mode === 'flex' ? '여행 월과 박수만 고르면 AI가 항공권·숙소 가격이 가장 유리한 출발~귀국 날짜를 추천해 드립니다.' : '출발일·도착일을 직접 지정합니다. 월과 일수만 골라 항공권 가성비 날짜를 추천받을 수도 있어요.') + '</div>' +
+    '</div>' +
+    '<div class="full' + (mode === 'fixed' ? '' : ' hidden') + '" id="recDateFixed">' +
+      '<div class="form-grid">' +
+        '<label class="fld"><span class="lbl">📅 출발일</span><input type="date" class="text-in" id="recStart" value="' + esc(trip.startDate) + '"></label>' +
+        '<label class="fld"><span class="lbl">📅 도착일 (종료일)</span><input type="date" class="text-in" id="recEnd" value="' + esc(trip.endDate) + '"></label>' +
+        '<div class="fld"><span class="lbl">🕒 기간</span><div style="padding:3px 0"><span class="badge green" id="recNights" style="font-size:12.5px;padding:7px 12px">' + esc(ndTxt) + '</span></div></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="full' + (mode === 'flex' ? '' : ' hidden') + '" id="recDateFlex">' +
+      '<div class="form-grid rec-flex-grid">' +
+        '<label class="fld"><span class="lbl">📆 여행 월 <span class="tiny muted" style="font-weight:600">(향후 12개월)</span></span>' +
+          '<select class="select-in" id="recFlexMonth" aria-label="여행 월">' + months.map(function(o){ return '<option value="' + o.value + '"' + (o.value === fm ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="fld"><span class="lbl">🛏️ 여행 일수 (박수) <span class="tiny muted" style="font-weight:600">(직접 입력 가능)</span></span>' +
+          '<div class="input-group" style="max-width:170px"><input type="number" id="recFlexNightsNum" min="0" max="30" value="' + fn + '" inputmode="numeric" aria-label="여행 박수 직접 입력"><span class="suffix">박</span></div>' +
+          '<div class="hint" id="recFlexNightsHint">' + fn + '박 ' + (fn + 1) + '일 여행</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="chips rec-chips rec-flex-nights-chips" id="recFlexNightsChips">' + chipOpts.map(function(n){
+        var on = +fn === n;
+        return '<button type="button" class="chip' + (on ? ' active' : '') + '" data-act="rec-flex-nights" data-nights="' + n + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + n + '박 ' + (n + 1) + '일</button>';
+      }).join('') + '</div>' +
+      '<div class="rec-flex-badge-row"><span class="badge green" id="recFlexBadge" style="font-size:12.5px;padding:7px 12px">' + esc(flexBadge) + '</span><span class="tiny muted">이 조건으로 AI가 가성비 날짜를 골라 드려요</span></div>' +
+      '<div class="hint">✨ AI 추천을 누르면 위 월 안에서 항공권·숙소 가격이 가장 유리한 <b>출발~귀국 날짜(1·2순위)</b>와 <b>1인 왕복 예상 항공권 시세</b>, 선정 이유를 함께 추천합니다. 실시간 발권 DB 조회가 아닌 AI 추정 시세예요.</div>' +
+      (trip.startDate ? '<div class="hint">보드에 반영하기 전까지 현재 여행 날짜(' + esc(fmtDateShort(trip.startDate) + (trip.endDate ? ' ~ ' + fmtDateShort(trip.endDate) : '')) + ')는 그대로 유지됩니다.</div>' : '') +
+    '</div>';
+}
 function viewAi(trip){
   var eng = (typeof activeEngine === 'function') ? activeEngine() : null;
   var engineLabel = eng ? (eng === 'groq' ? 'Groq' : 'Gemini') : null;
@@ -555,9 +595,7 @@ function viewAi(trip){
       '<label class="fld"><span class="lbl">📍 여행지 (도시)</span><input type="text" class="text-in" id="recDest" value="' + esc(trip.destination) + '" placeholder="예: 이시가키" autocomplete="off"></label>' +
       '<label class="fld"><span class="lbl">🌏 국가 <span class="tiny muted" style="font-weight:600">(선택)</span></span><input type="text" class="text-in" id="recCountry" value="' + esc(trip.country) + '" placeholder="예: 일본" autocomplete="off"></label>' +
       '<label class="fld full"><span class="lbl">✏️ 여행명 <span class="tiny muted" style="font-weight:600">(선택 · 비우면 여행지로 자동)</span></span><input type="text" class="text-in" id="recName" value="' + esc(trip.name) + '" placeholder="비우면 여행지 기반으로 자동" autocomplete="off"></label>' +
-      '<label class="fld"><span class="lbl">📅 출발일</span><input type="date" class="text-in" id="recStart" value="' + esc(trip.startDate) + '"></label>' +
-      '<label class="fld"><span class="lbl">📅 도착일 (종료일)</span><input type="date" class="text-in" id="recEnd" value="' + esc(trip.endDate) + '"></label>' +
-      '<div class="fld"><span class="lbl">🕒 기간</span><div style="padding:3px 0"><span class="badge green" id="recNights" style="font-size:12.5px;padding:7px 12px">' + esc(ndTxt) + '</span></div></div>' +
+      recDateModeHtml(trip, ndTxt) +
       '<label class="fld"><span class="lbl">👥 인원</span><div class="input-group"><input type="number" id="recPeople" min="1" max="99" value="' + esc(trip.people || 1) + '" inputmode="numeric" aria-label="여행 인원"><span class="suffix">명</span></div></label>' +
       '<div class="fld full"><span class="lbl">🚗 주 이동수단</span>' + recChipsHtml('recTransport', 'recTransportChips', TRANSPORT_MODES, trip.transportMode || '') + '<div class="hint">선택하지 않으면 동선에 맞는 이동수단으로 추천합니다.</div></div>' +
       '<div class="fld full"><span class="lbl">🏨 숙소 스타일 <span class="tiny muted" style="font-weight:600">(선택)</span></span>' + recChipsHtml('recLodging', 'recLodgingChips', LODGING_STYLES, trip.lodgingStyle || '') + '</div>' +

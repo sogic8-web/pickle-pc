@@ -623,6 +623,42 @@ img{ max-width:100%; }
 .prev-cost:first-child{ border-top:0; }
 .prev-cost b{ margin-left:auto; white-space:nowrap; }
 
+/* 월·일수 선택(항공권 가성비 날짜 추천) 모드 */
+.rec-date-seg button{ flex:1 1 0; min-width:0; white-space:normal; line-height:1.3; font-size:12.5px; padding:8px 6px; }
+.rec-flex-grid{ margin-top:4px; }
+.rec-flex-nights-chips{ margin-top:10px; }
+.rec-flex-badge-row{ display:flex; flex-wrap:wrap; align-items:center; gap:7px 9px; margin-top:10px; }
+.rd-box{ border:1px solid #cde9f8; background:linear-gradient(180deg,#f7fbff,#eef7fe); border-radius:14px; padding:12px 13px; margin-bottom:12px; }
+.rd-head{ display:flex; align-items:flex-start; gap:9px; margin-bottom:9px; }
+.rd-head .rd-ico{ font-size:18px; line-height:1.25; flex:0 0 auto; }
+.rd-head .grow{ min-width:0; }
+.rd-head b{ display:block; font-size:14.5px; color:var(--navy); }
+.rd-head small{ display:block; font-size:11.5px; color:var(--muted); margin-top:1px; line-height:1.45; }
+.rd-main{ background:#fff; border:1px solid #dbeefa; border-radius:12px; padding:10px 11px; }
+.rd-rank-row{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+.rd-rank{ display:inline-flex; align-items:center; font-size:11px; font-weight:800; color:#fff; background:var(--sky); padding:2px 8px; border-radius:999px; flex:0 0 auto; }
+.rd-rank.alt{ background:#94a3b8; }
+.rd-dates{ display:flex; flex-wrap:wrap; align-items:center; gap:5px 7px; min-width:0; }
+.rd-dates b{ font-size:13.5px; color:var(--navy); word-break:keep-all; }
+.rd-nights{ font-size:11px; font-weight:800; color:#047857; background:var(--emerald-soft); padding:2px 7px; border-radius:999px; white-space:nowrap; }
+.rd-price{ margin-top:6px; font-size:12.5px; color:#7c4a03; line-height:1.5; }
+.rd-price b{ color:var(--navy); }
+.rd-reason{ margin-top:4px; font-size:12.5px; color:var(--text); line-height:1.55; word-break:keep-all; }
+.rd-apply{ display:flex; align-items:flex-start; gap:7px; margin-top:9px; font-size:12.5px; font-weight:700; color:var(--navy-2); cursor:pointer; line-height:1.45; }
+.rd-apply input{ margin-top:2px; accent-color:var(--emerald); flex:0 0 auto; }
+.rd-edit{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+.rd-edit label{ display:flex; flex-direction:column; gap:3px; font-size:11px; font-weight:800; color:var(--muted); min-width:0; }
+.rd-edit input{ width:100%; min-width:0; max-width:100%; border:1px solid var(--line); border-radius:9px; padding:7px 8px; font-size:12.5px; background:#fff; color:var(--navy); }
+.rd-alt{ margin-top:8px; background:#fff; border:1px dashed #cfe3f5; border-radius:12px; padding:8px 11px; font-size:12.5px; color:var(--navy-2); line-height:1.5; word-break:keep-all; }
+.rd-links{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; }
+.rd-links-lbl{ flex-basis:100%; font-size:11.5px; font-weight:800; color:var(--navy-2); }
+.rd-link{ display:inline-flex; align-items:center; gap:3px; text-decoration:none; font-size:12px; font-weight:800; color:var(--navy); background:#fff; border:1px solid #cde9f8; border-radius:999px; padding:6px 11px; }
+.rd-link:hover{ background:var(--sky-softer); border-color:#9bcef0; text-decoration:none; }
+@media (max-width: 480px){
+  .seg.rec-date-seg{ flex-direction:column; }
+  .seg.rec-date-seg button{ width:100%; }
+}
+
 /* 토스트 */
 body.has-modal .toasts{ bottom:116px; }
 .toasts{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; width:min(92vw,460px); }

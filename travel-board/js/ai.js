@@ -506,7 +506,67 @@ function normAiResult(raw, trip){
   }).filter(Boolean);
 
   var tips = (Array.isArray(obj.tips) ? obj.tips : []).map(function(t){ return String(t || '').trim(); }).filter(Boolean).slice(0, 8);
-  return { days: days, checklist: checklist, costGuide: costGuide, tips: tips };
+  var recommendedDates = normRecommendedDates(obj);
+  return { days: days, checklist: checklist, costGuide: costGuide, tips: tips, recommendedDates: recommendedDates };
+}
+/* 월·일수 선택 모드의 항공권 가성비 추천 날짜(recommended_dates) 정리 */
+function normRecommendedDates(obj){
+  var rd = obj && (obj.recommended_dates || obj.recommendedDates || obj.recommendedDate || obj.recommended || null);
+  if(Array.isArray(rd)) rd = rd[0];
+  if(!rd || typeof rd !== 'object') return null;
+  function iso(v){
+    var s = String(v == null ? '' : v).trim();
+    var m = /^(\d{4})[.\-\/]?(\d{2})[.\-\/]?(\d{2})$/.exec(s);
+    if(!m) return '';
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if(mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    var dt = new Date(y, mo - 1, d);
+    if(dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+    return y + '-' + pad2(mo) + '-' + pad2(d);
+  }
+  var start = iso(rd.start || rd.start_date || rd.startDate || rd.depart || rd.departure);
+  var end = iso(rd.end || rd.end_date || rd.endDate || rd.return || rd.ret);
+  var altS = iso(rd.alt_start || rd.altStart || rd.alt_start_date || rd.altStartDate || rd.second_start);
+  var altE = iso(rd.alt_end || rd.altEnd || rd.alt_end_date || rd.altEndDate || rd.second_end);
+  if((!start || !end) && altS && altE){ start = altS; end = altE; altS = ''; altE = ''; }
+  if(!start || !end || end < start) return null;
+  if(!altS || !altE || altE < altS){ altS = ''; altE = ''; }
+  var note = rd.flight_price_note || rd.flightPriceNote || rd.price_note || rd.priceNote || rd.flight_price || rd.flightPrice || '';
+  if(Array.isArray(note)) note = note.join(' / ');
+  var reason = rd.reason || rd.why || rd.reasons || '';
+  if(Array.isArray(reason)) reason = reason.join(' · ');
+  function iata(v){ var s = String(v == null ? '' : v).trim().toUpperCase(); return /^[A-Z]{3}$/.test(s) ? s : ''; }
+  return {
+    start: start, end: end, alt_start: altS, alt_end: altE,
+    flight_price_note: String(note || '').trim(),
+    reason: String(reason || '').trim(),
+    origin_airport: iata(rd.origin_airport || rd.originAirport || rd.from_airport || rd.from),
+    dest_airport: iata(rd.dest_airport || rd.destAirport || rd.destination_airport || rd.to_airport || rd.to)
+  };
+}
+/* 실시간 항공권 최저가 확인 링크 3종(Google Flights · 네이버 항공권 · 스카이스캐너) */
+function flightSearchLinks(trip, rd){
+  var dest = [trip.destination, trip.country].filter(Boolean).join(' ') || '여행지';
+  var pax = clamp(Math.round(+trip.people || 1), 1, 9);
+  var org = rd.origin_airport || 'ICN';
+  var dst = rd.dest_airport || '';
+  var gq = 'Flights to ' + dest + ' from Seoul on ' + rd.start + ' through ' + rd.end;
+  var google = 'https://www.google.com/travel/flights?q=' + encodeURIComponent(gq) + '&curr=KRW&hl=ko';
+  var naver, sky;
+  if(dst && /^[A-Z]{3}$/.test(org)){
+    var d1 = rd.start.replace(/-/g, ''), d2 = rd.end.replace(/-/g, '');
+    var yy1 = d1.slice(2), yy2 = d2.slice(2);
+    naver = 'https://flight.naver.com/flights/international/' + org + ':airport-' + dst + ':airport-' + d1 + '/' + dst + ':airport-' + org + ':airport-' + d2 + '?adult=' + pax + '&isDirect=false&fareType=Y';
+    sky = 'https://www.skyscanner.co.kr/transport/flights/' + org.toLowerCase() + '/' + dst.toLowerCase() + '/' + yy1 + '/' + yy2 + '/?adultsv2=' + pax + '&cabinclass=economy&rtn=1';
+  } else {
+    naver = 'https://flight.naver.com/';
+    sky = 'https://www.skyscanner.co.kr/';
+  }
+  return [
+    { key:'google', label:'Google Flights', url: google },
+    { key:'naver', label:'네이버 항공권', url: naver },
+    { key:'skyscanner', label:'스카이스캐너', url: sky }
+  ];
 }
 function matchCostPreset(key, label){
   var k = String(key || '').toLowerCase(), l = String(label || '');
@@ -524,12 +584,15 @@ function matchCostPreset(key, label){
 }
 
 /* ------------------------------ AI 여행 자동 추천 ------------------------------ */
-function recSystemPrompt(){
-  return [
+function recSystemPrompt(flex){
+  var fmtTail = flex
+    ? ',"recommended_dates":{"start":"YYYY-MM-DD","end":"YYYY-MM-DD","alt_start":"YYYY-MM-DD","alt_end":"YYYY-MM-DD","flight_price_note":"1인 왕복 약 ○○만~○○만 원(추정)","reason":"선정 이유(비수기·화/수/목 출발·연휴 회피·직항 운항 요일 등)","origin_airport":"ICN","dest_airport":"AAA"}'
+    : '';
+  var lines = [
     '너는 한국인 여행자를 위한 베테랑 여행 플래너야. 여행지·기간·인원·스타일에 맞춰 실제 이동 동선이 자연스러운 일차별 코스를 짠다.',
     '반드시 유효한 JSON 객체 하나만 출력한다. 설명, 인사, 마크다운 코드블록(```) 없이 JSON만 출력한다.',
     '형식:',
-    '{"days":[{"day":1,"theme":"한 줄 테마","items":[{"time":"09:00","cat":"관광|식당|카페|숙소|이동|쇼핑|기타","title":"장소명","place":"지도에서 검색될 상호·주소(현지어 병기 가능)","transport":"도보|렌터카|택시|버스|전철·지하철|기차|항공|페리·선박|자전거|기타","transportNote":"이동 시간·경로 짧게","cost":0,"currency":"현지 통화 코드","memo":"팁·예약·주의","menu":[{"name":"메뉴명","price":1200,"qty":1,"note":"추천 메모"}]}]}],"checklist":[{"cat":"여권·서류|의류·날씨|전자·통신|상비약·세면|결제·현지","text":"준비물"}],"costGuide":[{"key":"flight","label":"항공권(왕복)","amount":800000,"memo":"참고 근거"}],"tips":["여행 팁"]}',
+    '{"days":[{"day":1,"theme":"한 줄 테마","items":[{"time":"09:00","cat":"관광|식당|카페|숙소|이동|쇼핑|기타","title":"장소명","place":"지도에서 검색될 상호·주소(현지어 병기 가능)","transport":"도보|렌터카|택시|버스|전철·지하철|기차|항공|페리·선박|자전거|기타","transportNote":"이동 시간·경로 짧게","cost":0,"currency":"현지 통화 코드","memo":"팁·예약·주의","menu":[{"name":"메뉴명","price":1200,"qty":1,"note":"추천 메모"}]}]}],"checklist":[{"cat":"여권·서류|의류·날씨|전자·통신|상비약·세면|결제·현지","text":"준비물"}],"costGuide":[{"key":"flight","label":"항공권(왕복)","amount":800000,"memo":"참고 근거"}],"tips":["여행 팁"]' + fmtTail + '}',
     '규칙:',
     '1) days는 1일차부터 마지막 날까지 빠짐없이. 첫날과 마지막 날의 도착·출발 시간대가 주어지면 그 시간에 맞춰 첫날/마지막 날 일정을 가볍게 짠다. 아침 식사·점심·저녁 흐름이 자연스럽게, 이동 시간을 현실적으로 고려한다.',
     '2) 식당·카페 항목에는 menu 배열에 대표 메뉴 1~3개를 메뉴명·가격(현지 통화, 숫자)·수량·추천 메모와 함께 꼭 넣는다. 실제로 유명한 현지 메뉴를 적는다.',
@@ -541,10 +604,22 @@ function recSystemPrompt(){
     '7) 모든 텍스트는 자연스러운 한국어. 과장·광고 금지. 실제 존재할 법한 장소 위주로.',
     '8) 항목 수는 일정 밀도에 맞추되 전체 22개를 넘기지 말고, memo는 25자 내외로 간결하게 쓴다.',
     '9) JSON 이외의 글자를 절대 출력하지 않는다.'
-  ].join('\n');
+  ];
+  if(flex){
+    lines.push(
+      '10) 이 여행은 "월·일수 선택(항공권 가성비 날짜 추천)" 모드다. 주어진 여행 월과 박수(N박 N+1일)에 맞춰 항공권·숙소 가격이 가장 유리한 출발~귀국 날짜를 recommended_dates에 반드시 넣는다. start·end(1순위)와 가능하면 alt_start·alt_end(2순위)는 모두 해당 여행 월 안의 실제 달력 날짜 YYYY-MM-DD로 적는다. 비수기·화/수/목 출발·연휴 회피·직항 운항 요일·주말 요금 등을 근거로 고른다.',
+      '11) recommended_dates.flight_price_note에는 1인 왕복 예상 항공권 시세 범위를 적는다. 이는 실시간 발권 DB 조회가 아니므로 추정 시세 범위로 표기하고(예: "1인 왕복 약 25만~40만 원(추정)"), 확정 가격처럼 단정하지 않는다. reason에는 선정 이유를 간결하게 적는다.',
+      '12) days 일정은 recommended_dates 1순위 출발~귀국 날짜 기준(첫날 출발·마지막 날 귀국)으로 박수에 맞는 일수만큼 짠다. origin_airport·dest_airport에는 출발·도착 공항 IATA 코드를 적는다(모르면 빈 문자열).'
+    );
+  }
+  return lines.join('\n');
 }
 function buildRecUserPrompt(trip){
   var nd = nightsDays(trip);
+  var flex = trip.dateMode === 'flex';
+  var fm = flex ? flexMonthOf(trip) : '';
+  var fn = flex ? flexNightsOf(trip) : 0;
+  var fmLabel = flex ? flexMonthLabel(fm) : '';
   var styles = UI.recStyles.slice(); if(trip.customStyle) styles.push(trip.customStyle);
   var budget = (function(){ var el = $('#recBudget'); return el ? el.value : (UI.recBudget || '보통'); })();
   var density = (function(){ var el = $('#recDensity'); return el ? el.value : (UI.recDensity || '보통'); })();
@@ -554,7 +629,7 @@ function buildRecUserPrompt(trip){
     '다음 여행의 일차별 코스·준비물·예상 비용 가이드를 추천해 주세요.',
     '- 여행명: ' + trip.name,
     '- 여행지: ' + ([trip.destination, trip.country].filter(Boolean).join(', ') || '미정'),
-    '- 기간: ' + (trip.startDate || '미정') + ' ~ ' + (trip.endDate || '미정') + ' (' + nd.nights + '박 ' + nd.days + '일)',
+    '- 기간: ' + (flex ? (fmLabel + ' 중 ' + fn + '박 ' + (fn + 1) + '일 (월·일수 선택 모드 — 출발일 미정, 항공권 가성비 추천 날짜 선택 요청)') : ((trip.startDate || '미정') + ' ~ ' + (trip.endDate || '미정') + ' (' + nd.nights + '박 ' + nd.days + '일)')),
     '- 인원: ' + trip.people + '명',
     '- 동행 구성: ' + (trip.companions || '미지정'),
     '- 첫날/마지막 날 시간대: ' + (trip.dayTimes || '미정'),
@@ -568,7 +643,15 @@ function buildRecUserPrompt(trip){
     custom ? '- 스타일 직접 입력: ' + custom : '',
     extra ? '- 추가 요청: ' + extra : '',
     trip.memo ? '- 여행 메모: ' + trip.memo : '',
-    'days의 각 항목 currency는 ' + trip.currency + ' 로, costGuide의 amount는 원화(KRW)로 주세요.'
+    'days의 각 항목 currency는 ' + trip.currency + ' 로, costGuide의 amount는 원화(KRW)로 주세요.',
+    flex ? '[월·일수 선택 모드 — 항공권 가성비 날짜 추천 요청]' : '',
+    flex ? '- 여행 월: ' + fmLabel + ' (' + fm + ') · 향후 12개월 범위' : '',
+    flex ? '- 여행 일수: ' + fn + '박 ' + (fn + 1) + '일' : '',
+    flex ? '- ' + fmLabel + ' 중 ' + fn + '박 ' + (fn + 1) + '일 기준으로 항공권·숙소 가격이 가장 유리한 추천 출발~귀국 날짜를 JSON의 recommended_dates(start, end, alt_start, alt_end)로 함께 반환해 주세요.' : '',
+    flex ? '- recommended_dates.reason에는 선정 이유(비수기, 화/수/목 출발, 연휴 회피, 직항 취항 요일 등), flight_price_note에는 1인 왕복 예상 항공권 시세 범위를 적어 주세요.' : '',
+    flex ? '- 실시간 발권 DB 조회가 아니므로 추정 시세 범위로 표기해 주세요(예: "1인 왕복 약 25만~40만 원(추정)").' : '',
+    flex ? '- days 일정은 recommended_dates 1순위 추천 출발일~귀국일 기준 ' + (fn + 1) + '일 코스로 짜 주세요.' : '',
+    flex ? '- 가능하면 출발·도착 공항 IATA 코드를 recommended_dates의 origin_airport, dest_airport에 함께 적어 주세요.' : ''
   ].filter(Boolean).join('\n');
 }
 /* AI 추천 화면의 '📍 여행 기본 정보' 입력값을 현재 여행에 반영합니다(값이 바뀌면 여행 정보도 함께 저장). */
@@ -580,13 +663,21 @@ function applyRecTripInfo(){
   if(!dest){ toast('여행지(도시)를 입력해 주세요.', 'warn'); destEl.focus(); return null; }
   var sEl = $('#recStart'), eEl = $('#recEnd'), pEl = $('#recPeople'), nameEl = $('#recName'), cEl = $('#recCountry');
   var start = sEl ? sEl.value : '', end = eEl ? eEl.value : '';
-  if(start && end && end < start){ toast('도착일(종료일)은 출발일보다 빠를 수 없습니다.', 'warn'); if(eEl) eEl.focus(); return null; }
+  var mode = trip.dateMode === 'flex' ? 'flex' : 'fixed';
+  var fmEl = $('#recFlexMonth'), fnEl = $('#recFlexNightsNum');
+  if(mode !== 'flex' && start && end && end < start){ toast('도착일(종료일)은 출발일보다 빠를 수 없습니다.', 'warn'); if(eEl) eEl.focus(); return null; }
+  if(start && end && end < start) end = start;
+  var flexMonth = fmEl && fmEl.value ? fmEl.value : (trip.flexMonth || flexMonthOf(trip));
+  var flexNights = (fnEl && fnEl.value !== '') ? clamp(Math.round(num(fnEl.value)), 0, 30) : flexNightsOf(trip);
   var people = clamp(Math.round(num(pEl ? pEl.value : trip.people) || 1), 1, 99);
   var next = {
     destination: dest,
     country: cEl ? cEl.value.trim() : (trip.country || ''),
     startDate: start,
     endDate: end,
+    dateMode: mode,
+    flexMonth: flexMonth,
+    flexNights: flexNights,
     people: people,
     transportMode: $('#recTransport') ? $('#recTransport').value : (trip.transportMode || ''),
     lodgingStyle: $('#recLodging') ? $('#recLodging').value : (trip.lodgingStyle || ''),
@@ -599,8 +690,12 @@ function applyRecTripInfo(){
   if(nameEl){
     autoName = nameEl.value.trim();
     if(!autoName){
-      var nd = nightsDays(next);
-      autoName = dest + (nd.nights > 0 ? (' ' + nd.nights + '박 ' + nd.days + '일') : ' 여행');
+      if(mode === 'flex'){
+        autoName = dest + ' ' + flexNights + '박 ' + (flexNights + 1) + '일';
+      } else {
+        var nd = nightsDays(next);
+        autoName = dest + (nd.nights > 0 ? (' ' + nd.nights + '박 ' + nd.days + '일') : ' 여행');
+      }
       nameEl.value = autoName;   /* 비워 둔 여행명을 여행지 기반 자동 이름으로 채워 보여 줍니다 */
     }
   } else {
@@ -644,19 +739,23 @@ async function runAiRecommend(){
   var b = $('#recBudget'); if(b) UI.recBudget = b.value;
   var den = $('#recDensity'); if(den) UI.recDensity = den.value;
   var cs = $('#recCustomStyle'); if(cs && cs.value.trim() !== (trip.customStyle || '')){ /* 추천에만 반영 */ }
+  var flex = trip.dateMode === 'flex';
+  var flMonth = flex ? flexMonthOf(trip) : '', flNights = flex ? flexNightsOf(trip) : 0;
+  var askTxt = flex ? (flexMonthLabel(flMonth) + ' · ' + flNights + '박 ' + (flNights + 1) + '일 항공권 가성비 날짜와 코스') : (nightsDays(trip).days + '일 코스');
   UI.recBusy = true;
-  setRecStatus('info', '<span class="spinner"></span><div><b>' + engineLabel(eng) + '</b>에 ' + nightsDays(trip).days + '일 코스를 요청하고 있어요… 보통 10~30초 걸립니다.</div>');
+  setRecStatus('info', '<span class="spinner"></span><div><b>' + engineLabel(eng) + '</b>에 ' + esc(askTxt) + '를 요청하고 있어요… 보통 10~30초 걸립니다.</div>');
   try{
     var rj = await aiChatJson([
-      { role:'system', content: recSystemPrompt() },
+      { role:'system', content: recSystemPrompt(flex) },
       { role:'user', content: buildRecUserPrompt(trip) }
     ], { maxTokens: 6000, temperature: 0.7, json: true, timeout: 90000 });
     var out = rj.out, raw = rj.raw;
     var result = normAiResult(raw, trip);
     if(!result.days.length && !result.checklist.length && !result.costGuide.length) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
     UI.recBusy = false;
-    setRecStatus('ok', '✅ 추천을 받았습니다 · ' + engineLabel(out.engine) + ' ' + esc(out.model) + ' · 일정 ' + result.days.reduce(function(a, d){ return a + d.items.length; }, 0) + '개 · 준비물 ' + result.checklist.length + '개');
-    openModal('aiPreview', { result: result, engine: out.engine, model: out.model });
+    var recDateTxt = result.recommendedDates ? (' · 추천 날짜 ' + esc(result.recommendedDates.start) + ' ~ ' + esc(result.recommendedDates.end)) : '';
+    setRecStatus('ok', '✅ 추천을 받았습니다 · ' + engineLabel(out.engine) + ' ' + esc(out.model) + ' · 일정 ' + result.days.reduce(function(a, d){ return a + d.items.length; }, 0) + '개 · 준비물 ' + result.checklist.length + '개' + recDateTxt);
+    openModal('aiPreview', { result: result, engine: out.engine, model: out.model, dateMode: trip.dateMode, flexMonth: flMonth, flexNights: flNights });
   }catch(e){
     UI.recBusy = false;
     if(e.code === 'JSON_PARSE' || e.code === 'EMPTY_RESULT'){
@@ -706,7 +805,34 @@ function modalAiPreview(){
   }
   var tipsHtml = r.tips.length ? '<div class="tl-memo" style="margin-top:12px">💬 ' + r.tips.map(esc).join('<br>💬 ') + '</div>' : '';
 
-  var body = '<div class="tiny muted" style="margin-bottom:10px">' + engineLabel(d.engine) + ' · ' + esc(d.model) + ' 추천 · <b>반영할 항목은 체크</b>를 유지하고 필요 없는 항목은 체크를 풀어 주세요.</div>' +
+  /* ✈️ 월·일수 모드에서 추천받은 항공권 가성비 날짜 박스(모달 최상단) */
+  var rd = r.recommendedDates || null;
+  var rdBits = '';
+  if(rd && trip){
+    var links = flightSearchLinks(trip, rd);
+    var rdN = Math.max(0, Math.round((parseISO(rd.end) - parseISO(rd.start)) / 86400000));
+    var fmTxt = d.flexMonth ? flexMonthLabel(d.flexMonth) : '';
+    rdBits = '<div class="rd-box" id="pvRecDates">' +
+      '<div class="rd-head"><span class="rd-ico" aria-hidden="true">✈️</span><div class="grow"><b>항공권 가성비 추천 날짜</b>' +
+        '<small>' + esc((fmTxt ? fmTxt + ' · ' : '') + rdN + '박 ' + (rdN + 1) + '일 기준') + ' · 실시간 발권 DB 조회가 아닌 AI 추정 시세입니다</small></div></div>' +
+      '<div class="rd-main">' +
+        '<div class="rd-rank-row"><span class="rd-rank">1순위</span><span class="rd-dates"><b>' + esc(fmtDateFull(rd.start)) + ' ~ ' + esc(fmtDateFull(rd.end)) + '</b><span class="rd-nights">' + rdN + '박 ' + (rdN + 1) + '일</span></span></div>' +
+        (rd.flight_price_note ? '<div class="rd-price">💺 1인 왕복 예상 항공권 시세 <b>' + esc(rd.flight_price_note) + '</b></div>' : '') +
+        (rd.reason ? '<div class="rd-reason">💡 추천 이유 · ' + esc(rd.reason) + '</div>' : '') +
+        '<label class="rd-apply"><input type="checkbox" id="pvApplyDates" checked><span>추천 1순위 날짜를 여행 출발일·종료일로 반영 <span class="tiny muted" style="font-weight:600">(보드에 반영할 때 함께 저장)</span></span></label>' +
+        '<div class="rd-edit"><label><span>출발일</span><input type="date" id="pvDateStart" value="' + esc(rd.start) + '"></label><label><span>귀국일</span><input type="date" id="pvDateEnd" value="' + esc(rd.end) + '"></label></div>' +
+        '<div class="hint" style="margin-top:5px">날짜를 바꿔도 아래 선택한 날짜로 보드에 반영됩니다.</div>' +
+      '</div>' +
+      (rd.alt_start && rd.alt_end ? '<div class="rd-alt"><span class="rd-rank alt">2순위</span> <b>' + esc(fmtDateFull(rd.alt_start)) + ' ~ ' + esc(fmtDateFull(rd.alt_end)) + '</b></div>' : '') +
+      '<div class="rd-links"><span class="rd-links-lbl">🔎 추천 날짜 실시간 최저가 바로 확인</span>' +
+        links.map(function(l){ return '<a class="rd-link" data-link="' + l.key + '" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + ' ↗</a>'; }).join('') +
+      '</div>' +
+    '</div>';
+  } else if(d.dateMode === 'flex'){
+    rdBits = '<div class="ai-status warn" style="margin:0 0 10px">✈️ <div class="grow">AI가 항공권 가성비 추천 날짜를 반환하지 않았어요. 월·일수를 바꿔 다시 추천받거나 날짜 직접 지정 모드를 이용해 주세요.</div></div>';
+  }
+
+  var body = rdBits + '<div class="tiny muted" style="margin-bottom:10px">' + engineLabel(d.engine) + ' · ' + esc(d.model) + ' 추천 · <b>반영할 항목은 체크</b>를 유지하고 필요 없는 항목은 체크를 풀어 주세요.</div>' +
     '<div id="pvDays">' + (daysHtml || '<p class="small muted">추천된 일정이 없습니다.</p>') + '</div>' + ckHtml + cgHtml + tipsHtml;
   var foot = '<span class="left-note" id="pvCount">일정 ' + selCount + ' / ' + itemCount + '개 선택</span>' +
     '<button class="btn ghost" type="button" data-act="modal-close">취소</button>' +
@@ -723,6 +849,19 @@ function updatePreviewCount(){
 function applyAiResult(mode){
   if(!MODAL || MODAL.kind !== 'aiPreview') return;
   var r = MODAL.data.result, trip = getTrip(); if(!trip) return;
+  var dateNote = '';
+  if(r.recommendedDates){
+    var applyCb = $('#pvApplyDates');
+    if(!applyCb || applyCb.checked){
+      var nds = $('#pvDateStart') ? $('#pvDateStart').value : r.recommendedDates.start;
+      var nde = $('#pvDateEnd') ? $('#pvDateEnd').value : r.recommendedDates.end;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(nds || '') || !/^\d{4}-\d{2}-\d{2}$/.test(nde || '')){ toast('반영할 출발일·귀국일을 선택해 주세요.', 'warn'); return; }
+      if(nde < nds){ toast('귀국일은 출발일보다 빠를 수 없습니다.', 'warn'); return; }
+      trip.startDate = nds; trip.endDate = nde;
+      trip.dateMode = 'fixed';   /* 반영된 날짜를 직접 확인·수정할 수 있게 날짜 직접 지정 모드로 전환 */
+      dateNote = ' · 날짜 ' + nds + ' ~ ' + nde + ' 반영';
+    }
+  }
   var picked = 0;
   var newItems = [];
   r.days.forEach(function(d){
@@ -763,7 +902,7 @@ function applyAiResult(mode){
   closeModal();
   UI.view = 'plan'; UI.dayFilter = 'all';
   renderAll();
-  toast((mode === 'replace' ? '추천으로 새로 채웠습니다' : '추천 항목을 추가했습니다') + ' · 일정 ' + picked + '개' + (pickedCk.length ? ' · 준비물 ' + pickedCk.length + '개' : '') + (pickedCg.length ? ' · 비용 가이드 ' + pickedCg.length + '개' : ''), 'ok');
+  toast((mode === 'replace' ? '추천으로 새로 채웠습니다' : '추천 항목을 추가했습니다') + ' · 일정 ' + picked + '개' + (pickedCk.length ? ' · 준비물 ' + pickedCk.length + '개' : '') + (pickedCg.length ? ' · 비용 가이드 ' + pickedCg.length + '개' : '') + dateNote, 'ok');
 }
 
 /* ------------------------------ 문서에서 일정 자동 추출 ------------------------------ */
