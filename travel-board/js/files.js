@@ -95,6 +95,7 @@ function detectKind(file){
   if(/\.hwpx$/.test(n)) return 'hwpx';
   if(/\.hwp$/.test(n)) return 'hwp';
   if(/\.pdf$/.test(n)) return 'pdf';
+  if(/\.(txt|md|markdown)$/.test(n) || /^text\/(plain|markdown)$/.test(t)) return 'text';
   return 'other';
 }
 function readBuf(file){ return file.arrayBuffer ? file.arrayBuffer() : new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(fr.result); }; fr.onerror = function(){ rej(fr.error); }; fr.readAsArrayBuffer(file); }); }
@@ -266,28 +267,30 @@ function setUpload(e, state, msg){
   e.state = state; e.msg = msg || '';
   updateQueueDom();
 }
-async function processOneFile(trip, file, entry){
+/* 파일 하나를 브라우저 안에서 읽어 텍스트·미리보기·썸네일을 뽑습니다 (자료함 업로드와 새 여행 만들기 가져오기 공용) */
+async function parseFileContent(file, onProgress){
+  if(!file) throw new Error('파일이 없습니다.');
   var kind = detectKind(file);
   if(file.size > 40 * 1024 * 1024) throw new Error('파일이 40MB를 넘어 처리하지 못했습니다.');
-  var id = uid('f');
+  var p = onProgress || function(){};
   var text = '', preview = null, thumb = null, note = '', status = '';
-  setUpload(entry, 'run', '여는 중…');
+  p('여는 중…');
   if(kind === 'image'){
     var bufImg = await readBuf(file);
-    var rImg = await parseImage(bufImg, file.type, function(m){ setUpload(entry, 'run', m); });
+    var rImg = await parseImage(bufImg, file.type, p);
     text = rImg.text || ''; preview = rImg.preview; thumb = rImg.thumb; note = rImg.note || '';
     status = text ? 'OCR 완료' : '텍스트 없음';
   } else if(kind === 'xlsx'){
-    setUpload(entry, 'run', '엑셀 표 읽는 중…');
+    p('엑셀 표 읽는 중…');
     text = await parseXlsx(await readBuf(file));
-  } else if(kind === 'csv'){
-    setUpload(entry, 'run', 'CSV 읽는 중…');
+  } else if(kind === 'csv' || kind === 'text'){
+    p(kind === 'csv' ? 'CSV 읽는 중…' : '텍스트 파일 읽는 중…');
     text = await parseCsv(file);
   } else if(kind === 'docx'){
-    setUpload(entry, 'run', 'Word 문서 읽는 중…');
+    p('Word 문서 읽는 중…');
     text = await parseDocx(await readBuf(file));
   } else if(kind === 'hwpx'){
-    setUpload(entry, 'run', '아래한글(HWPX) 문단·표 읽는 중…');
+    p('아래한글(HWPX) 문단·표 읽는 중…');
     text = await parseHwpx(await readBuf(file));
   } else if(kind === 'hwp'){
     await parseHwpBinary(await readBuf(file));
@@ -295,21 +298,59 @@ async function processOneFile(trip, file, entry){
     status = '보관만';
   } else if(kind === 'pdf'){
     var bufPdf = await readBuf(file);
-    text = await parsePdf(bufPdf, function(m){ setUpload(entry, 'run', m); });
+    text = await parsePdf(bufPdf, p);
     if(text.length < 10) note = 'PDF에서 글자를 찾지 못했습니다. 스캔본이면 이미지로 올려 OCR을 사용해 보세요.';
   } else {
-    throw new Error('지원하지 않는 파일 형식입니다. (이미지·엑셀·CSV·DOCX·HWPX·PDF)');
+    throw new Error('지원하지 않는 파일 형식입니다. (이미지·엑셀·CSV·TXT/MD·DOCX·HWPX·PDF)');
   }
   if(!text && !note && kind !== 'hwp') note = '글자를 추출하지 못했습니다. 파일은 보관됩니다.';
+  return { kind: kind, text: text || '', preview: preview, thumb: thumb, note: note, status: status };
+}
+async function processOneFile(trip, file, entry){
+  setUpload(entry, 'run', '여는 중…');
+  var r = await parseFileContent(file, function(m){ setUpload(entry, 'run', m); });
+  var id = uid('f');
+  var text = r.text || '', note = r.note || '';
   /* IndexedDB에 원본과 텍스트 보관 */
   try{
-    await idbPut({ id: id, name: file.name, mime: file.type || '', original: file, preview: preview, thumb: thumb, text: text || '', addedAt: now() });
+    await idbPut({ id: id, name: file.name, mime: file.type || '', original: file, preview: r.preview, thumb: r.thumb, text: text, addedAt: now() });
   }catch(e){
     note = (note ? note + ' ' : '') + '이 브라우저에 파일 원본을 보관하지 못했습니다(' + (e.message || '저장 오류') + ').';
   }
-  var meta = normFile({ id: id, name: file.name, size: file.size, kind: kind, mime: file.type || '', addedAt: now(), textLen: (text || '').length, status: status, note: note });
+  var meta = normFile({ id: id, name: file.name, size: file.size, kind: r.kind, mime: file.type || '', addedAt: now(), textLen: text.length, status: r.status, note: note });
   trip.files.push(meta);
   return meta;
+}
+/* 새 여행 만들기에서 올린 파일·붙여넣은 글을 여행 자료함에 보관합니다 (IndexedDB 원본 + 목록 메타) */
+async function addImportToTrip(trip, imp){
+  if(!trip || !imp) return 0;
+  trip.files = trip.files || [];
+  var added = 0;
+  if(imp.original || imp.text){
+    var id = uid('f');
+    var name = imp.name || '올린 일정';
+    var text = String(imp.text || '');
+    var note = String(imp.note || '');
+    try{
+      await idbPut({ id: id, name: name, mime: imp.mime || '', original: imp.original || null, preview: imp.preview || null, thumb: imp.thumb || null, text: text, addedAt: now() });
+    }catch(e){
+      note = (note ? note + ' ' : '') + '이 브라우저에 파일 원본을 보관하지 못했습니다(' + (e.message || '저장 오류') + ').';
+    }
+    trip.files.push(normFile({ id: id, name: name, size: imp.size || 0, kind: imp.kind || 'other', mime: imp.mime || '', addedAt: now(), textLen: text.length, status: imp.status || '', note: note }));
+    added++;
+  }
+  var pasted = String(imp.pasted || '').trim();
+  if(pasted){
+    var pid = uid('f');
+    var pname = imp.pastedName || '붙여넣은 일정.txt';
+    try{
+      var blob = new Blob([pasted], { type:'text/plain;charset=utf-8' });
+      await idbPut({ id: pid, name: pname, mime: 'text/plain', original: blob, preview: null, thumb: null, text: pasted, addedAt: now() });
+    }catch(e){ /* 목록에는 남김 */ }
+    trip.files.push(normFile({ id: pid, name: pname, size: pasted.length, kind: 'text', mime: 'text/plain', addedAt: now(), textLen: pasted.length, status: '붙여넣기', note: '' }));
+    added++;
+  }
+  return added;
 }
 async function handleFiles(fileList){
   var trip = getTrip();

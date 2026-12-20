@@ -6,7 +6,7 @@
 'use strict';
 
 var APP = 'pickle.travel-board.v1';
-var VERSION = '1.2.1';
+var VERSION = '1.2.2';
 var TOKEN_KEY = 'picklePc.token.v1';
 var LS_STATE = 'travelBoard.v1.state';
 var LS_CFG = 'travelBoard.v1.cfg';

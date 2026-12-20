@@ -56,18 +56,22 @@ function bindEvents(){
     if(e.target && e.target.closest && e.target.closest('#exNewTripBox') && typeof updateExtractNewSummary === 'function') updateExtractNewSummary();
   });
   document.addEventListener('dragover', function(e){
-    var dz = e.target.closest && e.target.closest('#dropzone');
+    var dz = e.target.closest && e.target.closest('#dropzone, #tfImportDrop');
     if(dz){ e.preventDefault(); dz.classList.add('drag'); }
   });
   document.addEventListener('dragleave', function(e){
-    var dz = e.target.closest && e.target.closest('#dropzone');
+    var dz = e.target.closest && e.target.closest('#dropzone, #tfImportDrop');
     if(dz) dz.classList.remove('drag');
   });
   document.addEventListener('drop', function(e){
-    var dz = e.target.closest && e.target.closest('#dropzone');
+    var dz = e.target.closest && e.target.closest('#dropzone, #tfImportDrop');
     if(dz){
       e.preventDefault(); dz.classList.remove('drag');
-      if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if(files && files.length){
+        if(dz.id === 'tfImportDrop') handleTripFormImportFile(files[0]);
+        else handleFiles(files);
+      }
     }
   });
   window.addEventListener('beforeunload', function(){
@@ -86,6 +90,8 @@ function onClick(e){
   if(syncBtn){ openSettings(); return; }
   var dz = t.closest && t.closest('#dropzone');
   if(dz){ var fi = $('#fileInput'); if(fi) fi.click(); return; }
+  var tfDz = t.closest && t.closest('#tfImportDrop');
+  if(tfDz){ var tfi = $('#tfImportInput'); if(tfi) tfi.click(); return; }
   var el = t.closest && t.closest('[data-act]');
   if(!el) return;
   var act = el.getAttribute('data-act');
@@ -110,6 +116,15 @@ function onClick(e){
     case 'trip-del-modal': { if(MODAL && MODAL.kind === 'tripForm'){ var did = MODAL.data.draft.id; confirmDeleteTripFromForm(did); } break; }
     case 'trip-switch': switchTrip(id); break;
     case 'trip-save': saveTripForm(); break;
+    case 'trip-import-ai': runTripFormImport(); break;
+    case 'trip-import-clear': {
+      if(!MODAL || MODAL.kind !== 'tripForm') break;
+      var taImp = $('#tfImportText');
+      MODAL.data.import = { state:'idle', pasted: taImp ? taImp.value : ((MODAL.data.import && MODAL.data.import.pasted) || ''), fileSeq: ((MODAL.data.import && MODAL.data.import.fileSeq) || 0) + 1 };
+      var tfi2 = $('#tfImportInput'); if(tfi2) tfi2.value = '';
+      updateTripImportDom();
+      break;
+    }
     /* 일정 */
     case 'day-tab': UI.dayFilter = ds.day === 'all' ? 'all' : +ds.day; renderView(); break;
     case 'jump-day': UI.dayFilter = +ds.day || 'all'; goView('plan'); break;
@@ -228,6 +243,7 @@ function onChange(e){
   var t = e.target;
   if(!t || !t.classList) return;
   if(t.id === 'fileInput'){ if(t.files && t.files.length) handleFiles(t.files); t.value = ''; return; }
+  if(t.id === 'tfImportInput'){ if(t.files && t.files.length) handleTripFormImportFile(t.files[0]); t.value = ''; return; }
   var trip = getTrip();
   if(t.classList.contains('js-cost-inc')){
     if(!trip) return; var c = trip.costs.filter(function(x){ return x.id === t.dataset.id; })[0];
@@ -380,12 +396,50 @@ function setRecFlexNights(n){
 function onKeyDown(e){
   if(e.key === 'Escape' && MODAL){ closeModal(); return; }
   var t = e.target;
+  if((e.key === 'Enter' || e.key === ' ') && t && t.id === 'tfImportDrop'){
+    e.preventDefault(); var tfi = $('#tfImportInput'); if(tfi) tfi.click(); return;
+  }
   if(e.key === 'Enter' && t && t.classList && t.classList.contains('js-ck-quick')){
     e.preventDefault(); quickAddCheck(t.dataset.cat); return;
   }
   if(e.key === 'Enter' && t && t.id === 'tripBtn'){ openTripMenu(); return; }
   if(e.key === 'Enter' && t && (t.id === 'setAiKey' || t.id === 'setAiModel')){ saveAiKeyFromSettings(false); return; }
   if(e.key === 'Enter' && t && t.id === 'setTok'){ saveTokenFromSettings(); return; }
+}
+
+/* ------------------------------ 새 여행 만들기: 타 AI 일정표 파일 읽기 ------------------------------ */
+async function handleTripFormImportFile(file){
+  if(!MODAL || MODAL.kind !== 'tripForm' || !file) return;
+  var old = MODAL.data.import || {};
+  var seq = (old.fileSeq || 0) + 1;
+  var pasteEl0 = $('#tfImportText');
+  var keepPasted = pasteEl0 ? pasteEl0.value : (old.pasted || '');
+  MODAL.data.import = { fileSeq: seq, state:'parsing', name: file.name, size: file.size, kind: detectKind(file), mime: file.type || '', msg:'여는 중…', pasted: keepPasted };
+  updateTripImportDom();
+  try{
+    var r = await parseFileContent(file, function(m){
+      if(!MODAL || MODAL.kind !== 'tripForm' || !MODAL.data.import || MODAL.data.import.fileSeq !== seq) return;
+      MODAL.data.import.msg = m;
+      var fi = $('#tfImportFileInfo'); if(fi) fi.innerHTML = tfImportFileInfoHtml(MODAL.data.import);
+    });
+    if(!MODAL || MODAL.kind !== 'tripForm' || !MODAL.data.import || MODAL.data.import.fileSeq !== seq) return;
+    var cur = MODAL.data.import;
+    var ta = $('#tfImportText'); if(ta) cur.pasted = ta.value;
+    cur.state = 'ready'; cur.kind = r.kind; cur.text = r.text || ''; cur.textLen = (r.text || '').length;
+    cur.preview = r.preview || null; cur.thumb = r.thumb || null; cur.note = r.note || ''; cur.status = r.status || '';
+    cur.original = file; cur.mime = file.type || ''; cur.name = file.name; cur.size = file.size;
+    updateTripImportDom();
+    if(cur.textLen > 0) toast('"' + file.name + '"에서 텍스트 ' + NF(cur.textLen) + '자를 읽었습니다.', 'ok');
+    else toast('"' + file.name + '" 파일을 첨부했습니다.' + (cur.note ? ' ' + cur.note : ''), 'info');
+  }catch(e){
+    if(!MODAL || MODAL.kind !== 'tripForm' || !MODAL.data.import || MODAL.data.import.fileSeq !== seq) return;
+    var c2 = MODAL.data.import;
+    var ta2 = $('#tfImportText'); if(ta2) c2.pasted = ta2.value;
+    c2.state = 'err'; c2.msg = (e && e.message) || '파일을 읽지 못했습니다.';
+    c2.original = file; c2.name = file.name; c2.size = file.size; c2.mime = file.type || '';
+    updateTripImportDom();
+    toast(c2.msg, 'err');
+  }
 }
 
 /* ------------------------------ 여행 동작 ------------------------------ */

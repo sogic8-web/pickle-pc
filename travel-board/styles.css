@@ -679,6 +679,30 @@ body.has-modal .toasts{ bottom:116px; }
 }
 .about{ font-size:11.5px; color:var(--muted); line-height:1.6; }
 
+/* 새 여행 만들기 — 타 AI 일정표로 바로 만들기 */
+.tf-import{ margin-top:14px; background:linear-gradient(180deg,#f7fbff,#f4fbf8); border:1px solid #cde9f8; border-radius:16px; }
+.tf-import .sec-head{ margin-bottom:4px; }
+.tf-drop{
+  border:1.5px dashed #9bcef0; border-radius:14px; padding:13px 12px; text-align:center; cursor:pointer;
+  background:#fff; transition:border-color .15s, background .15s;
+}
+.tf-drop:hover, .tf-drop.drag{ border-color:var(--sky); background:linear-gradient(180deg,#e8f6ff,#e9fbf4); }
+.tf-drop:focus-visible{ outline:2px solid var(--sky); outline-offset:2px; }
+.tf-drop .dz-emo{ font-size:24px; display:block; margin-bottom:2px; }
+.tf-drop b{ font-size:13.5px; display:block; }
+.tf-drop p{ font-size:11.5px; color:var(--muted); margin-top:2px; }
+.tf-drop .dz-types{ margin-top:8px; }
+.tf-drop .dz-types span{ font-size:10.5px; padding:2px 7px; }
+.tf-imp-info{ margin-top:8px; }
+.tf-imp-row{ display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:8px 10px; font-size:12.5px; }
+.tf-imp-row.ok{ border-color:#a7e8cf; }
+.tf-imp-row.err{ border-color:#fecdd3; background:#fff5f6; color:#9f1239; }
+.tf-imp-row .grow{ flex:1; min-width:0; word-break:break-all; line-height:1.45; }
+.tf-imp-row .btn{ flex:0 0 auto; }
+.tf-imp-row .spinner{ width:15px; height:15px; border-radius:50%; border:2px solid #bae6fd; border-top-color:var(--sky); animation:spin .8s linear infinite; flex:0 0 auto; }
+.tf-import .btn.block{ margin-top:8px; }
+.tf-import .ai-status{ margin-top:8px; font-size:12.5px; }
+
 /* 반응형 */
 @media (max-width: 960px){
   .home-grid{ grid-template-columns:1fr; }

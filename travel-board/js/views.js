@@ -466,8 +466,8 @@ function viewCheck(trip){
 }
 
 /* ------------------------------ 자료함 ------------------------------ */
-var KIND_LABEL = { image:'이미지', xlsx:'엑셀', csv:'CSV', docx:'Word', hwpx:'아래한글(HWPX)', hwp:'아래한글(HWP)', pdf:'PDF', other:'파일' };
-var KIND_EMOJI = { image:'🖼️', xlsx:'📊', csv:'📊', docx:'📄', hwpx:'📝', hwp:'📝', pdf:'📕', other:'📎' };
+var KIND_LABEL = { image:'이미지', xlsx:'엑셀', csv:'CSV', text:'텍스트', docx:'Word', hwpx:'아래한글(HWPX)', hwp:'아래한글(HWP)', pdf:'PDF', other:'파일' };
+var KIND_EMOJI = { image:'🖼️', xlsx:'📊', csv:'📊', text:'📄', docx:'📄', hwpx:'📝', hwp:'📝', pdf:'📕', other:'📎' };
 function viewFiles(trip){
   var files = (trip.files || []).slice().sort(function(a, b){ return (b.addedAt || 0) - (a.addedAt || 0); });
   var h = '<div class="stack">';
@@ -476,9 +476,9 @@ function viewFiles(trip){
       '<span class="dz-emo" aria-hidden="true">📤</span>' +
       '<b>파일을 여기에 끌어다 놓거나 눌러서 올리기</b>' +
       '<p>올린 파일은 이 브라우저 안에서 글자를 뽑아 미리보기하고, AI로 일정 항목까지 자동 추출할 수 있어요.</p>' +
-      '<div class="dz-types"><span>🖼️ 이미지 JPG·PNG·WEBP</span><span>📊 엑셀 XLSX·XLS·CSV</span><span>📝 아래한글 HWPX·HWP</span><span>📄 Word DOCX</span><span>📕 PDF</span></div>' +
+      '<div class="dz-types"><span>🖼️ 이미지 JPG·PNG·WEBP</span><span>📊 엑셀 XLSX·XLS·CSV</span><span>📄 텍스트 TXT·MD</span><span>📝 아래한글 HWPX·HWP</span><span>📄 Word DOCX</span><span>📕 PDF</span></div>' +
     '</div>' +
-    '<input type="file" id="fileInput" class="hidden" multiple accept=".jpg,.jpeg,.png,.webp,.xlsx,.xls,.csv,.docx,.hwpx,.hwp,.pdf,image/*">' +
+    '<input type="file" id="fileInput" class="hidden" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.xlsx,.xls,.csv,.txt,.md,.markdown,.docx,.hwpx,.hwp,.pdf,image/*">' +
     '<div class="upload-queue" id="uploadQueue">' + renderUploadQueue() + '</div>' +
     '<div class="tiny muted" style="margin-top:10px">🔒 파일 원본은 <b>이 기기의 브라우저(IndexedDB)</b>에만 저장되고, 파일 목록과 추출한 텍스트는 비공개 저장소로 동기화됩니다. 다른 기기에서는 목록만 보이고 원본은 이 기기에서 다시 올려야 합니다.</div>' +
   '</div>';
@@ -646,8 +646,9 @@ function openModal(kind, data){
   document.body.style.overflow = 'hidden';
 }
 function closeModal(){
-  if(MODAL && MODAL.kind === 'confirm' && MODAL.data && MODAL.data.prev){
-    MODAL = MODAL.data.prev; renderModal(); return;
+  /* 확인창·추출 미리보기처럼 이전 모달을 품고 있는 경우: 닫으면 이전 모달로 돌아갑니다 */
+  if(MODAL && MODAL.data && MODAL.data.prev){
+    MODAL = MODAL.data.prev; renderModal(); document.body.style.overflow = 'hidden'; return;
   }
   MODAL = null;
   var r = $('#modalRoot'); if(r) r.innerHTML = '';
@@ -731,7 +732,7 @@ function openTripForm(opt){
   opt = opt || {};
   var mode = opt.mode || 'new';
   var src = opt.trip || null;
-  var draft;
+  var draft, initial = null;
   if(mode === 'edit' && src){
     draft = JSON.parse(JSON.stringify(src));
   } else if(mode === 'dup' && src){
@@ -740,13 +741,16 @@ function openTripForm(opt){
     draft.items = draft.items || []; draft.files = draft.files || [];
     draft.files = []; /* 파일 원본은 기기에만 있으므로 복제 목록은 비움 */
   } else {
+    var t0 = todayISO(), t2 = addDaysISO(t0, 2);
     draft = {
-      id: uid('trip'), name:'', destination:'', country:'', people:2, startDate: todayISO(), endDate: addDaysISO(todayISO(), 2),
+      id: uid('trip'), name:'', destination:'', country:'', people:2, startDate: t0, endDate: t2,
       currency:'JPY', rate: RATES.JPY, style: UI.recStyles.slice(), customStyle:'', memo:'',
       items:[], costs: defaultCosts(), checklist: defaultChecklist(), files:[], createdAt: now(), updatedAt: now()
     };
+    /* 처음 채워진 기본값 — 사용자가 직접 바꾼 칸만 '입력한 값'으로 구분하기 위해 기억 */
+    initial = { name:'', destination:'', country:'', people:2, startDate: t0, endDate: t2, currency:'JPY', rate: RATES.JPY };
   }
-  MODAL = { kind:'tripForm', data:{ mode: mode, draft: draft } };
+  MODAL = { kind:'tripForm', data:{ mode: mode, draft: draft, initial: initial, import: mode === 'new' ? { state:'idle', pasted:'', fileSeq:0 } : null } };
   document.body.classList.add('has-modal');
   renderModal();
   document.body.style.overflow = 'hidden';
@@ -802,21 +806,75 @@ function modalTripForm(){
       '<label class="fld"><span class="lbl">🎨 여행 스타일 (직접 입력)</span><input type="text" class="text-in" id="tfStyle" value="' + esc(d.customStyle) + '" placeholder="예: 아이와 가기 좋은 실내 위주" autocomplete="off"></label>' +
       '<label class="fld full"><span class="lbl">📝 메모</span><textarea class="area-in" id="tfMemo" rows="2" placeholder="여행 목적·동행·기념일 등">' + esc(d.memo) + '</textarea></label>' +
     '</div>' +
-    (m.mode === 'new' ? '<div class="tiny muted" style="margin-top:10px">새 여행에는 <b>필수 비용 8종</b>(항공권·로밍·준비물품·보험·숙박·교통패스·공항이동·예비비)과 <b>기본 준비물 체크리스트 30개</b>가 자동으로 채워집니다. 모두 수정·삭제할 수 있어요.</div>' : '') +
+    (m.mode === 'new' ? tfImportCardHtml(m.import || {}) : '') +
+    (m.mode === 'new' ? '<div class="tiny muted" style="margin-top:10px">새 여행에는 <b>필수 비용 8종</b>(항공권·로밍·준비물품·보험·숙박·교통패스·공항이동·예비비)과 <b>기본 준비물 체크리스트 30개</b>가 자동으로 채워집니다. 모두 수정·삭제할 수 있어요. 기본 정보를 비워 두고 <b>여행 만들기</b>만 눌러도 <b>새 여행</b>으로 만들어 나중에 보완할 수 있습니다.</div>' : '') +
     (isDup ? '<div class="tiny muted" style="margin-top:10px">일정·비용·준비물이 복제됩니다. 업로드한 파일 원본은 복제되지 않습니다.</div>' : '');
   var foot =
     (isEdit ? '<button class="btn danger" type="button" data-act="trip-del-modal">🗑 삭제</button>' : '') +
     '<span class="left-note"></span>' +
     '<button class="btn ghost" type="button" data-act="modal-close">취소</button>' +
     '<button class="btn primary" type="button" data-act="trip-save">' + (isEdit ? '저장' : isDup ? '복제 만들기' : '여행 만들기') + '</button>';
-  return modalShell({ emo: isEdit ? '✏️' : isDup ? '⧉' : '🧳', title: isEdit ? '여행 정보 수정' : isDup ? '여행 복제' : '새 여행 만들기', sub:'여행명·장소·인원·기간을 입력하면 N박 M일이 자동 계산됩니다', body:body, foot:foot });
+  return modalShell({ emo: isEdit ? '✏️' : isDup ? '⧉' : '🧳', title: isEdit ? '여행 정보 수정' : isDup ? '여행 복제' : '새 여행 만들기', sub: isEdit ? '여행명·장소·인원·기간을 입력하면 N박 M일이 자동 계산됩니다' : (isDup ? '복제된 일정·비용·준비물을 고칠 수 있어요' : '모두 비워 두고 만들어도 되고, 타 AI 일정표를 올려 한 번에 만들 수도 있어요'), body:body, foot:foot });
+}
+/* 타 AI 일정표로 바로 만들기 — 새 여행 만들기 모달 하단 카드 */
+function tfImportFileInfoHtml(imp){
+  if(!imp || !imp.state || imp.state === 'idle') return '';
+  if(imp.state === 'parsing'){
+    return '<div class="tf-imp-row"><span class="spinner"></span><span class="grow"><b>' + esc(imp.name || '파일') + '</b> <span class="muted">· ' + esc(imp.msg || '읽는 중…') + '</span></span></div>';
+  }
+  if(imp.state === 'ready'){
+    var badge = imp.textLen > 0 ? '<span class="badge green">텍스트 ' + NF(imp.textLen) + '자 추출</span>'
+      : (imp.kind === 'hwp' ? '<span class="badge amber">구형 HWP · 보관만</span>' : '<span class="badge gray">텍스트 없음</span>');
+    return '<div class="tf-imp-row ok"><span aria-hidden="true">✅</span><span class="grow"><b>' + esc(imp.name) + '</b> <span class="muted">· ' + esc(KIND_LABEL[imp.kind] || '파일') + ' · ' + fmtSize(imp.size) + '</span><br>' + badge +
+      (imp.note ? ' <span class="tiny" style="color:#9a4a0e">' + esc(imp.note) + '</span>' : '') + '</span>' +
+      '<button class="btn ghost xs" type="button" data-act="trip-import-clear" aria-label="올린 파일 빼기">✕ 빼기</button></div>';
+  }
+  if(imp.state === 'err'){
+    return '<div class="tf-imp-row err"><span aria-hidden="true">⚠️</span><span class="grow">' + esc((imp.name ? imp.name + ' · ' : '') + (imp.msg || '파일을 읽지 못했습니다.')) + '</span>' +
+      '<button class="btn ghost xs" type="button" data-act="trip-import-clear" aria-label="실패한 파일 빼기">✕ 빼기</button></div>';
+  }
+  return '';
+}
+function tfImportStatusHtml(imp){
+  if(!imp) return '';
+  if(imp.busy) return '<div class="ai-status info"><span class="spinner"></span><span>' + esc(imp.busyMsg || 'AI가 일정을 정리하고 있어요…') + '</span></div>';
+  if(imp.status && imp.status.html) return '<div class="ai-status ' + esc(imp.status.cls || 'info') + '">' + imp.status.html + '</div>';
+  return '';
+}
+function tfImportCardHtml(imp){
+  imp = imp || { state:'idle', pasted:'' };
+  return '<div class="card pad-sm tf-import" id="tfImportBox">' +
+    '<div class="sec-head" style="margin-bottom:4px"><h3 style="font-size:14px">📎 타 AI 일정표로 바로 만들기 <span class="badge gray" style="font-weight:700">선택</span></h3></div>' +
+    '<p class="tiny muted" style="margin-bottom:8px">ChatGPT·Claude 등 다른 AI에서 받은 여행 일정표 파일이나 글을 올리면, 위 기본 정보를 비워 두어도 AI가 읽어 새 여행을 바로 만들어 줍니다. 만든 뒤에도 언제든 수정·보완할 수 있어요.</p>' +
+    '<div class="tf-drop" id="tfImportDrop" role="button" tabindex="0" aria-label="일정표 파일 올리기">' +
+      '<span class="dz-emo" aria-hidden="true">📤</span>' +
+      '<b>일정표 파일 올리기</b>' +
+      '<p>끌어다 놓거나 눌러서 선택 · 이미지는 글자 인식(OCR)</p>' +
+      '<div class="dz-types"><span>📕 PDF</span><span>📄 DOCX</span><span>📝 HWPX</span><span>📊 XLSX·CSV</span><span>📄 TXT·MD</span><span>🖼️ 이미지</span></div>' +
+    '</div>' +
+    '<input type="file" id="tfImportInput" class="hidden" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.xlsx,.xls,.csv,.txt,.md,.markdown,.docx,.hwpx,.hwp,.pdf,image/*">' +
+    '<div id="tfImportFileInfo" class="tf-imp-info">' + tfImportFileInfoHtml(imp) + '</div>' +
+    '<label class="fld" style="display:block;margin-top:10px"><span class="lbl">📋 또는 일정 글 붙여넣기</span>' +
+      '<textarea class="area-in" id="tfImportText" rows="4" placeholder="ChatGPT·Claude 등에서 복사한 여행 일정표 글을 그대로 붙여넣으세요">' + esc(imp.pasted || '') + '</textarea></label>' +
+    '<div id="tfImportStatus">' + tfImportStatusHtml(imp) + '</div>' +
+    '<button class="btn sky block" type="button" id="tfImportBtn" data-act="trip-import-ai"' + (imp.busy ? ' disabled' : '') + '>' + (imp.busy ? '<span class="spinner"></span> ' + esc(imp.busyMsg || 'AI가 일정을 정리하고 있어요…') : '✨ 올린 일정으로 바로 새 여행 만들기') + '</button>' +
+    '<div class="tiny muted" style="margin-top:6px">위 여행명·여행지·날짜·인원을 직접 적었다면 그 값을 우선 반영하고, 비워 둔 칸은 올린 일정에서 자동으로 채웁니다. AI 키가 없으면 일단 초안 새 여행을 만들고 올린 자료를 자료함에 보관해 둡니다.</div>' +
+  '</div>';
 }
 function saveTripForm(){
   syncTripFormDom();
   if(!MODAL) return;
   var m = MODAL.data, d = m.draft;
-  if(!d.name){ toast('여행명을 입력해 주세요.', 'warn'); var el = $('#tfName'); if(el) el.focus(); return; }
   if(d.endDate && d.startDate && d.endDate < d.startDate){ toast('종료일은 출발일보다 빠를 수 없습니다.', 'warn'); return; }
+  var autoNamed = false;
+  if(!d.name){
+    var destNm = String(d.destination || '').trim();
+    var spanN = (d.startDate && d.endDate && d.endDate >= d.startDate) ? Math.round((parseISO(d.endDate) - parseISO(d.startDate)) / 86400000) : 0;
+    if(destNm) d.name = destNm + (spanN > 0 ? ' ' + spanN + '박 ' + (spanN + 1) + '일' : ' 여행');
+    else d.name = '새 여행';
+    autoNamed = true;
+  }
+  if(m.mode !== 'edit' && m.import){ var taImp = $('#tfImportText'); if(taImp) m.import.pasted = taImp.value; }
   if(m.mode === 'edit'){
     var idx = ST.trips.findIndex(function(t){ return t.id === d.id; });
     if(idx >= 0){
@@ -834,10 +892,11 @@ function saveTripForm(){
     t.createdAt = now(); t.updatedAt = now();
     ST.trips.push(t);
     ST.activeTripId = t.id;
-    toast(m.mode === 'dup' ? '여행을 복제했습니다.' : '새 여행을 만들었습니다. 필수 비용과 기본 준비물이 준비됐어요.', 'ok');
+    toast(m.mode === 'dup' ? '여행을 복제했습니다.' : (autoNamed ? '기본 이름 "' + d.name + '"으로 새 여행을 만들었습니다. ✏️ 여행 정보에서 언제든 바꿀 수 있어요. 필수 비용과 기본 준비물도 준비됐어요.' : '새 여행을 만들었습니다. 필수 비용과 기본 준비물이 준비됐어요.'), 'ok');
   }
   ST.updatedAt = now();
   saveLocal(); schedulePush();
+  if(MODAL && MODAL.data) MODAL.data.prev = null;
   closeModal();
   if(UI.view === 'home' || !getTrip()) { /* stay */ }
   renderAll();

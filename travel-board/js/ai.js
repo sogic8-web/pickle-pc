@@ -1009,6 +1009,43 @@ function extractSystemPrompt(){
     '- JSON 이외의 글자를 절대 출력하지 않는다.'
   ].join('\n');
 }
+/* AI JSON 응답 → 일정 항목·여행 기본 정보(trip_meta)·준비물·비용 가이드로 정리 */
+function parseExtractRaw(raw, trip){
+  trip = trip || {};
+  var rawObj = (!raw || Array.isArray(raw)) ? {} : raw;
+  var arr = Array.isArray(raw) ? raw : (raw.items || raw.schedule || raw.days || raw.itinerary || []);
+  var items = [];
+  if(!Array.isArray(raw) && raw && Array.isArray(raw.days)){
+    raw.days.forEach(function(d, di){
+      var dayNo = Math.round(num(d && d.day)) || (di + 1);
+      (d.items || d.places || []).forEach(function(x){ var it = normAiItem(Object.assign({ day: dayNo }, x), trip, dayNo); if(it) items.push(it); });
+    });
+  } else {
+    (Array.isArray(arr) ? arr : []).forEach(function(x){ var it = normAiItem(x, trip, 1); if(it) items.push(it); });
+  }
+  items.forEach(function(it){ it._sel = true; });
+  var meta = normTripMeta(rawObj.trip_meta || rawObj.tripMeta || rawObj.meta || {}, trip);
+  var checklist = normAiChecklist(rawObj.checklist || rawObj.packing || rawObj.packingList || rawObj.prepare || []);
+  var costGuide = normAiCostGuide(rawObj.costGuide || rawObj.costs || rawObj.budget || []);
+  return { items: items, meta: meta, checklist: checklist, costGuide: costGuide };
+}
+/* 문서·붙여넣은 글 텍스트 → AI로 일정 추출 (자료함 문서 추출과 새 여행 만들기 가져오기 공용) */
+async function extractScheduleFromText(text, opt){
+  opt = opt || {};
+  var trip = opt.trip || getTrip() || {};
+  var srcName = opt.fileName || '올린 일정';
+  var full = String(text || '');
+  var clipped = full.length > EXTRACT_MAX_CHARS ? full.slice(0, EXTRACT_MAX_CHARS) + '\n… (이하 생략)' : full;
+  var prompt = '아래 글은 "' + srcName + '"에서 얻은 여행 일정 자료입니다. 글에서 여행 기본 정보(trip_meta)와 여행 일정 항목(items), 있으면 준비물·비용 정보까지 JSON으로 뽑아 주세요.\n\n----- 문서 시작 -----\n' + clipped + '\n----- 문서 끝 -----';
+  var rj = await aiChatJson([
+    { role:'system', content: extractSystemPrompt() },
+    { role:'user', content: prompt }
+  ], { maxTokens: 8000, temperature: 0.2, json: true, long: true });
+  var out = rj.out;
+  var res = parseExtractRaw(rj.raw, trip);
+  if(!res.items.length) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
+  return { items: res.items, meta: res.meta, checklist: res.checklist, costGuide: res.costGuide, engine: out.engine, model: out.model };
+}
 async function runFileExtract(id){
   if(UI.extractBusy) return;
   var trip = getTrip(); if(!trip) return;
@@ -1020,32 +1057,16 @@ async function runFileExtract(id){
   }
   var text = await getFileText(id);
   if(!text){ toast('이 파일에서 추출된 텍스트가 없습니다.', 'warn'); return; }
-  var clipped = text.length > EXTRACT_MAX_CHARS ? text.slice(0, EXTRACT_MAX_CHARS) + '\n… (이하 생략)' : text;
   UI.extractBusy = id;
   if(UI.view === 'files') renderView();
   if(MODAL && MODAL.kind === 'filePreview'){ closeModal(); }
   toast('AI가 문서에서 일정을 뽑고 있습니다… (최대 45초)', 'info');
   try{
-    var prompt = '아래 문서는 "' + f.name + '" 파일에서 추출한 텍스트입니다. 문서에서 여행 기본 정보(trip_meta)와 여행 일정 항목(items), 있으면 준비물·비용 정보까지 JSON으로 뽑아 주세요.\n\n----- 문서 시작 -----\n' + clipped + '\n----- 문서 끝 -----';
-    var rj = await aiChatJson([
-      { role:'system', content: extractSystemPrompt() },
-      { role:'user', content: prompt }
-    ], { maxTokens: 8000, temperature: 0.2, json: true, long: true });
-    var out = rj.out, raw = rj.raw;
-    var rawObj = (!raw || Array.isArray(raw)) ? {} : raw;
-    var arr = Array.isArray(raw) ? raw : (raw.items || raw.schedule || raw.days || raw.itinerary || []);
-    var items = [];
-    if(Array.isArray(raw.days)){ raw.days.forEach(function(d, di){ (d.items || d.places || []).forEach(function(x){ var it = normAiItem(Object.assign({ day: d.day || di + 1 }, x), trip, d.day || di + 1); if(it) items.push(it); }); }); }
-    else { (Array.isArray(arr) ? arr : []).forEach(function(x, i){ var it = normAiItem(x, trip, 1); if(it) items.push(it); }); }
-    if(!items.length) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
-    items.forEach(function(it){ it._sel = true; });
-    var meta = normTripMeta(rawObj.trip_meta || rawObj.tripMeta || rawObj.meta || {}, trip);
-    var checklist = normAiChecklist(rawObj.checklist || rawObj.packing || rawObj.packingList || rawObj.prepare || []);
-    var costGuide = normAiCostGuide(rawObj.costGuide || rawObj.costs || rawObj.budget || []);
+    var r = await extractScheduleFromText(text, { trip: trip, fileName: f.name });
     UI.extractBusy = null;
     if(UI.view === 'files') renderView();
     UI.view = 'files';
-    openModal('extractPreview', { items: items, fileName: f.name, fileId: f.id, meta: meta, checklist: checklist, costGuide: costGuide, engine: out.engine, model: out.model });
+    openModal('extractPreview', { items: r.items, fileName: f.name, fileId: f.id, meta: r.meta, checklist: r.checklist, costGuide: r.costGuide, engine: r.engine, model: r.model });
   }catch(e){
     UI.extractBusy = null;
     if(UI.view === 'files') renderView();
@@ -1055,10 +1076,11 @@ async function runFileExtract(id){
 }
 function modalExtractPreview(){
   var d = MODAL.data, items = d.items, trip = getTrip();
-  var meta = d.meta || normTripMeta({}, trip);
+  var meta = d.meta || normTripMeta({}, trip || {});
+  var tripCur = trip ? trip.currency : (meta.currency || 'KRW');
   var metaNd = nightsDays({ startDate: meta.start_date, endDate: meta.end_date });
   var metaDays = (meta.start_date && meta.end_date) ? metaNd.days : (meta.nights > 0 ? meta.nights + 1 : 0);
-  var maxDay = Math.max(tripDayCount(trip), 6, metaDays);
+  var maxDay = Math.max(trip ? tripDayCount(trip) : 1, 6, metaDays);
   items.forEach(function(it){ if(it.day > maxDay) maxDay = it.day; });
   maxDay = Math.min(maxDay, 60);
   var cgWithAmount = (d.costGuide || []).filter(function(g){ return g.amount > 0; });
@@ -1079,37 +1101,45 @@ function modalExtractPreview(){
   var body = newTripBox +
     '<div class="tiny muted" style="margin-bottom:10px">"' + esc(d.fileName) + '"에서 <b>' + items.length + '개</b> 항목을 찾았습니다. 반영할 항목과 일차를 확인해 주세요.' + (extraBits.length ? ' <span class="badge green" style="font-size:10px">새 여행에 함께 채움: ' + esc(extraBits.join(' · ')) + '</span>' : '') + '</div>' +
     '<div class="prev-day"><div class="prev-items">' + items.map(function(it, i){
-      var menuTxt = (it.menu || []).map(function(m){ return m.name + (m.price ? ' ' + fmtCur(m.price * (m.qty || 1), it.cur || trip.currency) : ''); }).join(' · ');
+      var menuTxt = (it.menu || []).map(function(m){ return m.name + (m.price ? ' ' + fmtCur(m.price * (m.qty || 1), it.cur || tripCur) : ''); }).join(' · ');
       return '<div class="prev-item"><input type="checkbox" class="js-ex-item" data-i="' + i + '"' + (it._sel ? ' checked' : '') + ' style="margin-top:3px;accent-color:#10b981">' +
         '<span class="pi-main"><span class="pi-title">' + (it.time ? esc(it.time) + ' · ' : '') + (CAT_ICON[it.cat] || '') + ' ' + esc(it.title) + '</span>' +
-        '<span class="pi-meta">' + esc(it.cat) + (it.place && it.place !== it.title ? ' · ' + esc(it.place) : '') + (it.transport ? ' · ' + esc(it.transport) : '') + (it.cost ? ' · ' + fmtCur(it.cost, it.cur || trip.currency) : '') + '</span>' +
+        '<span class="pi-meta">' + esc(it.cat) + (it.place && it.place !== it.title ? ' · ' + esc(it.place) : '') + (it.transport ? ' · ' + esc(it.transport) : '') + (it.cost ? ' · ' + fmtCur(it.cost, it.cur || tripCur) : '') + '</span>' +
         (it.memo ? '<span class="pi-meta">📝 ' + esc(it.memo) + '</span>' : '') +
         (menuTxt ? '<span class="pi-menu">🍽️ ' + esc(menuTxt) + '</span>' : '') + '</span>' +
         '<select class="select-in js-ex-day" data-i="' + i + '" style="width:88px;flex:0 0 auto;padding:4px 22px 4px 8px;font-size:11.5px" aria-label="일차">' +
           (function(){ var o = ''; for(var dd = 1; dd <= maxDay; dd++) o += '<option value="' + dd + '"' + (dd === it.day ? ' selected' : '') + '>' + dd + '일차</option>'; return o; })() +
         '</select></div>';
     }).join('') + '</div></div>';
-  var foot = '<span class="left-note">선택한 항목을 기존 여행에 추가하거나, 새 여행을 만들어 바로 옮깁니다</span>' +
-    '<button class="btn ghost" type="button" data-act="modal-close">취소</button>' +
-    '<button class="btn soft" type="button" data-act="ex-add">기존 일정에 추가</button>' +
+  var foot = '<span class="left-note">' + (d.fromTripForm ? '누르면 새 여행이 만들어지고 올린 파일·글도 자료함에 보관됩니다' : '선택한 항목을 기존 여행에 추가하거나, 새 여행을 만들어 바로 옮깁니다') + '</span>' +
+    '<button class="btn ghost" type="button" data-act="modal-close">' + (d.fromTripForm ? '이전으로' : '취소') + '</button>' +
+    (trip ? '<button class="btn soft" type="button" data-act="ex-add">기존 일정에 추가</button>' : '') +
     '<button class="btn primary" type="button" data-act="ex-new">🆕 새 여행으로 만들기</button>';
   return modalShell({ emo:'✨', title:'AI 일정 추출 결과', sub: engineLabel(d.engine) + ' · ' + esc(d.model), size:'lg', body:body, foot:foot });
 }
-function applyExtractPreview(){
+async function applyExtractPreview(){
   if(!MODAL || MODAL.kind !== 'extractPreview') return;
-  var items = MODAL.data.items, trip = getTrip(); if(!trip) return;
+  var d = MODAL.data, items = d.items, trip = getTrip(); if(!trip) return;
+  if(d._busy) return;
+  d._busy = true;
   var n = 0;
   items.forEach(function(it){
     if(!it._sel) return;
     var copy = JSON.parse(JSON.stringify(it)); copy.id = uid('it'); delete copy._sel;
     insertItemOrdered(trip, normItem(copy)); n++;
   });
-  if(!n){ toast('선택한 항목이 없습니다.', 'warn'); return; }
+  if(!n){ d._busy = false; toast('선택한 항목이 없습니다.', 'warn'); return; }
+  var addedFiles = 0;
+  if(d.import && typeof addImportToTrip === 'function'){
+    try{ addedFiles = await addImportToTrip(trip, d.import); }catch(e){ addedFiles = 0; }
+  }
   touchTrip(trip);
+  d._busy = false;
+  d.prev = null;
   closeModal();
   UI.view = 'plan'; UI.dayFilter = 'all';
   renderAll();
-  toast('문서에서 ' + n + '개 일정을 추가했습니다.', 'ok');
+  toast('문서에서 ' + n + '개 일정을 추가했습니다.' + (addedFiles ? ' · 자료 ' + addedFiles + '개 보관' : ''), 'ok');
 }
 /* -------- AI 일정 추출 미리보기 — 새 여행으로 만들기 -------- */
 function extractNewSummaryText(meta){
@@ -1153,18 +1183,20 @@ function updateExtractNewSummary(){
 async function applyExtractNewTrip(){
   if(!MODAL || MODAL.kind !== 'extractPreview') return;
   var d = MODAL.data; if(d._busy) return;
-  var trip = getTrip(); if(!trip) return;
+  var trip = getTrip() || {};
   var picked = (d.items || []).filter(function(it){ return it._sel; });
   if(!picked.length){ toast('새 여행에 넣을 항목을 하나 이상 선택해 주세요.', 'warn'); return; }
   d._busy = true;
   try{
     var meta = readExtractNewMeta(d.meta || normTripMeta({}, trip), trip);
     var cur = meta.currency || trip.currency || 'KRW';
+    var ex = d.extra || {};
     /* 새 여행 생성 (buildTrip + normTrip) */
     var nt = normTrip(buildTrip({
       name: meta.title, destination: meta.destination, country: meta.country,
       people: meta.people, startDate: meta.start_date, endDate: meta.end_date,
-      dateMode: 'fixed', currency: cur
+      dateMode: 'fixed', currency: cur, memo: ex.memo || '', customStyle: ex.customStyle || '',
+      rate: ex.rate || RATES[cur] || 1
     }));
     if(!nt) throw new Error('새 여행을 만들지 못했습니다.');
     /* 추출된 일정(선택 항목) — 식당 메뉴 포함 */
@@ -1181,21 +1213,158 @@ async function applyExtractNewTrip(){
     var pickedCg = (d.costGuide || []).filter(function(g){ return g._sel && g.amount > 0; });
     applyCostGuideToTrip(nt, pickedCg, false);
     /* 원본 자료도 새 여행 자료함으로 복사(원본·추출 텍스트 이어짐) */
-    var copied = null;
+    var copied = null, imported = 0;
     if(d.fileId && typeof copyFileToTrip === 'function'){
       try{ copied = await copyFileToTrip(d.fileId, nt); }catch(e){ copied = null; }
+    }
+    /* 새 여행 만들기에서 올린 파일·붙여넣은 글도 자료함에 보관 */
+    if(d.import && typeof addImportToTrip === 'function'){
+      try{ imported = await addImportToTrip(nt, d.import); }catch(e){ imported = 0; }
     }
     /* 새 여행 추가·활성화 후 새 여행 보드로 전환 */
     ST.trips.push(nt);
     ST.activeTripId = nt.id;
     touchTrip(nt);
     d._busy = false;
+    d.prev = null;
     closeModal();
     UI.view = 'plan'; UI.dayFilter = 'all';
     renderAll();
-    toast('새 여행 "' + nt.name + '"을 만들었습니다 · 일정 ' + picked.length + '개' + (pickedCk.length ? ' · 준비물 ' + pickedCk.length + '개' : '') + (pickedCg.length ? ' · 비용 ' + pickedCg.length + '개' : '') + (copied ? ' · 자료 1개' : ''), 'ok');
+    var fileCnt = imported + (copied ? 1 : 0);
+    toast('새 여행 "' + nt.name + '"을 만들었습니다 · 일정 ' + picked.length + '개' + (pickedCk.length ? ' · 준비물 ' + pickedCk.length + '개' : '') + (pickedCg.length ? ' · 비용 ' + pickedCg.length + '개' : '') + (fileCnt ? ' · 자료 ' + fileCnt + '개' : ''), 'ok');
   }catch(e){
     d._busy = false;
     toast('새 여행을 만들지 못했습니다. ' + (e && e.message || ''), 'err');
+  }
+}
+
+/* ------------------------------ 새 여행 만들기 — 타 AI 일정표로 바로 만들기 ------------------------------ */
+function tfFormVal(id){ var el = $('#' + id); return el ? String(el.value == null ? '' : el.value).trim() : ''; }
+/* 새 여행 만들기 폼에서 사용자가 직접 적은 값만 골라 trip_meta에 덮어쓸 부분으로 정리 */
+function collectTripFormImportContext(){
+  if(!MODAL || MODAL.kind !== 'tripForm') return null;
+  var data = MODAL.data, init = data.initial || {};
+  var name = tfFormVal('tfName'), dest = tfFormVal('tfDest'), country = tfFormVal('tfCountry');
+  var people = clamp(Math.round(num(tfFormVal('tfPeople')) || 1), 1, 99);
+  var start = tfFormVal('tfStart'), end = tfFormVal('tfEnd');
+  var currency = tfFormVal('tfCur'), rate = num(tfFormVal('tfRate'));
+  var memo = tfFormVal('tfMemo'), customStyle = tfFormVal('tfStyle');
+  var partial = {};
+  if(name) partial.title = name;
+  if(dest) partial.destination = dest;
+  if(country) partial.country = country;
+  if(people !== (init.people || 2)) partial.people = people;
+  if(start && start !== init.startDate) partial.start_date = start;
+  if(end && end !== init.endDate) partial.end_date = end;
+  if(currency && currency !== init.currency) partial.currency = currency;
+  var rateChanged = rate > 0 && Math.abs(rate - (init.rate || 0)) > 0.0001;
+  return { partial: partial, memo: memo, customStyle: customStyle, rate: rateChanged ? rate : 0, people: people, startDate: start, endDate: end, currency: currency, destination: dest, country: country, name: name };
+}
+function applyPartialMeta(meta, partial){
+  meta = meta || {}; partial = partial || {};
+  if(partial.title) meta.title = partial.title;
+  if(partial.destination) meta.destination = partial.destination;
+  if(partial.country) meta.country = partial.country;
+  if(partial.people) meta.people = partial.people;
+  if(partial.currency) meta.currency = partial.currency;
+  if(partial.start_date) meta.start_date = partial.start_date;
+  if(partial.end_date) meta.end_date = partial.end_date;
+  if(meta.start_date && meta.end_date && meta.end_date < meta.start_date){
+    meta.end_date = addDaysISO(meta.start_date, meta.nights > 0 ? meta.nights : 0);
+  }
+  if(meta.start_date && !meta.end_date && meta.nights > 0) meta.end_date = addDaysISO(meta.start_date, meta.nights);
+  if(!meta.start_date && meta.end_date && meta.nights > 0) meta.start_date = addDaysISO(meta.end_date, -meta.nights);
+  if(meta.start_date && meta.end_date && meta.end_date >= meta.start_date) meta.nights = Math.round((parseISO(meta.end_date) - parseISO(meta.start_date)) / 86400000);
+  return meta;
+}
+function updateTripImportDom(){
+  if(!MODAL || MODAL.kind !== 'tripForm') return;
+  var imp = MODAL.data.import || {};
+  var fi = $('#tfImportFileInfo'); if(fi) fi.innerHTML = tfImportFileInfoHtml(imp);
+  var st = $('#tfImportStatus'); if(st) st.innerHTML = tfImportStatusHtml(imp);
+  var btn = $('#tfImportBtn');
+  if(btn){
+    btn.disabled = !!imp.busy;
+    btn.innerHTML = imp.busy ? '<span class="spinner"></span> ' + esc(imp.busyMsg || 'AI가 일정을 정리하고 있어요…') : '✨ 올린 일정으로 바로 새 여행 만들기';
+  }
+}
+/* AI 키가 없을 때: 올린 파일·글을 자료함에 넣은 초안 새 여행을 만듭니다 (나중에 키 등록 후 자료함에서 추출) */
+async function createDraftTripFromImport(ctx, imp){
+  var title = ctx.name;
+  if(!title && ctx.destination) title = ctx.destination + ' 여행';
+  if(!title && imp && imp.name) title = String(imp.name).replace(/\.[a-z0-9]{1,6}$/i, '').trim();
+  if(!title) title = '새 여행';
+  var cur = ctx.currency || 'JPY';
+  var nt = normTrip(buildTrip({
+    name: title, destination: ctx.destination || '', country: ctx.country || '',
+    people: ctx.people || 2, startDate: ctx.startDate || '', endDate: ctx.endDate || '',
+    dateMode: 'fixed', currency: cur, rate: (ctx.rate || RATES[cur] || 1),
+    memo: ctx.memo || '', customStyle: ctx.customStyle || ''
+  }));
+  if(!nt){ toast('새 여행을 만들지 못했습니다.', 'err'); return; }
+  nt.createdAt = now(); nt.updatedAt = now();
+  var added = 0;
+  if(typeof addImportToTrip === 'function'){
+    try{ added = await addImportToTrip(nt, { name: imp.name || '', size: imp.size || 0, kind: imp.kind || '', mime: imp.mime || '', text: imp.text || '', preview: imp.preview || null, thumb: imp.thumb || null, original: imp.original || null, note: imp.note || '', status: imp.status || '', pasted: String(imp.pasted || '').trim() }); }catch(e){ added = 0; }
+  }
+  ST.trips.push(nt); ST.activeTripId = nt.id;
+  touchTrip(nt);
+  if(MODAL && MODAL.data) MODAL.data.prev = null;
+  closeModal();
+  UI.view = 'files'; UI.dayFilter = 'all';
+  if(typeof UI.uploads !== 'undefined' && !Array.isArray(UI.uploads)) UI.uploads = [];
+  renderAll();
+  toast('AI 키가 없어 초안 새 여행 "' + nt.name + '"으로 만들었습니다' + (added ? ' (자료 ' + added + '개 보관)' : '') + '. 설정에서 AI 키를 등록한 뒤 자료함의 [✨ AI로 일정 추출]을 누르면 일정이 채워집니다.', 'ok');
+}
+/* ✨ 올린 일정으로 바로 새 여행 만들기 버튼 */
+async function runTripFormImport(){
+  if(!MODAL || MODAL.kind !== 'tripForm') return;
+  var imp = MODAL.data.import || (MODAL.data.import = { state:'idle', pasted:'', fileSeq:0 });
+  if(imp.busy) return;
+  var ta = $('#tfImportText');
+  imp.pasted = ta ? ta.value : (imp.pasted || '');
+  var pasted = String(imp.pasted || '').trim();
+  if(imp.state === 'parsing'){ toast('올린 파일을 아직 읽고 있어요. 잠시만 기다려 주세요.', 'info'); return; }
+  var fileText = imp.state === 'ready' ? String(imp.text || '') : '';
+  if(!fileText && !pasted){
+    var msg0 = imp.state === 'err' ? '올린 파일을 읽지 못했습니다. 다른 파일을 올리거나 일정 글을 붙여넣어 주세요.'
+      : (imp.state === 'ready' && !(imp.textLen > 0)) ? '이 파일에서는 글자를 추출하지 못했습니다. 다른 파일(PDF·DOCX·HWPX·TXT·이미지)을 올리거나 일정 글을 붙여넣어 주세요.'
+      : '일정표 파일을 올리거나 일정 글을 붙여넣어 주세요.';
+    toast(msg0, 'warn');
+    var drop = $('#tfImportDrop');
+    if(drop){ drop.classList.add('drag'); setTimeout(function(){ var d2 = $('#tfImportDrop'); if(d2) d2.classList.remove('drag'); }, 1200); }
+    return;
+  }
+  var ctx = collectTripFormImportContext();
+  var parts = []; if(fileText) parts.push(fileText); if(pasted) parts.push(pasted);
+  var combined = parts.join('\n\n');
+  var srcParts = []; if(imp.state === 'ready' && imp.name) srcParts.push(imp.name); if(pasted) srcParts.push('붙여넣은 글');
+  var srcLabel = srcParts.join(' + ') || '올린 일정';
+  var prevForm = { kind:'tripForm', data: MODAL.data };
+  if(!activeEngine()){ await createDraftTripFromImport(ctx, imp); return; }
+  imp.busy = true; imp.busyMsg = 'AI가 올린 일정을 정리하고 있어요… (최대 45초)'; imp.status = null;
+  updateTripImportDom();
+  try{
+    var r = await extractScheduleFromText(combined, { trip: {}, fileName: srcLabel });
+    if(!MODAL || MODAL.kind !== 'tripForm' || MODAL.data.import !== imp){ return; }
+    imp.busy = false; imp.busyMsg = '';
+    var meta = applyPartialMeta(r.meta, ctx.partial);
+    var pending = {
+      name: imp.name || '', size: imp.size || 0, kind: imp.kind || '', mime: imp.mime || '',
+      text: imp.text || '', preview: imp.preview || null, thumb: imp.thumb || null, original: imp.original || null,
+      note: imp.note || '', status: imp.status || '', pasted: pasted
+    };
+    openModal('extractPreview', {
+      items: r.items, fileName: srcLabel, meta: meta, checklist: r.checklist, costGuide: r.costGuide,
+      engine: r.engine, model: r.model, import: pending, prev: prevForm, fromTripForm: true,
+      extra: { memo: ctx.memo, customStyle: ctx.customStyle, rate: ctx.rate }
+    });
+  }catch(e){
+    if(!MODAL || MODAL.kind !== 'tripForm' || MODAL.data.import !== imp) return;
+    imp.busy = false; imp.busyMsg = '';
+    var msg = (e && (e.code === 'JSON_PARSE' || e.code === 'EMPTY_RESULT')) ? '올린 일정에서 일정 항목을 찾지 못했습니다. 다른 파일이나 직접 붙여넣기로 다시 시도해 주세요.' : errText(e);
+    imp.status = { cls: 'warn', html: '⚠️ ' + esc(msg) };
+    updateTripImportDom();
+    toast(msg, 'err');
   }
 }
