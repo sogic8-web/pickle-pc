@@ -361,6 +361,47 @@ img{ max-width:100%; }
 .tl-cost small{ color:var(--muted); font-weight:700; }
 .tl-memo{ margin-top:7px; font-size:12.5px; color:var(--muted); background:#f7fafd; border-radius:10px; padding:7px 10px; white-space:pre-wrap; overflow-wrap:anywhere; }
 
+/* ---------------- 일정 사진 ---------------- */
+.tl-photos{
+  display:flex; gap:8px; margin-top:9px; padding-bottom:3px; max-width:100%; min-width:0;
+  overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:#cfe0f0 transparent;
+}
+.tl-photos::-webkit-scrollbar{ height:5px; }
+.tl-photos::-webkit-scrollbar-thumb{ background:#cfe0f0; border-radius:999px; }
+.tl-photo{
+  position:relative; flex:0 0 auto; width:96px; height:96px; padding:0; border:1px solid var(--line); border-radius:12px;
+  background:#eef6fc; overflow:hidden; cursor:zoom-in; transition:border-color .15s, transform .1s;
+}
+.tl-photo:hover{ border-color:#9bcef0; }
+.tl-photo:active{ transform:scale(.98); }
+.tl-photo img, .ip-cell img{
+  position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .15s;
+}
+.tl-photo img.is-loaded, .ip-cell img.is-loaded{ opacity:1; }
+.ph-fallback{
+  position:absolute; inset:0; display:grid; place-items:center; font-size:24px; color:var(--muted-2); pointer-events:none;
+}
+.photo-edit{
+  margin-top:12px; border:1px dashed #b7d8f0; background:linear-gradient(180deg,#f8fcff,#f4fbf8);
+  border-radius:14px; padding:11px; min-width:0; max-width:100%;
+}
+.photo-edit-head{ margin-bottom:8px; }
+.item-photo-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:9px; min-width:0; max-width:100%; }
+.ip-empty{
+  grid-column:1 / -1; font-size:12px; color:var(--muted); background:#fff; border:1px dashed var(--line);
+  border-radius:11px; padding:12px; text-align:center; overflow-wrap:anywhere;
+}
+.ip-cell{
+  position:relative; aspect-ratio:1 / 1; min-width:0; border:1px solid var(--line); border-radius:11px;
+  background:#eef6fc; overflow:hidden;
+}
+.ip-cell .ph-fallback{ font-size:26px; }
+.ip-del{
+  position:absolute; right:4px; bottom:4px; z-index:3; border:0; border-radius:999px; padding:4px 7px;
+  background:rgba(15,39,66,.84); color:#fff; font-size:10.5px; font-weight:800; line-height:1.1;
+}
+.ip-del:hover{ background:#be123c; }
+
 .menu-box{ margin-top:9px; border:1px dashed #f5cfa6; background:#fffaf4; border-radius:12px; padding:9px 11px; }
 .menu-box .mh{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:#9a4a0e; margin-bottom:6px; }
 .menu-row{ display:flex; align-items:baseline; gap:8px; padding:4px 0; border-top:1px solid #fbe7d2; font-size:12.5px; }
@@ -568,6 +609,7 @@ img{ max-width:100%; }
 .modal.lg{ max-width:780px; }
 @keyframes pop{ from{ opacity:0; transform:translateY(10px) scale(.98); } to{ opacity:1; transform:none; } }
 .modal-head{ display:flex; align-items:center; gap:10px; padding:16px 20px 12px; border-bottom:1px solid var(--line-2); flex:0 0 auto; min-width:0; }
+.modal-head .grow{ min-width:0; overflow-wrap:anywhere; }
 .modal-head .m-emo{ width:36px; height:36px; border-radius:11px; background:var(--sky-soft); display:grid; place-items:center; font-size:18px; flex:0 0 auto; }
 .modal-head h3{ font-size:17px; }
 .modal-head .m-sub{ font-size:12px; color:var(--muted); margin-top:1px; }
@@ -795,6 +837,7 @@ body.has-modal .toasts{ bottom:116px; }
 }
 @media (max-width: 380px){
   .sync-chip{ display:none; }
+  .item-photo-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media print{
   .topbar, .tabbar, .toasts, .modal-back{ display:none !important; }

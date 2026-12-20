@@ -90,6 +90,7 @@ function renderView(){
   }
   app.innerHTML = '<div class="page">' + noticeHtml() + html + '</div>';
   if(UI.view === 'files' && typeof hydrateThumbs === 'function') hydrateThumbs();
+  if(typeof hydrateItemPhotoThumbs === 'function') hydrateItemPhotoThumbs();
   if(UI.view === 'cost') wireConverter();
   var ae = $('#aiStatusBox'); /* noop */
 }
@@ -348,7 +349,17 @@ function timelineItemHtml(trip, it){
     (meta.length ? '<div class="tl-meta">' + meta.join('') + '</div>' : '') +
     (it.memo ? '<div class="tl-memo">' + esc(it.memo) + '</div>' : '') +
     menuHtml +
+    itemPhotoStripHtml(it) +
   '</div>';
+}
+function itemPhotoStripHtml(it){
+  var photos = it.photos || [];
+  if(!photos.length) return '';
+  return '<div class="tl-photos" aria-label="일정 사진 ' + photos.length + '장">' + photos.map(function(p){
+    return '<button type="button" class="tl-photo" data-act="item-photo-view" data-item="' + esc(it.id) + '" data-id="' + esc(p.id) + '" title="' + esc(p.name || '일정 사진') + '" aria-label="' + esc(p.name || '일정 사진') + ' 크게 보기">' +
+      '<img data-photo-id="' + esc(p.id) + '" alt="' + esc(p.name || '일정 사진') + '">' +
+      '<span class="ph-fallback" aria-hidden="true">🖼️</span></button>';
+  }).join('') + '</div>';
 }
 
 /* ------------------------------ 비용 ------------------------------ */
@@ -674,6 +685,11 @@ function closeModal(){
   if(MODAL && MODAL.data && MODAL.data.prev){
     MODAL = MODAL.data.prev; renderModal(); document.body.style.overflow = 'hidden'; return;
   }
+  /* 일정 폼에서 새로 첨부했다가 저장하지 않고 닫은 사진은 정리합니다 */
+  if(MODAL && MODAL.kind === 'itemForm' && MODAL.data && MODAL.data.newPhotoIds && MODAL.data.newPhotoIds.length){
+    MODAL.data.newPhotoIds.slice().forEach(function(id){ if(typeof deletePhotoEverywhere === 'function') deletePhotoEverywhere(id); });
+    MODAL.data.newPhotoIds = [];
+  }
   MODAL = null;
   var r = $('#modalRoot'); if(r) r.innerHTML = '';
   document.body.style.overflow = '';
@@ -725,6 +741,7 @@ function renderModal(){
   root.innerHTML = html;
   if(MODAL && MODAL.kind === 'filePreview' && typeof fillFilePreview === 'function') fillFilePreview();
   if(MODAL && MODAL.kind === 'tripForm') wireTripFormDates();
+  if(typeof hydrateItemPhotoThumbs === 'function') hydrateItemPhotoThumbs();
 }
 
 /* ------------------------------ 여행 목록 시트 ------------------------------ */
@@ -930,7 +947,7 @@ function saveTripForm(){
 /* ------------------------------ 일정 폼 ------------------------------ */
 function emptyItem(day, cat){
   var trip = getTrip();
-  return { id: uid('it'), day: day || 1, time:'', cat: cat || '관광', title:'', place:'', transport:'도보', transportNote:'', cost:0, cur: trip ? trip.currency : 'KRW', memo:'', menu:[] };
+  return { id: uid('it'), day: day || 1, time:'', cat: cat || '관광', title:'', place:'', transport:'도보', transportNote:'', cost:0, cur: trip ? trip.currency : 'KRW', memo:'', menu:[], photos:[] };
 }
 function openItemForm(it, opt){
   opt = opt || {};
@@ -939,10 +956,11 @@ function openItemForm(it, opt){
   if(it){
     draft = JSON.parse(JSON.stringify(it));
     draft.menu = (draft.menu || []).map(function(m){ return Object.assign({}, m); });
+    draft.photos = (draft.photos || []).map(function(p){ return Object.assign({}, p); });
   } else {
     draft = emptyItem(opt.day || 1, opt.cat || '관광');
   }
-  MODAL = { kind:'itemForm', data:{ draft: draft, isNew: !it, focusMenu: !!opt.focusMenu } };
+  MODAL = { kind:'itemForm', data:{ draft: draft, isNew: !it, focusMenu: !!opt.focusMenu, originalPhotoIds: (it && it.photos ? it.photos : []).map(function(p){ return p.id; }), newPhotoIds: [], photoBusy: false } };
   document.body.classList.add('has-modal');
   renderModal();
   document.body.style.overflow = 'hidden';
@@ -989,10 +1007,74 @@ function modalItemForm(){
         '<div id="menuEditList">' + (d.menu.length ? d.menu.map(menuEditRowHtml).join('') : '<div class="menu-edit-empty">아직 등록한 메뉴가 없습니다. 아래 버튼으로 추가하세요.</div>') + '</div>' +
         '<button type="button" class="btn soft sm" data-act="item-menu-add">＋ 메뉴 추가</button></div>'
       : '<div class="tiny muted" style="margin-top:10px">💡 <b>식당·카페</b> 카테고리를 고르면 메뉴 목록을 등록할 수 있습니다.</div>') +
+    itemPhotoEditorHtml(d) +
     (MODAL.data.focusMenu && isFood ? '' : '');
   var foot = '<button class="btn ghost" type="button" data-act="modal-close">취소</button>' +
     '<button class="btn primary" type="button" data-act="item-save">' + (MODAL.data.isNew ? '일정 추가' : '저장') + '</button>';
   return modalShell({ emo: CAT_ICON[d.cat] || '📍', title: MODAL.data.isNew ? '일정 추가' : '일정 수정', sub:'시간·장소·이동수단·비용을 입력하세요', body:body, foot:foot });
+}
+function itemPhotoEditorHtml(d){
+  var photos = d.photos || [];
+  var busy = !!(MODAL && MODAL.data && MODAL.data.photoBusy);
+  var grid = photos.length ? photos.map(function(p){
+    var nm = p.name || '일정 사진';
+    return '<div class="ip-cell">' +
+      '<img data-photo-id="' + esc(p.id) + '" alt="' + esc(nm) + '">' +
+      '<span class="ph-fallback" aria-hidden="true">🖼️</span>' +
+      '<button type="button" class="ip-del" data-act="item-photo-del" data-id="' + esc(p.id) + '" aria-label="' + esc(nm) + ' 삭제" title="사진 삭제">✕ 삭제</button>' +
+    '</div>';
+  }).join('') : '<div class="ip-empty">아직 첨부한 사진이 없어요. 가고 싶은 곳이나 다녀온 곳 사진을 여러 장 올려 보세요.</div>';
+  return '<div class="photo-edit" id="ifPhotoBox">' +
+    '<div class="row wrap photo-edit-head"><b style="font-size:13.5px">📷 사진 첨부</b>' +
+      (photos.length ? '<span class="badge gray">' + photos.length + '장</span>' : '') +
+      '<span class="tiny muted">긴 변 1000px · JPEG 78% 자동 압축 · 여러 장 선택 가능</span></div>' +
+    '<div class="item-photo-grid" id="ifPhotoGrid">' + grid + '</div>' +
+    '<input type="file" id="ifPhotoInput" class="hidden" accept="image/*" multiple>' +
+    '<button type="button" class="btn soft sm" id="ifPhotoAddBtn" data-act="item-photo-add"' + (busy ? ' disabled' : '') + '>' +
+      (busy ? '<span class="spinner"></span> 사진 압축 중…' : '＋ 사진 추가') + '</button>' +
+  '</div>';
+}
+async function handleItemPhotoFiles(fileList){
+  if(!MODAL || MODAL.kind !== 'itemForm') return;
+  var files = Array.prototype.slice.call(fileList || []).filter(function(f){
+    return f && ((/^image\//i.test(f.type || '')) || /\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name || ''));
+  });
+  if(!files.length){ toast('이미지 파일만 첨부할 수 있습니다.', 'warn'); return; }
+  syncItemDraftDom();
+  var data = MODAL.data;
+  data.photoBusy = true;
+  renderModal();
+  var added = 0, failed = 0;
+  for(var i = 0; i < files.length; i++){
+    var file = files[i];
+    try{
+      if(file.size > 30 * 1024 * 1024) throw new Error('사진이 30MB를 넘습니다.');
+      var img = await loadImageFromBlob(file);
+      var blob = await canvasJpeg(img, 1000, 0.78);
+      var pid = uid('ph');
+      var meta = { id: pid, name: file.name || '사진', addedAt: now() };
+      await idbPut({ id: pid, photoId: pid, name: meta.name, mime: 'image/jpeg', original: blob, preview: blob, addedAt: meta.addedAt });
+      if(typeof rememberPhotoBlob === 'function') rememberPhotoBlob(pid, blob);
+      if(!MODAL || MODAL.kind !== 'itemForm' || MODAL.data !== data){
+        if(typeof deletePhotoEverywhere === 'function') deletePhotoEverywhere(pid);
+        return;
+      }
+      data.draft.photos = data.draft.photos || [];
+      data.draft.photos.push(meta);
+      data.newPhotoIds.push(pid);
+      added++;
+      if(typeof queuePhotoRemoteUpload === 'function' && ghToken()) queuePhotoRemoteUpload(pid, blob);
+    }catch(e){
+      failed++;
+      try{ console.warn('item photo attach failed', file && file.name, e); }catch(e2){}
+    }
+  }
+  if(!MODAL || MODAL.kind !== 'itemForm' || MODAL.data !== data) return;
+  syncItemDraftDom();
+  data.photoBusy = false;
+  renderModal();
+  if(added) toast(added + '장의 사진을 첨부했습니다.' + (failed ? ' (' + failed + '장 실패)' : ''), 'ok');
+  else if(failed) toast('사진을 첨부하지 못했습니다. 이미지 파일인지 확인해 주세요.', 'err');
 }
 function menuEditRowHtml(m, i){
   var trip = getTrip();
@@ -1006,12 +1088,16 @@ function menuEditRowHtml(m, i){
 }
 function rerenderItemModal(){ renderModal(); }
 function saveItemForm(){
-  syncItemDraftDom();
   if(!MODAL) return;
+  if(MODAL.data && MODAL.data.photoBusy){ toast('사진을 압축하는 중입니다. 잠시 후 저장해 주세요.', 'warn'); return; }
+  syncItemDraftDom();
   var d = MODAL.data.draft;
   if(!d.title && !d.place){ toast('장소명을 입력해 주세요.', 'warn'); var el = $('#ifTitle'); if(el) el.focus(); return; }
   var trip = getTrip(); if(!trip) return;
   var it = normItem(d);
+  var keep = {}; (it.photos || []).forEach(function(p){ keep[p.id] = 1; });
+  var removed = (MODAL.data.originalPhotoIds || []).filter(function(id){ return !keep[id]; });
+  MODAL.data.newPhotoIds = []; /* 저장된 새 사진은 닫기 정리 대상에서 제외 */
   if(MODAL.data.isNew){
     insertItemOrdered(trip, it);
     toast('일정을 추가했습니다.', 'ok');
@@ -1023,6 +1109,7 @@ function saveItemForm(){
   touchTrip(trip);
   closeModal();
   renderAll();
+  removed.forEach(function(id){ if(typeof deletePhotoEverywhere === 'function') deletePhotoEverywhere(id); });
 }
 function insertItemOrdered(trip, item){
   var arr = trip.items, insertAt = -1, lastEarlier = -1;

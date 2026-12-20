@@ -4,7 +4,12 @@ var CORE = ['./', './index.html', './styles.css', './js/core.js', './js/views.js
 
 self.addEventListener('install', function(e){
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(CORE).catch(function(){}); }));
+  e.waitUntil(caches.open(CACHE).then(function(c){
+    /* GitHub Pages HTTP 캐시(10분)를 건너뛰고 새 버전 파일을 즉시 받습니다 */
+    return Promise.all(CORE.map(function(u){
+      return fetch(new Request(u, { cache:'reload' })).then(function(res){ if(res && res.ok) return c.put(u, res); }).catch(function(){});
+    }));
+  }));
 });
 self.addEventListener('activate', function(e){
   e.waitUntil((async function(){
@@ -21,7 +26,7 @@ self.addEventListener('fetch', function(e){
   if(url.origin !== self.location.origin) return; /* 외부 API·CDN은 건드리지 않음 */
   if(url.pathname.indexOf('/travel-board/') < 0) return;
   e.respondWith(
-    fetch(req).then(function(res){
+    fetch(req, { cache:'no-cache' }).then(function(res){
       if(res && res.ok){
         var copy = res.clone();
         caches.open(CACHE).then(function(c){ c.put(req, copy).catch(function(){}); });

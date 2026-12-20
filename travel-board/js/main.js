@@ -151,6 +151,27 @@ function onClick(e){
       if(last){ var inp = $('.me-name', last); if(inp) inp.focus(); }
       break;
     }
+    case 'item-photo-add': {
+      var pInput = $('#ifPhotoInput'); if(pInput) pInput.click();
+      break;
+    }
+    case 'item-photo-del': {
+      if(!MODAL || MODAL.kind !== 'itemForm') break;
+      syncItemDraftDom();
+      var pData = MODAL.data, pid = ds.id;
+      var wasNew = (pData.newPhotoIds || []).indexOf(pid) >= 0;
+      pData.draft.photos = (pData.draft.photos || []).filter(function(p){ return p.id !== pid; });
+      if(wasNew){
+        pData.newPhotoIds = pData.newPhotoIds.filter(function(x){ return x !== pid; });
+        if(typeof deletePhotoEverywhere === 'function') deletePhotoEverywhere(pid);
+      }
+      renderModal();
+      break;
+    }
+    case 'item-photo-view': {
+      if(typeof openItemPhotoView === 'function') openItemPhotoView(ds.item, ds.id);
+      break;
+    }
     case 'item-menu-del': {
       if(!MODAL || MODAL.kind !== 'itemForm') return;
       syncItemDraftDom();
@@ -244,6 +265,7 @@ function onChange(e){
   var t = e.target;
   if(!t || !t.classList) return;
   if(t.id === 'fileInput'){ if(t.files && t.files.length) handleFiles(t.files); t.value = ''; return; }
+  if(t.id === 'ifPhotoInput'){ if(t.files && t.files.length) handleItemPhotoFiles(t.files); t.value = ''; return; }
   if(t.id === 'tfImportInput'){ if(t.files && t.files.length) handleTripFormImportFile(t.files[0]); t.value = ''; return; }
   var trip = getTrip();
   if(t.classList.contains('js-cost-inc')){

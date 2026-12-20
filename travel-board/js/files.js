@@ -476,3 +476,153 @@ async function copyFileToTrip(srcId, targetTrip){
   targetTrip.files.push(meta);
   return meta;
 }
+
+/* ------------------------------ 일정 사진 첨부 ------------------------------ */
+var PHOTO_BLOBS = {}, PHOTO_URLS = {}, PHOTO_PROMISES = {}, PHOTO_SYNC = {};
+var PHOTO_REMOTE_DIR = 'travel-board/photos/';
+function rememberPhotoBlob(id, blob){
+  if(!id || !blob) return;
+  PHOTO_BLOBS[id] = blob;
+}
+function forgetPhoto(id){
+  delete PHOTO_BLOBS[id];
+  delete PHOTO_PROMISES[id];
+  if(PHOTO_URLS[id]){ try{ URL.revokeObjectURL(PHOTO_URLS[id]); }catch(e){} delete PHOTO_URLS[id]; }
+}
+function b64ToBlob(b64, mime){
+  var s = String(b64 || '').replace(/\s/g, ''), bin;
+  try{ bin = atob(s); }catch(e){ return null; }
+  var u8 = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: mime || 'image/jpeg' });
+}
+function ghPhotoPath(id){ return GH.owner + '/' + GH.repo + '/contents/' + PHOTO_REMOTE_DIR + encodeURIComponent(id) + '.jpg'; }
+function ghPhotoApi(id){ return '/repos/' + ghPhotoPath(id); }
+function ghGetPhotoBlob(id){
+  if(!ghToken() || typeof ghApi !== 'function') return Promise.resolve(null);
+  return ghApi(ghPhotoApi(id) + '?ref=' + GH.branch + '&t=' + now(), { headers:{ Accept:'application/vnd.github.raw' } }, 20000).then(function(res){
+    if(res.status === 404 || !res.ok) return null;
+    var ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+    if(/json/i.test(ct)){
+      return res.text().then(function(txt){
+        var j = null; try{ j = JSON.parse(txt); }catch(e){}
+        return j && j.content ? b64ToBlob(j.content, 'image/jpeg') : null;
+      });
+    }
+    return res.blob().then(function(b){ return b && b.size ? new Blob([b], { type:'image/jpeg' }) : null; });
+  }).catch(function(){ return null; });
+}
+function ghPutPhotoBlob(id, blob){
+  if(!ghToken() || !blob || typeof ghApi !== 'function') return Promise.resolve(false);
+  var path = ghPhotoApi(id);
+  function getSha(){
+    return ghApi(path + '?ref=' + GH.branch + '&t=' + now(), {}, 15000).then(function(res){
+      if(!res.ok) return null;
+      return res.json().then(function(j){ return j && j.sha || null; });
+    }).catch(function(){ return null; });
+  }
+  function put(sha, retried){
+    return blobToB64(blob).then(function(b64){
+      var payload = { message:'travel-board: 일정 사진 ' + id, content:b64, branch:GH.branch };
+      if(sha) payload.sha = sha;
+      return ghApi(path, { method:'PUT', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(payload) }, 30000);
+    }).then(function(res){
+      if(res.ok) return true;
+      if(!retried && (res.status === 422 || res.status === 409)){
+        return getSha().then(function(sha){ return sha ? put(sha, true) : false; });
+      }
+      return false;
+    });
+  }
+  return put(null, false).catch(function(){ return false; });
+}
+function ghDeletePhotoBlob(id){
+  if(!ghToken() || typeof ghApi !== 'function') return Promise.resolve(false);
+  var path = ghPhotoApi(id);
+  return ghApi(path + '?ref=' + GH.branch + '&t=' + now(), {}, 15000).then(function(res){
+    if(res.status === 404) return true;
+    if(!res.ok) return false;
+    return res.json().then(function(j){
+      if(!j || !j.sha) return false;
+      return ghApi(path, { method:'DELETE', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ message:'travel-board: 일정 사진 삭제 ' + id, sha:j.sha, branch:GH.branch }) }, 30000)
+        .then(function(r2){ return r2.ok; });
+    });
+  }).catch(function(){ return false; });
+}
+function queuePhotoRemoteUpload(id, blob){
+  if(!ghToken() || !blob) return Promise.resolve(false);
+  var p = ghPutPhotoBlob(id, blob).catch(function(){ return false; });
+  PHOTO_SYNC[id] = p;
+  p.then(function(){ if(PHOTO_SYNC[id] === p) delete PHOTO_SYNC[id]; });
+  return p;
+}
+function getPhotoBlob(id){
+  if(!id) return Promise.resolve(null);
+  if(PHOTO_BLOBS[id]) return Promise.resolve(PHOTO_BLOBS[id]);
+  if(PHOTO_PROMISES[id]) return PHOTO_PROMISES[id];
+  var p = (async function(){
+    var blob = null;
+    try{
+      var rec = await idbGet(id);
+      blob = rec && (rec.preview || rec.original || rec.blob || rec.jpeg);
+    }catch(e){}
+    if(!blob){
+      var remote = await ghGetPhotoBlob(id);
+      if(remote){
+        blob = remote;
+        try{ await idbPut({ id:id, photoId:id, name:'', mime:'image/jpeg', original:remote, preview:remote, addedAt:now(), fromRemote:true }); }catch(e){}
+      }
+    }
+    if(blob) PHOTO_BLOBS[id] = blob;
+    return blob || null;
+  })();
+  PHOTO_PROMISES[id] = p;
+  p.then(function(){ if(PHOTO_PROMISES[id] === p) delete PHOTO_PROMISES[id]; }, function(){ if(PHOTO_PROMISES[id] === p) delete PHOTO_PROMISES[id]; });
+  return p;
+}
+function getPhotoUrl(id){
+  if(!id) return Promise.resolve('');
+  if(PHOTO_URLS[id]) return Promise.resolve(PHOTO_URLS[id]);
+  return getPhotoBlob(id).then(function(blob){
+    if(!blob) return '';
+    if(PHOTO_URLS[id]) return PHOTO_URLS[id];
+    try{ PHOTO_URLS[id] = URL.createObjectURL(blob); return PHOTO_URLS[id]; }
+    catch(e){ return ''; }
+  });
+}
+function deletePhotoEverywhere(id){
+  if(!id) return Promise.resolve(false);
+  var pending = PHOTO_SYNC[id] || Promise.resolve();
+  return pending.catch(function(){}).then(function(){
+    delete PHOTO_SYNC[id];
+    forgetPhoto(id);
+    return idbDel(id).catch(function(){ return false; }).then(function(){
+      return ghToken() ? ghDeletePhotoBlob(id) : false;
+    });
+  });
+}
+function hydrateItemPhotoThumbs(){
+  if(typeof $$ !== 'function') return;
+  $$('img[data-photo-id]').forEach(function(img){
+    if(img.getAttribute('data-photo-loading') === '1' || img.classList.contains('is-loaded')) return;
+    var id = img.getAttribute('data-photo-id'); if(!id) return;
+    img.setAttribute('data-photo-loading', '1');
+    getPhotoUrl(id).then(function(url){
+      img.removeAttribute('data-photo-loading');
+      if(!url || !document.body.contains(img)) return;
+      img.onload = function(){ img.classList.add('is-loaded'); };
+      img.src = url;
+      if(img.complete && img.naturalWidth > 0) img.classList.add('is-loaded');
+    }).catch(function(){ img.removeAttribute('data-photo-loading'); });
+  });
+}
+function openItemPhotoView(itemId, photoId){
+  var trip = getTrip(); if(!trip) return;
+  var it = trip.items.filter(function(x){ return x.id === itemId; })[0];
+  var photo = it && (it.photos || []).filter(function(p){ return p.id === photoId; })[0];
+  if(!it || !photo){ toast('사진 정보를 찾을 수 없습니다.', 'warn'); return; }
+  getPhotoUrl(photoId).then(function(url){
+    if(!url){ toast('이 기기에는 사진 원본이 없고 비공개 저장소에서도 찾지 못했습니다.', 'warn'); return; }
+    openModal('imgView', { url:url, title:photo.name || '일정 사진', sub:(it.title || '') + ' · ' + it.day + '일차' });
+  });
+}

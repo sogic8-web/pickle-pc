@@ -169,11 +169,18 @@ function normMenuRow(m){
   if(!name) return null;
   return { id: m.id || uid('mn'), name:name, price: Math.max(0, num(m.price)), qty: Math.max(1, Math.round(num(m.qty) || 1)), note: String(m.note == null ? '' : m.note).trim() };
 }
+function normPhoto(x){
+  if(!x || typeof x !== 'object') return null;
+  var id = String(x.id == null ? '' : x.id).trim();
+  if(!id) return null;
+  return { id: id, name: String(x.name == null ? '사진' : x.name).trim().slice(0, 200) || '사진', addedAt: +x.addedAt || now() };
+}
 function normItem(x){
   if(!x || typeof x !== 'object') return null;
   var cat = String(x.cat == null ? '' : x.cat).trim();
   if(CATS.indexOf(cat) < 0) cat = '기타';
   var menu = (Array.isArray(x.menu) ? x.menu : []).map(normMenuRow).filter(Boolean);
+  var photos = (Array.isArray(x.photos) ? x.photos : []).map(normPhoto).filter(Boolean);
   var title = String(x.title == null ? '' : x.title).trim();
   var place = String(x.place == null ? '' : x.place).trim();
   if(!title && !place) return null;
@@ -189,7 +196,8 @@ function normItem(x){
     cost: Math.max(0, num(x.cost)),
     cur: CURRENCIES.indexOf(x.cur) >= 0 ? x.cur : '',
     memo: String(x.memo == null ? '' : x.memo).trim(),
-    menu: menu
+    menu: menu,
+    photos: photos
   };
 }
 function normCost(x){
