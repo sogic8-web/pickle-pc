@@ -6,7 +6,7 @@
 'use strict';
 
 var APP = 'pickle.travel-board.v1';
-var VERSION = '1.2.4';
+var VERSION = '1.2.5';
 var TOKEN_KEY = 'picklePc.token.v1';
 var LS_STATE = 'travelBoard.v1.state';
 var LS_CFG = 'travelBoard.v1.cfg';
@@ -348,7 +348,7 @@ function loadLocal(){
   var s = read(LS_STATE);
   if(s) ST = normState(s);
 }
-function loadCfg(){
+function loadCfg(skipSave){
   var c = read(LS_CFG);
   if(c && typeof c === 'object'){
     CFG.engine = c.engine === 'gemini' ? 'gemini' : 'groq';
@@ -357,7 +357,7 @@ function loadCfg(){
     CFG.token = String(c.token || '').trim();
     CFG.keysUpdatedAt = String(c.keysUpdatedAt || '');
     /* 예전 기본 모델 gemini-4-hydrogen은 503·지연이 잦아 비우고 빠른 Flash 기본 모델(gemini-3.8-flash)로 옮깁니다 */
-    if(CFG.models.gemini === 'gemini-4-hydrogen'){ CFG.models.gemini = ''; saveCfg(); }
+    if(!skipSave && CFG.models.gemini === 'gemini-4-hydrogen'){ CFG.models.gemini = ''; saveCfg(); }
   }
 }
 

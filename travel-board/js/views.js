@@ -77,6 +77,7 @@ function noticeHtml(){
 }
 function renderView(){
   var app = $('#app'); if(!app) return;
+  if(typeof shareModeActive === 'function' && shareModeActive()){ if(typeof renderSharePage === 'function') renderSharePage(); return; }
   var trip = getTrip();
   if(!trip){ app.innerHTML = viewOnboarding(); return; }
   var html = '';
@@ -162,6 +163,7 @@ function viewHome(trip){
       '<div class="hero-actions">' +
         '<button class="btn white" type="button" data-act="item-add">＋ 일정 추가</button>' +
         '<button class="btn ghost" type="button" data-act="nav" data-view="ai">✨ AI 추천</button>' +
+        '<button class="btn ghost" type="button" data-act="trip-share" data-id="' + esc(trip.id) + '">📤 공유</button>' +
         '<button class="btn ghost" type="button" data-act="trip-edit" data-id="' + esc(trip.id) + '">✏️ 여행 정보</button>' +
       '</div>' +
     '</div>' +
@@ -732,6 +734,7 @@ function renderModal(){
       case 'aiPreview': html = (typeof modalAiPreview === 'function') ? modalAiPreview() : ''; break;
       case 'extractPreview': html = (typeof modalExtractPreview === 'function') ? modalExtractPreview() : ''; break;
       case 'imgView': html = modalImgView(); break;
+      case 'share': html = (typeof modalShare === 'function') ? modalShare() : ''; break;
       case 'confirm': html = modalConfirm(); break;
       default: html = '';
     }
@@ -755,6 +758,7 @@ function modalTripMenu(){
       '<span class="st-ico" aria-hidden="true">' + (active ? '📍' : '🧳') + '</span>' +
       '<span class="st-tx"><b>' + esc(t.name) + '</b><small>' + esc([t.destination, t.country].filter(Boolean).join(', ') || '여행지 미정') + ' · ' + (t.startDate ? fmtDateShort(t.startDate) + (t.endDate ? '~' + fmtDateShort(t.endDate) : '') + ' · ' : '') + nd.nights + '박 ' + nd.days + '일 · ' + t.people + '명' + (active ? ' · 현재' : '') + '</small></span>' +
       '<span class="st-act">' +
+        '<button class="iconbtn" type="button" title="공유" aria-label="공유" data-act="trip-share" data-id="' + esc(t.id) + '">📤</button>' +
         '<button class="iconbtn" type="button" title="수정" aria-label="수정" data-act="trip-edit" data-id="' + esc(t.id) + '">✏️</button>' +
         '<button class="iconbtn" type="button" title="복제" aria-label="복제" data-act="trip-dup" data-id="' + esc(t.id) + '">⧉</button>' +
         '<button class="iconbtn del" type="button" title="삭제" aria-label="삭제" data-act="trip-del" data-id="' + esc(t.id) + '">🗑</button>' +

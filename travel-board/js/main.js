@@ -8,7 +8,8 @@ var LS_UI = 'travelBoard.v1.ui';
 
 /* ------------------------------ 부팅 ------------------------------ */
 function boot(){
-  loadCfg();
+  var shareBoot = (typeof isShareHash === 'function' && isShareHash());
+  loadCfg(shareBoot);
   loadLocal();
   var ui = read(LS_UI);
   if(ui && typeof ui === 'object'){
@@ -23,6 +24,14 @@ function boot(){
   UI.booted = true;
   syncStickyTop();
   window.addEventListener('resize', syncStickyTop);
+  window.addEventListener('hashchange', function(){ if(typeof onShareHashChange === 'function') onShareHashChange(); });
+  /* #share= 공유 링크로 열면 읽기 전용 모드 — 기존 보드·설정·동기화를 건드리지 않고 열람만 합니다 */
+  if(shareBoot){
+    bindEvents();
+    registerSW();
+    if(typeof initShareMode === 'function') initShareMode();
+    return;
+  }
   renderAll();
   bindEvents();
   registerSW();
@@ -114,6 +123,15 @@ function onClick(e){
     case 'trip-edit': { var t1 = tripById(id); if(t1) openTripForm({ mode:'edit', trip:t1 }); break; }
     case 'trip-dup': { var t2 = tripById(id); if(t2) openTripForm({ mode:'dup', trip:t2 }); break; }
     case 'trip-del': { var t3 = tripById(id); if(t3) deleteTripConfirm(t3.id); break; }
+    case 'trip-share': { if(typeof openShareModal === 'function') openShareModal(id || ST.activeTripId); break; }
+    case 'share-copy-link': if(typeof copyShareLink === 'function') copyShareLink(); break;
+    case 'share-native': if(typeof nativeShareLink === 'function') nativeShareLink(); break;
+    case 'share-text-copy': if(typeof copyShareText === 'function') copyShareText(); break;
+    case 'share-text-native': if(typeof nativeShareText === 'function') nativeShareText(); break;
+    case 'share-html-save': if(typeof saveShareHtml === 'function') saveShareHtml(); break;
+    case 'share-html-native': if(typeof nativeShareHtml === 'function') nativeShareHtml(); break;
+    case 'share-import': if(typeof importSharedTrip === 'function') importSharedTrip(); break;
+    case 'share-exit': if(typeof exitShareMode === 'function') exitShareMode(); break;
     case 'trip-del-modal': { if(MODAL && MODAL.kind === 'tripForm'){ var did = MODAL.data.draft.id; confirmDeleteTripFromForm(did); } break; }
     case 'trip-switch': switchTrip(id); break;
     case 'trip-save': saveTripForm(); break;
@@ -265,6 +283,7 @@ function onChange(e){
   var t = e.target;
   if(!t || !t.classList) return;
   if(t.id === 'fileInput'){ if(t.files && t.files.length) handleFiles(t.files); t.value = ''; return; }
+  if(t.id === 'shPhoto'){ if(typeof toggleSharePhoto === 'function') toggleSharePhoto(t.checked); return; }
   if(t.id === 'ifPhotoInput'){ if(t.files && t.files.length) handleItemPhotoFiles(t.files); t.value = ''; return; }
   if(t.id === 'tfImportInput'){ if(t.files && t.files.length) handleTripFormImportFile(t.files[0]); t.value = ''; return; }
   var trip = getTrip();
