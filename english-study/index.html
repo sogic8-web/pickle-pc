@@ -839,7 +839,7 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
       <div class="brand">
         <span class="brand-mark">Aa</span>
         <span class="brand-txt">
-          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4.5</em></span>
+          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4.6</em></span>
           <span class="b-sub">왕초보부터 AI 원어민 튜터까지</span>
         </span>
       </div>
@@ -5296,7 +5296,7 @@ var GH_OWNER = 'sogic8-web', GH_REPO = 'pickle-workspace', GH_BRANCH = 'main';
 var GH_PATH = 'english-study/state.json';
 var GH_KEYS_PATH = 'shared/api-keys.json';     /* 앱 공용 API 키 — 비공개 저장소에 Base64로만 저장 */
 var SCHEMA = 'pickle.english.state.v1';
-var APP_VER = '1.4.5';
+var APP_VER = '1.4.6';
 var CFG_VER = 2;          /* 2: 자동 읽기·연속 회화 기본 ON (이전 설정은 켜진 것으로 옮깁니다) */
 
 var LEVELS = [
@@ -6566,6 +6566,7 @@ function errText(e){
   if(e.status === 429){
     if(e.eng === 'groq') return /per day|daily|rpd/i.test(e.detail) ? 'Groq 무료 하루 한도(1,000회)를 다 썼습니다(429). 내일 다시 쓰거나 다른 엔진 키를 넣어 주세요.' : 'Groq 분당 요청 한도에 걸렸습니다(429). 10~20초 뒤 다시 시도해 주세요.';
     if(e.eng === 'openai') return 'OpenAI 사용 한도 또는 크레딧이 부족합니다(429). 결제 잔액을 확인해 주세요.';
+    if(e.eng === 'gemini') return 'Gemini 무료 한도(429)에 걸렸습니다. 다른 Gemini 모델로도 모두 한도에 걸려 자동 전환이 안 되니, 잠시 후 다시 시도하거나 다른 엔진 키를 넣어 주세요.';
     return 'AI 사용 한도에 걸렸습니다(429). 잠시 후 다시 시도해 주세요.';
   }
   if(e.status >= 500) return 'AI 서버가 잠시 불안정합니다(' + e.status + '). 조금 뒤 다시 시도해 주세요.';
@@ -6712,8 +6713,9 @@ function geminiOnce(key, model, messages, opt, noThink){
     });
   });
 }
-/* 404·204·500·502·503·504(서버 혼잡·빈 응답)나 타임아웃이면 다른 Gemini 모델로 차례로 다시 시도합니다 */
-var GEMINI_RETRY_STATUS = [404, 204, 500, 502, 503, 504];
+/* 404·204·429·500·502·503·504(서버 혼잡·빈 응답·모델별 무료 한도 초과)나 타임아웃이면 다른 Gemini 모델로 차례로 다시 시도합니다.
+   v1.4.6: 같은 키라도 모델별 무료 한도가 따로 잡히므로 429가 나도 다른 모델로 넘어가고, 시도한 모델이 모두 429일 때만 무료 한도 안내를 보여 줍니다. */
+var GEMINI_RETRY_STATUS = [404, 204, 429, 500, 502, 503, 504];
 function geminiRetryable(e){
   if(!e) return false;
   if(e.name === 'AbortError' || /aborted/i.test(e.message || '')) return true;
@@ -6746,7 +6748,8 @@ function runGemini(key, messages, opt){
       if(!tries.length) throw e;
       var chain = Promise.reject(e);
       tries.slice(0, 4).forEach(function(m){
-        chain = chain.catch(function(){
+        chain = chain.catch(function(prev){
+          if(prev && !geminiRetryable(prev)) throw prev;
           return geminiOnce(key, m, messages, Object.assign({}, opt, { timeout: retryTimeout })).then(keep);
         });
       });
@@ -7184,7 +7187,7 @@ function viewSettings(){
     out += '<div class="field"><label for="aiModel">모델 (비워두면 자동)</label>' +
       '<input class="input" id="aiModel" type="text" data-cfg="models.' + eng + '" value="' + esc(model) + '" placeholder="' + (eng === 'groq' ? GROQ_DEFAULT : eng === 'gemini' ? GEMINI_DEFAULT : OPENAI_DEFAULT) + '" autocomplete="off" spellcheck="false">' +
       '<div class="hint">' + (eng === 'gemini'
-        ? '빠른 Flash 모델을 먼저 쓰고 불필요한 추론(Thinking)은 끕니다. 모델이 없거나(404) 빈 응답(204), 서버 혼잡·오류(500·502·503·504)가 나거나 10초 안에 응답이 없으면 쓸 수 있는 다른 모델을 자동으로 찾아 최대 4개까지 차례로 다시 시도합니다.'
+        ? '빠른 Flash 모델을 먼저 쓰고 불필요한 추론(Thinking)은 끕니다. 모델이 없거나(404) 빈 응답(204), 무료 한도(429), 서버 혼잡·오류(500·502·503·504)가 나거나 10초 안에 응답이 없으면 쓸 수 있는 다른 모델을 자동으로 찾아 최대 4개까지 차례로 다시 시도합니다. 모든 모델이 429 한도에 걸리면 안내합니다.'
         : '모델이 없거나(404) 빈 응답이 오면(204) 쓸 수 있는 다른 모델을 자동으로 찾아 다시 시도합니다.') + '</div></div>';
     out += '<div class="row" style="gap:8px"><button class="btn btn-primary btn-sm" data-act="test">' + ic('link') + '연결 테스트</button>' +
       '<span class="tiny muted">키는 이 기기와 비공개 저장소(shared/api-keys.json)에만 저장됩니다.</span></div>';

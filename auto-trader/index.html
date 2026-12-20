@@ -1274,7 +1274,7 @@ python trader.py --serve</div>
               <div class="field full" style="margin-top:10px">
                 <label for="inpGemModel">모델 <span class="opt">비워두면 자동 · 기본 gemini-4-hydrogen</span></label>
                 <div class="input-wrap"><input id="inpGemModel" type="text" autocomplete="off" spellcheck="false" placeholder="비워두면 자동 (gemini-4-hydrogen)"></div>
-                <div class="help">503·404·타임아웃이면 gemini-4-neon · gemini-flash-latest · gemini-3.8-flash 등 사용 가능한 모델로 자동 재시도합니다. 성공한 모델은 자동 저장됩니다.</div>
+                <div class="help">429(모델별 무료 한도)·503·404·타임아웃이면 gemini-flash-latest · gemini-4-neon · gemini-3.8-flash 등 사용 가능한 모델로 자동 재시도합니다. 성공한 모델은 자동 저장됩니다.</div>
               </div>
               <div id="gemMsg" style="display:none;margin-top:10px"></div>
               <div class="btn-row" style="margin-top:12px">
@@ -1283,7 +1283,7 @@ python trader.py --serve</div>
                 <button class="btn ghost" id="btnGemClear" disabled>키 지우기</button>
               </div>
               <div class="kv" style="margin-top:10px"><span class="l">마지막 Gemini 보조</span><span class="v" id="gemLast" style="max-width:66%;white-space:normal;font-weight:700">아직</span></div>
-              <div class="notice info" style="margin-top:10px"><div><b>안전</b> — Gemini는 종목 선정 단계의 보조 참모로만 씁니다. 응답이 느리거나 한도(429)·혼잡(503)으로 실패하면 즉시 기존 자체 점수(<b>aiSelect</b>)로 선정하고 피드에 한 줄만 남긴 뒤 매매를 계속합니다. 손절·익절·트레일링·주문 타이밍은 0.001초 내장 알고리즘이 그대로 담당합니다.</div></div>
+              <div class="notice info" style="margin-top:10px"><div><b>안전</b> — Gemini는 종목 선정 단계의 보조 참모로만 씁니다. 응답이 느리거나 다른 모델까지 모두 한도(429)·혼잡(503)으로 실패하면 기존 자체 점수(<b>aiSelect</b>)로 선정하고 피드에 한 줄만 남긴 뒤 매매를 계속합니다. 손절·익절·트레일링·주문 타이밍은 0.001초 내장 알고리즘이 그대로 담당합니다.</div></div>
             </div>
           </div>
           <div class="card">
@@ -8322,15 +8322,15 @@ python trader.py --serve</div>
      - 손절·익절·트레일링·주문 타이밍은 지금처럼 내장 퀀트(aiScore/aiSelect)가 그대로 담당한다.
      - 10분 재선정(또는 수동 재선정·장세 급변) 때만 상위 12개 후보와 장세 요약을 Gemini에 보내
        과열·위험 종목을 거르게 하고, 성향에 맞는 최종 선정 종목·한 줄 근거를 받아 반영한다.
-     - 키가 없거나 503·429·404·타임아웃이면 즉시 기존 aiSelect 결과로 백업한다(매매는 멈추지 않음).
+     - 키가 없거나, 다른 모델로 자동 전환해도 모두 실패(429·503·404·타임아웃)하면 기존 aiSelect 결과로 백업한다(매매는 멈추지 않음).
      - Gemini 키는 이 기기 localStorage와 비공개 저장소 pickle-workspace/shared/api-keys.json에만 저장한다.
        공개 저장소·auto-trader/state.json에는 절대 넣지 않는다.
      ========================================================= */
   var LS_GEM = 'kisTrader.gemini.v1';
   var GEM_KEYS_PATH = 'shared/api-keys.json';
   var GEMINI_DEFAULT = 'gemini-4-hydrogen';
-  var GEMINI_CANDIDATES = ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-flash-latest', 'gemini-3.8-flash'];
-  var GEMINI_RETRY_STATUS = [404, 204, 500, 502, 503, 504];
+  var GEMINI_CANDIDATES = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-4-neon', 'gemini-4-hydrogen'];
+  var GEMINI_RETRY_STATUS = [404, 204, 429, 500, 502, 503, 504];   /* 429(모델별 무료 한도)도 다른 모델로 자동 전환 */
   var GEM_CANDS = 12;              /* Gemini에 보여 주는 상위 후보 수 (6~8종목 + 예비 후보) */
   var gem = {
     on: true, key: '', model: '',
@@ -8542,8 +8542,8 @@ python trader.py --serve</div>
     if (!st) return '네트워크 연결 오류';
     return 'Gemini 오류(' + st + ')';
   }
-  /* 한 번 호출 → 404·204·5xx·타임아웃이면 목록(listGeminiModels)에서 후보를 골라 최대 4개까지 순서대로 재시도.
-     429(무료 한도 초과)는 재시도하지 않고 바로 실패 처리해 기존 자체 알고리즘으로 백업한다. */
+  /* 한 번 호출 → 404·204·5xx·타임아웃·429(모델별 무료 한도)이면 목록(listGeminiModels)에서 후보를 골라 최대 4개까지 순서대로 재시도.
+     같은 키라도 모델마다 무료 한도가 따로 잡히므로 429가 나도 다른 모델로 넘어가고, 시도한 모델이 모두 실패하면 기존 자체 알고리즘으로 백업한다. */
   function gemRun(key, payload, prefModel, opt) {
     opt = opt || {};
     var model = String(prefModel || gem.model || '').trim() || GEMINI_DEFAULT;
@@ -8557,7 +8557,10 @@ python trader.py --serve</div>
         if (!tries.length) throw e;
         var chain = Promise.reject(e);
         tries.forEach(function (m) {
-          chain = chain.catch(function () { return gemOnce(key, m, payload, rt); });
+          chain = chain.catch(function (prev) {
+            if (prev && !gemRetryable(prev)) throw prev;
+            return gemOnce(key, m, payload, rt);
+          });
         });
         return chain;
       });
@@ -8850,7 +8853,7 @@ python trader.py --serve</div>
         gemRenderUI();
       });
     }).catch(function (e) {
-      gemMsg('bad', '연결하지 못했습니다 — ' + esc(gemErrText(e)) + '. ' + (e && Number(e.status) === 429 ? '무료 한도를 잠시 넘었습니다. 이 경우에도 종목 선정은 내장 알고리즘으로 자동 백업됩니다.' : '키·모델을 확인하거나 잠시 뒤 다시 시도해 주세요.'));
+      gemMsg('bad', '연결하지 못했습니다 — ' + esc(gemErrText(e)) + '. ' + (e && Number(e.status) === 429 ? '모든 Gemini 모델이 무료 한도(429)에 걸렸습니다. 이 경우에도 종목 선정은 내장 알고리즘으로 자동 백업됩니다.' : '키·모델을 확인하거나 잠시 뒤 다시 시도해 주세요.'));
       toast('⚠️ Gemini 연결 실패 — ' + gemErrText(e), 'warn');
     }).then(function () { gem.testing = false; gemRenderUI(); });
   }

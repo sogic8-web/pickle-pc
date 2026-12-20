@@ -43,7 +43,7 @@ function errText(e){
   if(e.status === 413) return '요청 내용이 너무 커서 처리하지 못했습니다. 파일을 나누거나 텍스트를 줄여 주세요.';
   if(e.status === 429){
     if(e.eng === 'groq') return /per day|daily|rpd/i.test(e.detail) ? 'Groq 무료 하루 한도를 다 썼습니다(429). 내일 다시 쓰거나 다른 엔진 키를 넣어 주세요.' : 'Groq 분당 요청 한도에 걸렸습니다(429). 10~20초 뒤 다시 시도해 주세요.';
-    if(e.eng === 'gemini') return 'Gemini 사용 한도에 걸렸습니다(429). 잠시 후 다시 시도해 주세요.';
+    if(e.eng === 'gemini') return 'Gemini 무료 한도(429)에 걸렸습니다. 다른 Gemini 모델로도 모두 한도에 걸려 자동 전환이 안 되니, 잠시 후 다시 시도하거나 Groq 키를 넣어 주세요.';
     return 'AI 사용 한도에 걸렸습니다(429). 잠시 후 다시 시도해 주세요.';
   }
   if(e.status >= 500) return 'AI 서버가 잠시 불안정합니다(' + e.status + '). 조금 뒤 다시 시도해 주세요.';
@@ -197,12 +197,12 @@ function geminiModelCall(key, model, messages, opt){
     throw e;
   });
 }
-/* 404·204·500·502·503·504(서버 혼잡·빈 응답)나 타임아웃·네트워크 오류면 다른 Gemini 모델로 차례로 다시 시도합니다.
-   429(한도 초과)와 401·403·400(키·요청 오류)은 즉시 안내합니다. */
-var GEMINI_RETRY_STATUS = [404, 204, 500, 502, 503, 504];
+/* 404·204·429·500·502·503·504(서버 혼잡·빈 응답·모델별 무료 한도 초과)나 타임아웃·네트워크 오류면 다른 Gemini 모델로 차례로 다시 시도합니다.
+   같은 키라도 모델별 무료 한도가 따로 잡히므로 429가 나도 다른 모델로 넘어가고, 시도한 모델이 모두 429일 때만 무료 한도 안내를 보여 줍니다.
+   401·403·400(키·요청 오류)은 즉시 안내합니다. */
+var GEMINI_RETRY_STATUS = [404, 204, 429, 500, 502, 503, 504];
 function geminiRetryable(e){
   if(!e) return false;
-  if(Number(e.status) === 429) return false;
   if(e.name === 'AbortError' || /aborted|timed?\s*out/i.test(e.message || '')) return true;
   if(e.status == null || e.status === 0) return true;   /* 네트워크 오류(fetch 실패) — 상태 코드 없음 */
   return GEMINI_RETRY_STATUS.indexOf(Number(e.status)) >= 0;
@@ -216,7 +216,7 @@ function geminiFallbackOrder(list, model){
   });
   return out;
 }
-/* 첫 시도 10초 → 실패하면 최대 4개 모델을 8초 제한으로 차례로 시도하고 성공한 모델을 설정에 저장 */
+/* 첫 시도 10초 → 실패(429 포함)하면 최대 4개 모델을 8초 제한으로 차례로 시도하고 성공한 모델을 설정에 저장 */
 function geminiWithFallback(key, model, attempt){
   function keep(out){
     if(out && out.model){
