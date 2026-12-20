@@ -1007,6 +1007,8 @@ function loadState(){
   if(Array.isArray(saved)){
     apps = saved.map(sanitizeApp).filter(Boolean);
   }
+  // 삭제한 「대구 영어면접」 사이트 타일이 기기 저장값에 남아 있으면 정리한다
+  apps = apps.filter(function(a){ return normUrl(a.url) !== normUrl('https://sogic8-web.github.io/daegu-english-interview/'); });
   if(!apps.length){
     apps = DEFAULT_APPS.map(function(a){ return Object.assign({}, a); });
   }
