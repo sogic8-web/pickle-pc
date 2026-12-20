@@ -6399,16 +6399,16 @@ function checkReply(text, turn){
   if(hit > 0 && words.length >= 2){
     var head = lv === 1 ? '아주 잘 통했어요! ' : '잘 통했어요. ';
     return { eval:'good', better: better,
-      coachEn: (lv <= 2 ? 'Good job! A more natural way is ' : 'Good try! A more natural way to say it is ') + inQuotes(better) + '.',
+      coachEn: (lv <= 2 ? 'Good job! A more natural way is ' : 'Good try! A more natural way to say it is ') + inQuotes(better) + (lv <= 2 ? '.' : ' — it sounds smoother.'),
       coach: head + '조금 더 자연스럽고 쉬운 단어로는 <b>' + esc(better) + '</b>라고 말합니다.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
   }
   if(words.length < 2){
     return { eval:'fix', better: chip,
-      coachEn: 'Good try! Try a full sentence: ' + inQuotes(chip) + '.',
+      coachEn: 'Good try! Try a full sentence: ' + inQuotes(chip) + (lv <= 2 ? '.' : ' — a full sentence sounds more natural.'),
       coach:'조금만 더 길게 말해 볼까요? <b>' + esc(chip) + '</b>처럼 한 문장으로 말해 보세요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
   }
   return { eval:'fix', better: better,
-    coachEn: (lv <= 2 ? 'Good try! In this situation, say ' : 'Good try! In this situation, a native speaker would say ') + inQuotes(better) + '.',
+    coachEn: (lv <= 2 ? 'Good try! In this situation, say ' : 'Good try! In this situation, a native speaker would say ') + inQuotes(better) + (lv <= 2 ? '.' : ', which sounds more natural.'),
     coach:'이 상황에서는 <b>' + esc(better) + '</b>라고 말해요.' + (turn.tip ? '<br>' + esc(turn.tip) : '') };
 }
 
