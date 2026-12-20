@@ -1,5 +1,5 @@
 /* 여행 보드 Service Worker — 네트워크 우선(항상 최신), 오프라인일 때만 캐시 폴백 */
-var CACHE = 'travel-board-v7';
+var CACHE = 'travel-board-v8';
 var CORE = ['./', './index.html', './styles.css', './js/core.js', './js/views.js', './js/files.js', './js/ai.js', './js/main.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', function(e){
