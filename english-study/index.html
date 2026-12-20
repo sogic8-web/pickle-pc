@@ -839,7 +839,7 @@ body.tts-on .tutor-face{animation:talkGlow 1.15s infinite}
       <div class="brand">
         <span class="brand-mark">Aa</span>
         <span class="brand-txt">
-          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4.3</em></span>
+          <span class="b-title">영어 회화<em class="b-ver" id="verTxt">v1.4.4</em></span>
           <span class="b-sub">왕초보부터 AI 원어민 튜터까지</span>
         </span>
       </div>
@@ -5296,7 +5296,7 @@ var GH_OWNER = 'sogic8-web', GH_REPO = 'pickle-workspace', GH_BRANCH = 'main';
 var GH_PATH = 'english-study/state.json';
 var GH_KEYS_PATH = 'shared/api-keys.json';     /* 앱 공용 API 키 — 비공개 저장소에 Base64로만 저장 */
 var SCHEMA = 'pickle.english.state.v1';
-var APP_VER = '1.4.3';
+var APP_VER = '1.4.4';
 var CFG_VER = 2;          /* 2: 자동 읽기·연속 회화 기본 ON (이전 설정은 켜진 것으로 옮깁니다) */
 
 var LEVELS = [
@@ -5411,6 +5411,8 @@ function loadAll(){
     cfgVer: CFG_VER
   };
   if(legacyCfg) store(LS_CFG, S.cfg);
+  /* v1.4.4: 예전에 자동 저장된 느린 gemini-4-hydrogen 모델은 비워 빠른 기본 모델(Flash)로 옮깁니다 */
+  if(String(S.cfg.models.gemini || '').trim() === 'gemini-4-hydrogen'){ S.cfg.models.gemini = ''; store(LS_CFG, S.cfg); }
   if(!S.cfg.token){
     try{ var t = localStorage.getItem(TOKEN_KEY); if(t) S.cfg.token = String(t).trim(); }catch(e){}
   }
@@ -6169,10 +6171,14 @@ document.addEventListener('click', function(e){
 var GROQ_DEFAULT = 'openai/gpt-oss-120b';
 var GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 var GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
-var GEMINI_DEFAULT = 'gemini-4-hydrogen';
+var GEMINI_DEFAULT = 'gemini-3.8-flash';   /* v1.4.4: 빠르고 안정적인 Flash 계열 우선 */
 var OPENAI_DEFAULT = 'gpt-4o-mini';
 var GROQ_CANDIDATES = ['openai/gpt-oss-120b','openai/gpt-oss-20b','llama-3.3-70b-versatile','llama-3.1-8b-instant','qwen/qwen3-32b'];
-var GEMINI_CANDIDATES = ['gemini-4-hydrogen','gemini-4-neon','gemini-flash-latest','gemini-3.8-flash'];
+var GEMINI_CANDIDATES = ['gemini-3.8-flash','gemini-flash-latest','gemini-4-neon','gemini-4-hydrogen'];
+var GEMINI_SLOW_MODEL = 'gemini-4-hydrogen';   /* v1.4.4: 503·지연이 잦았던 예전 기본 모델 — 자동 저장돼 있으면 비우고 빠른 기본 모델로 옮깁니다 */
+var GEMINI_TIMEOUT = 10000;        /* 첫 시도 10초 — 막힌 모델에서 수십 초를 기다리지 않음 */
+var GEMINI_RETRY_TIMEOUT = 8000;   /* 폴백 재시도 8초 */
+var GEMINI_NO_THINK = {};          /* thinkingConfig 미지원(400)으로 확인된 모델 — 이번 세션에서는 빼고 호출 */
 
 function engineName(e){
   return ({ builtin:'내장 연습', groq:'Groq', gemini:'Gemini', openai:'OpenAI' })[e] || '내장 연습';
@@ -6606,8 +6612,8 @@ function pickGemini(list){
   var light = /lite|8b|thinking|preview|exp/i;
   return out.filter(function(id){ return !light.test(id); }).concat(out.filter(function(id){ return light.test(id); }));
 }
-function listGeminiModels(key){
-  return fetchT('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key), {}, 15000).then(function(res){
+function listGeminiModels(key, ms){
+  return fetchT('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key), {}, ms || 15000).then(function(res){
     return res.text().then(function(txt){
       if(!res.ok) throw apiErr(res.status, txt, 'gemini');
       var j = {}; try{ j = JSON.parse(txt); }catch(e){}
@@ -6615,17 +6621,26 @@ function listGeminiModels(key){
     });
   });
 }
-function geminiOnce(key, model, messages, opt){
+function geminiOnce(key, model, messages, opt, noThink){
   opt = opt || {};
   var sys = messages.filter(function(m){ return m.role === 'system'; }).map(function(m){ return m.content; }).join('\n');
   var contents = messages.filter(function(m){ return m.role !== 'system'; }).map(function(m){
     return { role: m.role === 'assistant' ? 'model' : 'user', parts:[{ text: m.content }] };
   });
-  var body = { contents: contents, generationConfig: { temperature: opt.temperature == null ? 0.6 : opt.temperature, maxOutputTokens: opt.maxTokens || 800 } };
+  var gen = { temperature: opt.temperature == null ? 0.6 : opt.temperature, maxOutputTokens: opt.maxTokens || 800 };
+  /* v1.4.4: 간단한 회화 응답에 추론(Thinking) 시간을 쓰지 않도록 thinkingBudget 0을 요청합니다.
+     모델이 thinkingConfig를 지원하지 않아 400이 나오면 그 모델은 빼고 바로 다시 시도합니다. */
+  var useThink = !noThink && !opt.noThinking && !GEMINI_NO_THINK[model];
+  if(useThink) gen.thinkingConfig = { thinkingBudget: 0 };
+  var body = { contents: contents, generationConfig: gen };
   if(sys) body.systemInstruction = { parts:[{ text: sys }] };
   return fetchT('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
-  }, opt.timeout || 40000).then(function(res){
+  }, opt.timeout || GEMINI_TIMEOUT).then(function(res){
+    if(res.status === 400 && useThink){
+      GEMINI_NO_THINK[model] = 1;   /* 다음부터는 이 모델에 thinkingConfig를 붙이지 않습니다 */
+      return geminiOnce(key, model, messages, opt, true);
+    }
     return res.text().then(function(txt){
       if(!res.ok) throw apiErr(res.status, txt, 'gemini');
       var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw apiErr(204, txt, 'gemini'); }
@@ -6664,9 +6679,9 @@ function runGemini(key, messages, opt){
   }
   return geminiOnce(key, model, messages, opt).then(keep).catch(function(e){
     if(!geminiRetryable(e)) throw e;
-    var wasTimeout = (e.name === 'AbortError' || /aborted/i.test(e.message || ''));
-    var retryTimeout = wasTimeout ? 20000 : (opt.timeout || 40000);
-    return listGeminiModels(key).catch(function(){ return []; }).then(function(list){
+    /* v1.4.4: 지연·오류가 나면 8초 제한으로 빠르게 다음 모델(Flash 우선)로 넘어갑니다 */
+    var retryTimeout = Math.min(opt.timeout || GEMINI_TIMEOUT, GEMINI_RETRY_TIMEOUT);
+    return listGeminiModels(key, GEMINI_RETRY_TIMEOUT).catch(function(){ return []; }).then(function(list){
       var tries = geminiFallbackOrder(list, model);
       if(!tries.length) throw e;
       var chain = Promise.reject(e);
@@ -7109,7 +7124,7 @@ function viewSettings(){
     out += '<div class="field"><label for="aiModel">모델 (비워두면 자동)</label>' +
       '<input class="input" id="aiModel" type="text" data-cfg="models.' + eng + '" value="' + esc(model) + '" placeholder="' + (eng === 'groq' ? GROQ_DEFAULT : eng === 'gemini' ? GEMINI_DEFAULT : OPENAI_DEFAULT) + '" autocomplete="off" spellcheck="false">' +
       '<div class="hint">' + (eng === 'gemini'
-        ? '모델이 없거나(404) 빈 응답(204), 서버 혼잡·오류(500·502·503·504)가 나면 쓸 수 있는 다른 모델을 자동으로 찾아 최대 4개까지 차례로 다시 시도합니다.'
+        ? '빠른 Flash 모델을 먼저 쓰고 불필요한 추론(Thinking)은 끕니다. 모델이 없거나(404) 빈 응답(204), 서버 혼잡·오류(500·502·503·504)가 나거나 10초 안에 응답이 없으면 쓸 수 있는 다른 모델을 자동으로 찾아 최대 4개까지 차례로 다시 시도합니다.'
         : '모델이 없거나(404) 빈 응답이 오면(204) 쓸 수 있는 다른 모델을 자동으로 찾아 다시 시도합니다.') + '</div></div>';
     out += '<div class="row" style="gap:8px"><button class="btn btn-primary btn-sm" data-act="test">' + ic('link') + '연결 테스트</button>' +
       '<span class="tiny muted">키는 이 기기와 비공개 저장소(shared/api-keys.json)에만 저장됩니다.</span></div>';
