@@ -64,6 +64,17 @@ function renderAll(){
   renderView();
   if(MODAL && MODAL.kind === 'tripMenu') renderModal();
 }
+/* 화면 상단 안내 배너 — 문서 추출로 새 여행이 만들어졌을 때 등을 사용자 동작으로 지울 때까지 남깁니다 */
+function noticeHtml(){
+  var n = UI.notice;
+  if(!n || !n.html) return '';
+  var cls = n.cls === 'ok' ? 'ok' : n.cls === 'err' ? 'err' : 'info';
+  var ico = cls === 'ok' ? '✅' : cls === 'err' ? '⚠️' : 'ℹ️';
+  return '<div class="app-notice ' + cls + '" role="status" data-notice="1">' +
+    '<span class="an-ico" aria-hidden="true">' + ico + '</span>' +
+    '<div class="grow an-tx">' + n.html + '</div>' +
+    '<button class="an-x" type="button" data-act="notice-close" aria-label="안내 닫기">✕</button></div>';
+}
 function renderView(){
   var app = $('#app'); if(!app) return;
   var trip = getTrip();
@@ -77,7 +88,7 @@ function renderView(){
     case 'ai': html = viewAi(trip); break;
     default: html = viewHome(trip);
   }
-  app.innerHTML = '<div class="page">' + html + '</div>';
+  app.innerHTML = '<div class="page">' + noticeHtml() + html + '</div>';
   if(UI.view === 'files' && typeof hydrateThumbs === 'function') hydrateThumbs();
   if(UI.view === 'cost') wireConverter();
   var ae = $('#aiStatusBox'); /* noop */
@@ -500,8 +511,20 @@ function renderUploadQueue(){
       '<span class="grow">' + esc(u.name) + ' <span class="muted">· ' + esc(u.msg || '처리 중…') + '</span></span></div>';
   }).join('');
 }
+function extractStateHtml(f){
+  var st = UI.extractStatus && UI.extractStatus[f.id];
+  if(UI.extractBusy === f.id && UI.extractProgress && UI.extractProgress.id === f.id){
+    var ptxt = (typeof extractProgressText === 'function') ? extractProgressText(UI.extractProgress) : 'AI 분석 중…';
+    return '<div class="extract-state busy" data-extract-state="' + esc(f.id) + '" role="status"><span class="spinner" aria-hidden="true"></span><span class="es-tx">' + esc(ptxt) + '</span></div>';
+  }
+  if(st && st.text){
+    return '<div class="extract-state ' + (st.state === 'ok' ? 'ok' : 'err') + '" data-extract-state="' + esc(f.id) + '" role="status">' + esc(st.text) + '</div>';
+  }
+  return '';
+}
 function fileCardHtml(f){
   var canExtract = f.textLen > 0 && f.kind !== 'hwp';
+  var busy = UI.extractBusy === f.id;
   var statusBadge = f.kind === 'hwp' ? '<span class="badge amber">구형 HWP · 보관만</span>'
     : f.textLen > 0 ? '<span class="badge green">텍스트 ' + NF(f.textLen) + '자 추출</span>'
     : '<span class="badge gray">텍스트 없음</span>';
@@ -516,9 +539,10 @@ function fileCardHtml(f){
       '<div class="file-actions">' +
         '<button class="btn ghost xs" type="button" data-act="file-preview" data-id="' + esc(f.id) + '">👁️ 미리보기</button>' +
         '<button class="btn ghost xs" type="button" data-act="file-download" data-id="' + esc(f.id) + '">⬇️ 다운로드</button>' +
-        (canExtract ? (UI.extractBusy === f.id ? '<button class="btn sky xs" type="button" disabled><span class="spinner"></span> 추출 중…</button>' : '<button class="btn sky xs" type="button" data-act="file-extract" data-id="' + esc(f.id) + '">✨ AI로 일정 추출</button>') : '') +
+        (canExtract ? (busy ? '<button class="btn sky xs" type="button" disabled data-extract-btn="' + esc(f.id) + '"><span class="spinner"></span> 추출 중…</button>' : '<button class="btn sky xs" type="button" data-act="file-extract" data-id="' + esc(f.id) + '">✨ AI로 일정 추출</button>') : '') +
         '<button class="btn danger xs" type="button" data-act="file-del" data-id="' + esc(f.id) + '">삭제</button>' +
       '</div>' +
+      extractStateHtml(f) +
     '</div></div>';
 }
 

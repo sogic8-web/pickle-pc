@@ -6,7 +6,7 @@
 'use strict';
 
 var APP = 'pickle.travel-board.v1';
-var VERSION = '1.2.2';
+var VERSION = '1.2.3';
 var TOKEN_KEY = 'picklePc.token.v1';
 var LS_STATE = 'travelBoard.v1.state';
 var LS_CFG = 'travelBoard.v1.cfg';
@@ -59,7 +59,7 @@ var BOOKING_STATES = ['미정(추천 필요)', '항공만 예약', '항공·숙�
 /* ------------------------------ 상태 ------------------------------ */
 var ST = { version:1, app:APP, updatedAt:0, activeTripId:null, trips:[], deleted:[] };
 var CFG = { engine:'groq', keys:{ groq:'', gemini:'' }, models:{ groq:'', gemini:'' }, token:'', keysUpdatedAt:'' };
-var UI = { view:'home', dayFilter:'all', recStyles:[], recBusy:false, recStatus:null, extractBusy:null, uploads:[], booted:false };
+var UI = { view:'home', dayFilter:'all', recStyles:[], recBusy:false, recStatus:null, extractBusy:null, extractProgress:null, extractStatus:{}, notice:null, uploads:[], booted:false };
 var SYNC = { state:'off', msg:'', at:0, tokenSource:'' };
 var MODAL = null;
 var PUSH_TIMER = null, KEYS_PUSH_TIMER = null;

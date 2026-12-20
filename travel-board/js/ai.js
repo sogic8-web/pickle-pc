@@ -15,8 +15,10 @@ var GEMINI_CANDIDATES = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-4-ne
 var GEMINI_SLOW_MODEL = 'gemini-4-hydrogen';   /* 503·지연이 잦았던 예전 기본 모델 — 저장돼 있으면 비우고 빠른 기본 모델로 옮깁니다 */
 var GEMINI_TIMEOUT_FIRST = 10000;        /* 짧은 호출(연결 테스트 등) 첫 시도 10초 — 막힌 모델에서 수십 초를 기다리지 않음 */
 var GEMINI_TIMEOUT_RETRY = 8000;         /* 짧은 호출 폴백 재시도 8초 */
-var GEMINI_TIMEOUT_LONG_FIRST = 45000;   /* 긴 생성(코스 추천·일정 추출·OCR) 첫 시도 45초 — 수천 토큰 JSON·7박 9일 일정표를 끊지 않음 */
-var GEMINI_TIMEOUT_LONG_RETRY = 35000;   /* 긴 생성 폴백 재시도 35초 */
+var GEMINI_TIMEOUT_LONG_FIRST = 30000;   /* 긴 생성(코스 추천·일정 추출·OCR) 첫 시도 30초 */
+var GEMINI_TIMEOUT_LONG_RETRY = 20000;   /* 긴 생성 폴백 재시도 20초 */
+var AI_LONG_TOTAL_TIMEOUT = 60000;       /* 긴 호출(long:true) 전체 상한 60초 — 폴백 모델을 여러 개 돌아도 2분 넘게 멈추지 않습니다 */
+var EXTRACT_DEADLINE_GRACE = 1200;       /* 전체 상한이 얼마 안 남았으면 새 모델 시도·모델 목록 조회를 시작하지 않음 */
 var GEMINI_TIMEOUT_LIST = 8000;          /* 모델 목록 조회 8초 */
 var AI_LONG_MAX_TOKENS = 1000;           /* maxTokens가 이 이상이거나 long:true면 긴 생성 호출로 봅니다 */
 var EXTRACT_MAX_CHARS = 20000;           /* 문서에서 AI로 넘기는 최대 글자 수 — 7박 9일 일정표(12,000자대) PDF도 잘리지 않게 */
@@ -39,6 +41,9 @@ function aiErr(status, detail, eng){
 function errText(e){
   if(!e) return '알 수 없는 오류가 발생했습니다.';
   if(e.code === 'NO_KEY') return 'AI API 키가 없습니다. 설정에서 Groq(무료) 또는 Gemini 키를 등록해 주세요.';
+  if(e.code === 'TIMEOUT') return 'AI 응답 시간이 초과되었습니다(' + Math.round(AI_LONG_TOTAL_TIMEOUT / 1000) + '초). 잠시 후 다시 시도하거나 파일을 나눠 주세요.';
+  if(e.code === 'JSON_PARSE') return 'AI 응답을 일정 JSON 형식으로 읽지 못했습니다(응답이 잘렸거나 형식이 맞지 않음). 다시 시도해 주세요.';
+  if(e.code === 'EMPTY_RESULT') return '문서에서 일정 항목을 찾지 못했습니다.';
   if(e.name === 'AbortError' || /aborted/i.test(e.message || '')) return 'AI 응답이 너무 늦어 연결을 끊었습니다. 잠시 후 다시 시도해 주세요.';
   if(e.status === 401 || e.status === 403) return 'AI API 키가 올바르지 않거나 권한이 없습니다(' + e.status + '). 설정에서 키를 다시 확인해 주세요.';
   if(e.status === 404) return '모델을 찾지 못했습니다(404). 모델 칸을 비우고 다시 시도하면 쓸 수 있는 모델을 자동으로 찾습니다.';
@@ -53,6 +58,20 @@ function errText(e){
   if(e.status >= 500) return 'AI 서버가 잠시 불안정합니다(' + e.status + '). 조금 뒤 다시 시도해 주세요.';
   if(!e.status) return 'AI에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.';
   return e.message || ('AI 호출에 실패했습니다(' + (e.status || '?') + '). 잠시 후 다시 시도해 주세요.');
+}
+/* 전체 시간 상한(deadline) 공용 도우미 — 남은 시간이 없으면 TIMEOUT 오류, 있으면 그 안으로 타임아웃을 줄입니다 */
+function aiTimeoutErr(cause){
+  var e = new Error('TIMEOUT'); e.code = 'TIMEOUT'; e.name = 'TimeoutError';
+  if(cause && cause.eng) e.eng = cause.eng;
+  return e;
+}
+function aiTimeoutFor(opt, baseMs){
+  var b = Number(baseMs || 0) || 25000;
+  var dl = opt && Number(opt.deadline || 0);
+  if(!dl) return b;
+  var remain = dl - Date.now();
+  if(remain <= EXTRACT_DEADLINE_GRACE) throw aiTimeoutErr();
+  return Math.min(b, remain);
 }
 
 /* ------------------------------ Groq ------------------------------ */
@@ -77,7 +96,7 @@ function groqOnce(key, model, messages, opt){
   if(opt.json) body.response_format = { type:'json_object' };
   return fetchT(GROQ_URL, {
     method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key }, body: JSON.stringify(body)
-  }, opt.timeoutMs || opt.timeout || 60000).then(function(res){
+  }, aiTimeoutFor(opt, opt.timeoutMs || opt.timeout || 60000)).then(function(res){
     return res.text().then(function(txt){
       if(!res.ok) throw aiErr(res.status, txt, 'groq');
       var j = {}; try{ j = JSON.parse(txt); }catch(e){ throw aiErr(204, txt, 'groq'); }
@@ -160,7 +179,7 @@ function aiIsLongCall(opt){
   if(opt.long === true) return true;
   return Number(opt.maxTokens || 0) >= AI_LONG_MAX_TOKENS;
 }
-/* 긴 호출 45초/35초, 짧은 호출 10초/8초. timeoutMs를 주면 그 값으로, timeout을 주면 상한으로 둡니다 */
+/* 긴 호출 30초/20초(전체 상한 60초), 짧은 호출 10초/8초. timeoutMs를 주면 그 값으로, timeout을 주면 상한으로 둡니다 */
 function geminiTimeouts(opt){
   opt = opt || {};
   var long = aiIsLongCall(opt);
@@ -196,7 +215,7 @@ function geminiOnce(key, model, messages, opt, noThink){
   if(sys) body.systemInstruction = { parts:[{ text: sys }] };
   return fetchT(GEMINI_BASE + '/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
-  }, opt.timeout || geminiTimeouts(opt).first).then(function(res){
+  }, aiTimeoutFor(opt, opt.timeout || geminiTimeouts(opt).first)).then(function(res){
     if(res.status === 400 && useThink){
       GEMINI_NO_THINK[model] = 1;   /* 다음부터는 이 모델에 thinkingConfig를 붙이지 않습니다 */
       return geminiOnce(key, model, messages, opt, true);
@@ -238,9 +257,11 @@ function geminiFallbackOrder(list, model){
   });
   return out;
 }
-/* 짧은 호출은 첫 시도 10초·폴백 8초, 긴 생성 호출은 45초·35초 제한 → 실패(429 포함)하면 최대 4개 모델을 차례로 시도하고 성공한 모델을 설정에 저장 */
+/* 짧은 호출은 첫 시도 10초·폴백 8초, 긴 생성 호출은 30초·20초(전체 60초 상한) 제한 → 실패(429 포함)하면 최대 4개 모델을 차례로 시도하고 성공한 모델을 설정에 저장 */
 function geminiWithFallback(key, model, attempt, opt){
+  opt = opt || {};
   var t = geminiTimeouts(opt);
+  var dl = Number(opt.deadline || 0);
   function keep(out){
     if(out && out.model){
       if(!CFG.models) CFG.models = {};
@@ -248,20 +269,40 @@ function geminiWithFallback(key, model, attempt, opt){
     }
     return out;
   }
-  return Promise.resolve().then(function(){ return attempt(model, t.first); }).then(keep).catch(function(e){
+  function noteAttempt(m, ms){
+    if(typeof opt.onAttempt === 'function'){ try{ opt.onAttempt({ engine:'gemini', model:m, timeoutMs:ms }); }catch(err){} }
+  }
+  /* 실패 원인이 분명한 HTTP 오류(429·503·401 등)는 그대로, 시간 초과·끊김은 TIMEOUT으로 정리 */
+  function settled(e){
+    if(!e) return aiTimeoutErr();
+    if(e.code === 'TIMEOUT') return e;
+    if(e.status != null) return e;
+    if(e.name === 'AbortError' || /aborted/i.test(e.message || '')) return aiTimeoutErr(e);
+    if(dl && Date.now() >= dl - EXTRACT_DEADLINE_GRACE) return aiTimeoutErr(e);
+    return e;
+  }
+  function runModel(m, baseMs){
+    var ms = aiTimeoutFor(opt, baseMs);
+    noteAttempt(m, ms);
+    return attempt(m, ms).then(keep);
+  }
+  return Promise.resolve().then(function(){ return runModel(model, t.first); }).catch(function(e){
     if(!geminiRetryable(e)) throw e;
-    return listGeminiModels(key, GEMINI_TIMEOUT_LIST).catch(function(){ return []; }).then(function(list){
+    if(dl && Date.now() >= dl - EXTRACT_DEADLINE_GRACE) throw settled(e);
+    var listMs = dl ? Math.max(1000, Math.min(GEMINI_TIMEOUT_LIST, dl - Date.now())) : GEMINI_TIMEOUT_LIST;
+    return listGeminiModels(key, listMs).catch(function(){ return []; }).then(function(list){
       var tries = geminiFallbackOrder(list, model).slice(0, 4);
       if(!tries.length) throw e;
       var chain = Promise.reject(e);
       tries.forEach(function(m){
         chain = chain.catch(function(prev){
           if(prev && !geminiRetryable(prev)) throw prev;
-          return attempt(m, t.retry).then(keep);
+          if(dl && Date.now() >= dl - EXTRACT_DEADLINE_GRACE) throw settled(prev);
+          return runModel(m, t.retry);
         });
       });
       return chain;
-    });
+    }).catch(function(err){ throw settled(err); });
   });
 }
 function runGemini(key, messages, opt){
@@ -275,9 +316,11 @@ function runGemini(key, messages, opt){
 
 /* ------------------------------ 공통 호출 ------------------------------ */
 async function aiChat(messages, opt){
+  opt = opt || {};
   var eng = activeEngine();
   if(!eng){ var e = new Error('NO_KEY'); e.code = 'NO_KEY'; throw e; }
   var key = keyOf(eng);
+  if(typeof opt.onAttempt === 'function'){ try{ opt.onAttempt({ engine:eng, model:activeModel(eng) }); }catch(err){} }
   if(eng === 'groq') return runGroq(key, messages, opt);
   return runGemini(key, messages, opt);
 }
@@ -294,7 +337,10 @@ async function aiTestConnection(){
 async function aiChatJson(messages, opt){
   opt = opt || {};
   var eng = activeEngine();
-  var out = await aiChat(messages, opt);
+  /* 긴 호출(long:true)은 폴백 모델을 여러 개 돌아도 전체 60초 안에 끝나도록 공통 마감 시간을 둡니다 */
+  var deadline = Number(opt.deadline || 0) || (aiIsLongCall(opt) ? (Date.now() + AI_LONG_TOTAL_TIMEOUT) : 0);
+  var o = deadline ? Object.assign({}, opt, { deadline: deadline }) : opt;
+  var out = await aiChat(messages, o);
   var truncated = out.finishReason === 'length' || out.finishReason === 'MAX_TOKENS';
   var raw = truncated ? null : parseJsonLoose(out.text);
   if(raw) return { raw: raw, out: out };
@@ -302,14 +348,16 @@ async function aiChatJson(messages, opt){
     var tries = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'].filter(function(m){ return m !== out.model; });
     for(var i = 0; i < tries.length; i++){
       try{
-        var fb = await groqTry(keyOf('groq'), tries[i], messages, Object.assign({}, opt, { maxTokens: Math.max(opt.maxTokens || 3200, 4200) }));
+        if(deadline && Date.now() >= deadline - EXTRACT_DEADLINE_GRACE) throw aiTimeoutErr();
+        var fb = await groqTry(keyOf('groq'), tries[i], messages, Object.assign({}, o, { maxTokens: Math.max(opt.maxTokens || 3200, 4200) }));
         var raw2 = parseJsonLoose(fb.text);
         if(raw2 && fb.finishReason !== 'length'){ CFG.models.groq = tries[i]; saveCfg(); return { raw: raw2, out: fb }; }
       }catch(e){
-        if(e && (e.status === 401 || e.status === 429)) throw e;
+        if(e && (e.status === 401 || e.status === 429 || e.code === 'TIMEOUT')) throw e;
       }
     }
   }
+  if(deadline && Date.now() >= deadline - EXTRACT_DEADLINE_GRACE) throw aiTimeoutErr();
   throw Object.assign(new Error('JSON_PARSE'), { code:'JSON_PARSE' });
 }
 function geminiVisionOnce(key, b64, mime, model, ms, noThink){
@@ -1037,41 +1085,175 @@ async function extractScheduleFromText(text, opt){
   var full = String(text || '');
   var clipped = full.length > EXTRACT_MAX_CHARS ? full.slice(0, EXTRACT_MAX_CHARS) + '\n… (이하 생략)' : full;
   var prompt = '아래 글은 "' + srcName + '"에서 얻은 여행 일정 자료입니다. 글에서 여행 기본 정보(trip_meta)와 여행 일정 항목(items), 있으면 준비물·비용 정보까지 JSON으로 뽑아 주세요.\n\n----- 문서 시작 -----\n' + clipped + '\n----- 문서 끝 -----';
+  var callOpt = { maxTokens: 8000, temperature: 0.2, json: true, long: true };
+  if(opt.deadlineMs) callOpt.deadline = Date.now() + Number(opt.deadlineMs);
+  if(typeof opt.onAttempt === 'function') callOpt.onAttempt = opt.onAttempt;
   var rj = await aiChatJson([
     { role:'system', content: extractSystemPrompt() },
     { role:'user', content: prompt }
-  ], { maxTokens: 8000, temperature: 0.2, json: true, long: true });
+  ], callOpt);
   var out = rj.out;
   var res = parseExtractRaw(rj.raw, trip);
   if(!res.items.length) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
   return { items: res.items, meta: res.meta, checklist: res.checklist, costGuide: res.costGuide, engine: out.engine, model: out.model };
 }
+/* 추출 실패 원인을 카드·토스트에 그대로 남길 짧은 문장으로 정리 */
+var EXTRACT_FAIL_LABEL = {
+  NO_KEY:'AI API 키 미설정 — 설정에서 키를 등록해 주세요',
+  NO_TEXT:'이 파일에서 추출된 텍스트가 없습니다',
+  EMPTY_RESULT:'문서에서 일정 항목을 찾지 못했습니다',
+  JSON_PARSE:'AI 응답 JSON 파싱 실패 — 응답이 잘렸거나 형식이 맞지 않습니다',
+  TIMEOUT:'응답 시간 초과(' + Math.round(AI_LONG_TOTAL_TIMEOUT / 1000) + '초 안에 응답 없음) — 잠시 후 다시 시도해 주세요'
+};
+function extractFailReason(e){
+  if(!e) return '알 수 없는 오류';
+  var code = e.code || '';
+  if(EXTRACT_FAIL_LABEL[code]) return EXTRACT_FAIL_LABEL[code];
+  if(e.name === 'AbortError' || /aborted/i.test(e.message || '')) return EXTRACT_FAIL_LABEL.TIMEOUT;
+  if(e.status === 429){
+    var who = e.eng === 'gemini' ? 'Gemini ' : e.eng === 'groq' ? 'Groq ' : 'AI ';
+    return who + '사용 한도 초과(429) — 잠시 후 다시 시도해 주세요';
+  }
+  if(e.status === 401 || e.status === 403) return 'AI API 키 오류(' + e.status + ') — 설정에서 키를 다시 확인해 주세요';
+  if(e.status >= 500) return 'AI 서버 오류(' + e.status + ') — 잠시 후 다시 시도해 주세요';
+  if(e.status === 413) return '문서가 너무 커서 처리하지 못했습니다(413)';
+  if(!e.status) return 'AI 연결 실패 — 인터넷 연결을 확인해 주세요';
+  return errText(e);
+}
+/* 파일 카드 안 진행 문구: "AI 분석 중… 12초 · gemini-3.8-flash" */
+function extractProgressText(prog){
+  if(!prog) return '';
+  var sec = Math.max(0, Math.floor((Date.now() - (prog.startedAt || Date.now())) / 1000));
+  return (prog.phase || 'AI 분석 중…') + ' ' + sec + '초' + (prog.model ? ' · ' + prog.model : '');
+}
+/* renderView 없이 파일 카드의 진행 문구·버튼만 실시간 갱신 */
+function paintExtractProgress(id){
+  var prog = UI.extractProgress;
+  if(!prog || prog.id !== id) return;
+  var txt = extractProgressText(prog);
+  var sec = Math.max(0, Math.floor((Date.now() - (prog.startedAt || Date.now())) / 1000));
+  var states = document.querySelectorAll('[data-extract-state="' + id + '"]');
+  Array.prototype.forEach.call(states, function(el){
+    var tx = el.querySelector('.es-tx');
+    if(tx) tx.textContent = txt;
+    else el.textContent = txt;
+  });
+  var btns = document.querySelectorAll('[data-extract-btn="' + id + '"]');
+  Array.prototype.forEach.call(btns, function(b){ b.innerHTML = '<span class="spinner"></span> 추출 중… ' + sec + '초'; });
+}
+/* 새 여행 생성 결과를 화면 상단 안내 문구로 */
+function extractNoticeHtml(res, fileName){
+  if(!res || !res.trip) return '';
+  var bits = [];
+  if(res.items) bits.push('일정 ' + res.items + '개');
+  if(res.checklist) bits.push('준비물 ' + res.checklist + '개');
+  if(res.costGuide) bits.push('비용 ' + res.costGuide + '개');
+  if(res.files) bits.push('자료 ' + res.files + '개');
+  return '<b>\'' + esc(res.trip.name) + '\'</b> 새 여행이 만들어졌습니다' +
+    (bits.length ? ' <span class="an-sub">(' + esc(bits.join(' · ')) + ')</span>' : '') +
+    (fileName ? ' <span class="an-sub">· 출처: ' + esc(fileName) + '</span>' : '');
+}
+/* 문서 추출 결과로 새 여행을 곧바로 생성합니다 — 자료함 즉시 생성과 미리보기 모달의 [새 여행으로 만들기]가 함께 씁니다 */
+async function createTripFromExtract(data, opt){
+  data = data || {}; opt = opt || {};
+  var baseTrip = getTrip() || {};
+  var meta = applyPartialMeta(Object.assign({}, data.meta || normTripMeta({}, baseTrip)), opt.metaPatch || {});
+  var cur = CURRENCIES.indexOf(meta.currency) >= 0 ? meta.currency : ((CURRENCIES.indexOf(baseTrip.currency) >= 0 ? baseTrip.currency : '') || 'KRW');
+  var extra = data.extra || {};
+  var nt = normTrip(buildTrip({
+    name: meta.title || '새 여행', destination: meta.destination || '', country: meta.country || '',
+    people: meta.people || 2, startDate: meta.start_date || '', endDate: meta.end_date || '',
+    dateMode: 'fixed', currency: cur, memo: extra.memo || '', customStyle: extra.customStyle || '',
+    rate: extra.rate || RATES[cur] || 1
+  }));
+  if(!nt) throw new Error('새 여행을 만들지 못했습니다.');
+  var used = 0, usedCk = 0, usedCg = 0, fileCnt = 0;
+  (data.items || []).forEach(function(it){
+    if(!it || it._sel === false) return;
+    var copy = JSON.parse(JSON.stringify(it)); copy.id = uid('it'); delete copy._sel;
+    if(!copy.cur) copy.cur = cur;
+    var ni = normItem(copy); if(!ni) return;
+    insertItemOrdered(nt, ni); used++;
+  });
+  if(!used) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
+  var ck = (data.checklist || []).filter(function(c){ return c && c._sel !== false; });
+  if(ck.length){
+    nt.checklist = ck.map(function(c){ return normCheck({ id: uid('ck'), cat: c.cat, text: c.text, done:false }); }).filter(Boolean);
+    usedCk = nt.checklist.length;
+  }
+  var cg = (data.costGuide || []).filter(function(g){ return g && g._sel !== false && g.amount > 0; });
+  if(cg.length) usedCg = applyCostGuideToTrip(nt, cg, false);
+  /* 원본 자료를 새 여행 자료함으로 복사(활성 여행을 바꾸기 전에 원본 여행에서 찾습니다) */
+  if(data.fileId && typeof copyFileToTrip === 'function'){
+    try{ var copied = await copyFileToTrip(data.fileId, nt); if(copied) fileCnt++; }catch(e){}
+  }
+  if(data.import && typeof addImportToTrip === 'function'){
+    try{ fileCnt += await addImportToTrip(nt, data.import); }catch(e){}
+  }
+  ST.trips.push(nt);
+  ST.activeTripId = nt.id;
+  ST.updatedAt = now();
+  touchTrip(nt);
+  UI.recStyles = (nt.style || []).slice();
+  return { trip: nt, items: used, checklist: usedCk, costGuide: usedCg, files: fileCnt };
+}
 async function runFileExtract(id){
-  if(UI.extractBusy) return;
+  if(UI.extractBusy){ toast('다른 파일을 분석하고 있어요. 끝나면 다시 눌러 주세요.', 'info'); return; }
   var trip = getTrip(); if(!trip) return;
   var f = findFile(id); if(!f) return;
-  if(!activeEngine()){
-    toast('AI API 키를 먼저 등록해 주세요. 설정을 열어 드립니다.', 'warn');
-    openSettings();
+  var eng = activeEngine();
+  if(!eng){
+    var noKey = extractFailReason({ code:'NO_KEY' });
+    UI.extractStatus[id] = { state:'err', text:'⚠️ 추출 실패: ' + noKey, at: now() };
+    if(UI.view === 'files') renderView();
+    toast('일정 추출 실패: ' + noKey, 'warn');
+    if(typeof openSettings === 'function') openSettings();
     return;
   }
-  var text = await getFileText(id);
-  if(!text){ toast('이 파일에서 추출된 텍스트가 없습니다.', 'warn'); return; }
   UI.extractBusy = id;
+  UI.extractStatus[id] = null;
+  UI.extractProgress = { id:id, engine:eng, model:activeModel(eng), phase:'문서 준비 중…', startedAt:Date.now() };
+  if(MODAL && MODAL.kind === 'filePreview') closeModal();
   if(UI.view === 'files') renderView();
-  if(MODAL && MODAL.kind === 'filePreview'){ closeModal(); }
-  toast('AI가 문서에서 일정을 뽑고 있습니다… (최대 45초)', 'info');
+  var tick = setInterval(function(){ try{ paintExtractProgress(id); }catch(e){} }, 500);
   try{
-    var r = await extractScheduleFromText(text, { trip: trip, fileName: f.name });
-    UI.extractBusy = null;
-    if(UI.view === 'files') renderView();
-    UI.view = 'files';
-    openModal('extractPreview', { items: r.items, fileName: f.name, fileId: f.id, meta: r.meta, checklist: r.checklist, costGuide: r.costGuide, engine: r.engine, model: r.model });
+    var text = await getFileText(id);
+    if(!text || !String(text).trim()) throw Object.assign(new Error('NO_TEXT'), { code:'NO_TEXT' });
+    UI.extractProgress.phase = 'AI 분석 중…';
+    UI.extractProgress.startedAt = Date.now();
+    try{ paintExtractProgress(id); }catch(e){}
+    toast('AI가 문서에서 일정을 뽑고 있습니다… (최대 ' + Math.round(AI_LONG_TOTAL_TIMEOUT / 1000) + '초)', 'info');
+    var r = await extractScheduleFromText(text, {
+      trip: trip, fileName: f.name, deadlineMs: AI_LONG_TOTAL_TIMEOUT,
+      onAttempt: function(info){
+        if(!UI.extractProgress || UI.extractProgress.id !== id) return;
+        UI.extractProgress.phase = 'AI 분석 중…';
+        if(info && info.engine) UI.extractProgress.engine = info.engine;
+        if(info && info.model) UI.extractProgress.model = info.model;
+        try{ paintExtractProgress(id); }catch(e){}
+      }
+    });
+    var res = await createTripFromExtract({ meta:r.meta, items:r.items, checklist:r.checklist, costGuide:r.costGuide, fileId:f.id });
+    UI.extractStatus[id] = { state:'ok', text:'✅ 추출 성공 · 새 여행 생성됨 — ' + res.trip.name + ' (일정 ' + res.items + '개)', at: now() };
+    UI.notice = { cls:'ok', html: extractNoticeHtml(res, f.name), at: now() };
+    UI.view = 'plan'; UI.dayFilter = 'all';
+    if(typeof saveUi === 'function') saveUi();
+    if(typeof closeModal === 'function') closeModal();
+    renderAll();
+    try{ window.scrollTo({ top:0, behavior:'auto' }); }catch(e){ window.scrollTo(0, 0); }
+    toast('✅ \'' + res.trip.name + '\' 새 여행이 만들어졌습니다 (일정 ' + res.items + '개)', 'ok');
   }catch(e){
+    var reason = extractFailReason(e);
+    UI.extractStatus[id] = { state:'err', text:'⚠️ 추출 실패: ' + reason, at: now() };
+    UI.view = 'files';
+    if(typeof saveUi === 'function') saveUi();
+    toast('일정 추출 실패: ' + reason, 'err');
+  }finally{
+    /* 어떤 예외·취소·모달 상태에서도 진행 표시는 반드시 해제하고 화면을 다시 그립니다 */
+    clearInterval(tick);
     UI.extractBusy = null;
-    if(UI.view === 'files') renderView();
-    if(e.code === 'JSON_PARSE' || e.code === 'EMPTY_RESULT') toast('문서에서 일정 항목을 찾지 못했습니다. 다른 파일이나 직접 입력을 이용해 주세요.', 'err');
-    else toast(errText(e), 'err');
+    UI.extractProgress = null;
+    try{ renderAll(); }catch(e){ try{ renderView(); }catch(e2){} }
   }
 }
 function modalExtractPreview(){
@@ -1189,49 +1371,22 @@ async function applyExtractNewTrip(){
   d._busy = true;
   try{
     var meta = readExtractNewMeta(d.meta || normTripMeta({}, trip), trip);
-    var cur = meta.currency || trip.currency || 'KRW';
-    var ex = d.extra || {};
-    /* 새 여행 생성 (buildTrip + normTrip) */
-    var nt = normTrip(buildTrip({
-      name: meta.title, destination: meta.destination, country: meta.country,
-      people: meta.people, startDate: meta.start_date, endDate: meta.end_date,
-      dateMode: 'fixed', currency: cur, memo: ex.memo || '', customStyle: ex.customStyle || '',
-      rate: ex.rate || RATES[cur] || 1
-    }));
-    if(!nt) throw new Error('새 여행을 만들지 못했습니다.');
-    /* 추출된 일정(선택 항목) — 식당 메뉴 포함 */
-    picked.forEach(function(it){
-      var copy = JSON.parse(JSON.stringify(it));
-      copy.id = uid('it'); delete copy._sel;
-      if(!copy.cur) copy.cur = cur;
-      insertItemOrdered(nt, normItem(copy));
+    var res = await createTripFromExtract({
+      meta: meta, items: picked, checklist: d.checklist, costGuide: d.costGuide,
+      fileId: d.fileId, import: d.import, extra: d.extra
     });
-    /* 준비물(문서에 있으면) */
-    var pickedCk = (d.checklist || []).filter(function(c){ return c._sel; });
-    if(pickedCk.length) nt.checklist = pickedCk.map(function(c){ return normCheck({ id: uid('ck'), cat:c.cat, text:c.text, done:false }); });
-    /* 필수 비용(문서에 있으면) */
-    var pickedCg = (d.costGuide || []).filter(function(g){ return g._sel && g.amount > 0; });
-    applyCostGuideToTrip(nt, pickedCg, false);
-    /* 원본 자료도 새 여행 자료함으로 복사(원본·추출 텍스트 이어짐) */
-    var copied = null, imported = 0;
-    if(d.fileId && typeof copyFileToTrip === 'function'){
-      try{ copied = await copyFileToTrip(d.fileId, nt); }catch(e){ copied = null; }
-    }
-    /* 새 여행 만들기에서 올린 파일·붙여넣은 글도 자료함에 보관 */
-    if(d.import && typeof addImportToTrip === 'function'){
-      try{ imported = await addImportToTrip(nt, d.import); }catch(e){ imported = 0; }
-    }
-    /* 새 여행 추가·활성화 후 새 여행 보드로 전환 */
-    ST.trips.push(nt);
-    ST.activeTripId = nt.id;
-    touchTrip(nt);
     d._busy = false;
     d.prev = null;
     closeModal();
     UI.view = 'plan'; UI.dayFilter = 'all';
+    if(typeof saveUi === 'function') saveUi();
+    UI.notice = { cls:'ok', html: extractNoticeHtml(res, '') };
     renderAll();
-    var fileCnt = imported + (copied ? 1 : 0);
-    toast('새 여행 "' + nt.name + '"을 만들었습니다 · 일정 ' + picked.length + '개' + (pickedCk.length ? ' · 준비물 ' + pickedCk.length + '개' : '') + (pickedCg.length ? ' · 비용 ' + pickedCg.length + '개' : '') + (fileCnt ? ' · 자료 ' + fileCnt + '개' : ''), 'ok');
+    var extraBits = [];
+    if(res.checklist) extraBits.push(' · 준비물 ' + res.checklist + '개');
+    if(res.costGuide) extraBits.push(' · 비용 ' + res.costGuide + '개');
+    if(res.files) extraBits.push(' · 자료 ' + res.files + '개');
+    toast('✅ \'' + res.trip.name + '\' 새 여행이 만들어졌습니다 (일정 ' + res.items + '개)' + extraBits.join(''), 'ok');
   }catch(e){
     d._busy = false;
     toast('새 여행을 만들지 못했습니다. ' + (e && e.message || ''), 'err');
@@ -1342,7 +1497,7 @@ async function runTripFormImport(){
   var srcLabel = srcParts.join(' + ') || '올린 일정';
   var prevForm = { kind:'tripForm', data: MODAL.data };
   if(!activeEngine()){ await createDraftTripFromImport(ctx, imp); return; }
-  imp.busy = true; imp.busyMsg = 'AI가 올린 일정을 정리하고 있어요… (최대 45초)'; imp.status = null;
+  imp.busy = true; imp.busyMsg = 'AI가 올린 일정을 정리하고 있어요… (최대 60초)'; imp.status = null;
   updateTripImportDom();
   try{
     var r = await extractScheduleFromText(combined, { trip: {}, fileName: srcLabel });

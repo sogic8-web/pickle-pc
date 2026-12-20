@@ -99,6 +99,7 @@ function onClick(e){
   var ds = el.dataset || {};
   switch(act){
     case 'nav': saveUi(); goView(ds.view); syncStickyTop(); break;
+    case 'notice-close': UI.notice = null; renderView(); break;
     case 'modal-close': closeModal(); break;
     case 'open-settings': openSettings(); break;
     case 'confirm-ok': {
