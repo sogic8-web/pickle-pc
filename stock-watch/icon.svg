@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#182234"/>
+      <stop offset="1" stop-color="#0b0e14"/>
+    </linearGradient>
+    <linearGradient id="up" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff6b78"/>
+      <stop offset="1" stop-color="#f04452"/>
+    </linearGradient>
+    <linearGradient id="dn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#60a5fa"/>
+      <stop offset="1" stop-color="#3b82f6"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="52" y="52" width="408" height="408" rx="84" fill="none" stroke="#2b364b" stroke-width="6"/>
+  <g stroke-linecap="round">
+    <line x1="140" y1="150" x2="140" y2="340" stroke="url(#up)" stroke-width="14"/>
+    <rect x="116" y="190" width="48" height="104" rx="8" fill="url(#up)"/>
+    <line x1="256" y1="110" x2="256" y2="290" stroke="url(#dn)" stroke-width="14"/>
+    <rect x="232" y="140" width="48" height="112" rx="8" fill="url(#dn)"/>
+    <line x1="372" y1="190" x2="372" y2="400" stroke="url(#up)" stroke-width="14"/>
+    <rect x="348" y="230" width="48" height="128" rx="8" fill="url(#up)"/>
+  </g>
+  <polyline points="86,352 168,300 250,330 332,236 426,150" fill="none" stroke="#f5b942" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="426" cy="150" r="16" fill="#ffd45a"/>
+</svg>

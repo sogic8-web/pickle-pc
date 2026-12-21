@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="증권통 스타일 실시간 관심종목 관리 — 페이지별 관심목록, 호가 10단계, 일별 시세·투자자, 일봉 차트, 체결, 매수·매도 손익 기록">
+<title>관심종목 매매관리 · 실시간 시세</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../hub/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="관심종목">
+<style>
+:root{
+  --bg:#0b0e14; --bg2:#131722; --panel:#151b27; --panel2:#1a2231; --line:#1e2637; --line2:#2b364b;
+  --text:#eef2f8; --muted:#8b95a7; --muted2:#677389;
+  --up:#f04452; --down:#3b82f6; --flat:#cfd6e3;
+  --gold:#f5b942; --gold2:#ffd45a;
+  --ask:#3b82f6; --bid:#f04452;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+html{background:#05070b}
+body{
+  background:#05070b; color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:14px; line-height:1.4; letter-spacing:-.01em;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+button{font-family:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit}
+input,select{font-family:inherit}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+input[type=date]{color-scheme:dark}
+[hidden]{display:none !important}
+.up{color:var(--up) !important}
+.down{color:var(--down) !important}
+.flat{color:var(--flat) !important}
+.muted{color:var(--muted) !important}
+.dim{color:var(--muted2);font-weight:500}
+.mono{font-variant-numeric:tabular-nums}
+svg{display:block}
+.ibtn svg,.btn-sm svg,.btn-ghost svg,.btn-add svg,.btn-primary svg,.back-btn svg,.list-title svg,.lm-check svg,.tl-del svg,.sort-row svg,.sync-mini svg{width:19px;height:19px}
+.btn-mini svg{width:14px;height:14px}
+.sp{flex:1 1 auto}
+
+/* ---------------- 앱 프레임 ---------------- */
+.app{position:relative;max-width:860px;margin:0 auto;min-height:100vh;min-height:100dvh;background:linear-gradient(180deg,#0d1119 0,#0b0e14 240px);}
+@media (min-width:900px){
+  .app{box-shadow:0 0 0 1px #171d2a,0 30px 90px rgba(0,0,0,.55);}
+}
+.screen{min-height:100vh;min-height:100dvh}
+
+/* ---------------- 상단 바 ---------------- */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  padding:calc(8px + env(safe-area-inset-top)) 10px 8px 12px;
+  background:rgba(11,14,20,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.top-row{display:flex;align-items:center;gap:2px;min-height:38px}
+.top-row2{display:flex;align-items:center;gap:6px;margin-top:7px;min-height:26px;font-size:11px}
+.list-title{display:flex;align-items:center;gap:2px;font-size:19px;font-weight:800;letter-spacing:-.02em;color:#f6f8fc;padding:4px 4px 4px 2px;border-radius:8px;min-width:0;text-align:left}
+.list-title:hover{background:#151b27}
+.list-title span#listTitleText{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 190px)}
+.list-title .cnt{color:var(--muted);font-weight:600;font-size:16px}
+.list-title svg{width:20px;height:20px;color:var(--muted);flex:0 0 auto}
+.top-sp{display:flex;align-items:center;gap:1px;margin-left:auto;flex:0 0 auto}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;color:#c9d2e2;transition:background .12s,color .12s,transform .08s}
+.ibtn:hover{background:#182031;color:#fff}
+.ibtn:active{transform:scale(.94)}
+.ibtn.sm{width:30px;height:30px;border-radius:8px}
+.ibtn.sm svg{width:16px;height:16px}
+.ibtn.on{background:#243149;color:var(--gold2)}
+.ibtn.danger:hover{background:rgba(240,68,82,.15);color:#ff6b78}
+.ibtn .txt{font-size:12.5px;font-weight:800;color:var(--gold2);padding:0 4px}
+.ibtn:disabled{opacity:.3;pointer-events:none}
+
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 8px;border:1px solid var(--line2);white-space:nowrap;letter-spacing:0}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;flex:0 0 auto}
+.pill.live{color:#34d399;border-color:rgba(52,211,153,.36);background:rgba(52,211,153,.09)}
+.pill.live .dot{animation:pulse 1.8s ease-in-out infinite}
+.pill.sample{color:#fbbf24;border-color:rgba(251,191,36,.34);background:rgba(251,191,36,.08)}
+.pill.err{color:#f87171;border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.1)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.chips{display:flex;gap:3px;background:#111725;border:1px solid #1d2638;border-radius:8px;padding:2px}
+.chips button{padding:3px 7px;border-radius:6px;font-size:10.5px;font-weight:700;color:#8793a8;white-space:nowrap}
+.chips button.on{background:#28354e;color:#fff;box-shadow:0 0 0 1px #3a4c6e inset}
+.last-upd{font-size:10.5px;color:var(--muted2);white-space:nowrap;font-variant-numeric:tabular-nums;flex:0 0 auto;text-align:right;letter-spacing:0}
+.sync-mini{display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:700;white-space:nowrap}
+.sync-mini svg{width:14px;height:14px}
+.sync-mini.ok{color:#34d399}.sync-mini.wait{color:#fbbf24}.sync-mini.err{color:#f87171}
+.edit-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;font-size:12px;font-weight:600;color:#ffe2a3;background:rgba(245,185,66,.1);border-bottom:1px solid rgba(245,185,66,.25)}
+.edit-banner button{padding:4px 10px;border-radius:8px;background:#3a3016;border:1px solid #6b5620;color:#ffe2a3;font-size:12px;font-weight:800}
+
+/* ---------------- 관심종목 목록 ---------------- */
+.rows{padding:0 0 128px}
+.row{padding:11px 12px 9px;border-bottom:1px solid #19202f;cursor:pointer;transition:background .1s;outline:none}
+.row:hover{background:#10151f}
+.row:active{background:#151c2b}
+.row:focus-visible{box-shadow:0 0 0 2px #3b82f6 inset}
+.row.editing{cursor:default;background:#0f141e}
+.row-top{display:grid;grid-template-columns:minmax(0,1fr) 74px 122px;align-items:center;column-gap:8px}
+.rname{display:flex;align-items:center;min-width:0;gap:5px}
+.nm{font-size:16px;font-weight:800;color:#f5f8fd;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk{font-size:9px;font-weight:800;padding:1.5px 4px;border-radius:4px;letter-spacing:.01em;flex:0 0 auto;line-height:1.25}
+.mk.kospi{color:#7db4ff;background:rgba(59,130,246,.13);border:1px solid rgba(59,130,246,.28)}
+.mk.kosdaq{color:#c4a6ff;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.3)}
+.rbar{height:22px;position:relative}
+.bar-track{position:absolute;left:0;right:0;top:6px;bottom:6px;background:#242d3f;border-radius:3px}
+.bar-fill{position:absolute;top:0;bottom:0;border-radius:2px;min-width:2px}
+.bar-fill.up{background:#f04452}
+.bar-fill.down{background:#3b82f6}
+.bar-fill.flat{background:#9aa6ba}
+.bar-cur{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#eef2f8;border-radius:1px;box-shadow:0 0 4px rgba(255,255,255,.45)}
+.rprice{text-align:right;font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
+.row-bot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:17px;margin-top:3px}
+.rhold{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0;overflow:hidden}
+.hqty{color:#d7deeb}
+.rsub{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto}
+.rvol{color:#c3ccdb}
+.row-actions{display:flex;gap:6px;margin-left:auto}
+.btn-sm{display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:8px;font-size:11.5px;font-weight:800;background:#1c2639;border:1px solid #2e3d58;color:#d6e0f0}
+.btn-sm svg{width:14px;height:14px}
+.btn-sm.danger{color:#ff8a94;border-color:rgba(240,68,82,.4);background:rgba(240,68,82,.1)}
+.btn-sm:active{transform:scale(.96)}
+.empty{padding:64px 24px 40px;text-align:center;color:var(--muted)}
+.empty-ico{width:54px;height:54px;margin:0 auto 14px;border-radius:16px;background:#141b29;border:1px solid #232e43;display:flex;align-items:center;justify-content:center;color:#6f7d95}
+.empty-ico svg{width:26px;height:26px}
+.empty-t{font-size:16px;font-weight:800;color:#dfe6f2;margin-bottom:6px}
+.empty-s{font-size:12.5px;color:var(--muted);margin-bottom:18px}
+.btn-primary{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:13px 14px;border-radius:12px;border:0;font-size:15px;font-weight:800;color:#12151c;background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 6px 18px rgba(245,185,66,.18);transition:transform .08s,filter .12s}
+.btn-primary:hover{filter:brightness(1.05)}
+.btn-primary:active{transform:scale(.985)}
+.btn-primary:disabled{opacity:.4;pointer-events:none}
+.btn-primary.narrow{width:auto;padding:11px 22px;margin:0 auto}
+.btn-primary.sell{background:linear-gradient(180deg,#5b96ff,#3b82f6);color:#fff;box-shadow:0 6px 18px rgba(59,130,246,.2)}
+.btn-primary.danger{background:linear-gradient(180deg,#ff6b78,#f04452);color:#fff;box-shadow:0 6px 18px rgba(240,68,82,.2)}
+.btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:9px 12px;border-radius:10px;background:#1a2233;border:1px solid #2b3851;color:#d6ddeb;font-size:12.5px;font-weight:700;transition:background .12s}
+.btn-ghost:hover{background:#212c42}
+.btn-ghost svg{width:15px;height:15px}
+.btn-ghost.danger{color:#ff8a94;border-color:rgba(240,68,82,.4);background:rgba(240,68,82,.08)}
+.btn-ghost.wide{display:flex;width:calc(100% - 24px);margin:14px 12px 0}
+.btn-mini{display:inline-flex;align-items:center;justify-content:center;padding:5px 9px;border-radius:8px;font-size:11px;font-weight:800;background:#202b40;border:1px solid #31415d;color:#cfe0ff;white-space:nowrap}
+.btn-mini.primary{background:#2c4a7d;border-color:#3f66a8;color:#fff}
+.btn-mini:disabled{opacity:.4;pointer-events:none}
+
+/* ---------------- 하단 합계 바 ---------------- */
+.sumbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(100%,860px);z-index:30;background:rgba(13,17,25,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid #273149;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+body.detail .sumbar{display:none}
+.sum-inner{display:grid;grid-template-columns:54px 1fr;gap:8px;align-items:stretch;background:#131a27;border:1px solid #232d43;border-radius:13px;padding:8px 10px}
+.sum-tag{display:flex;align-items:center;justify-content:center;border:1px solid #3b4760;border-radius:9px;font-size:12.5px;font-weight:800;color:#dbe3f1;background:#161e2e;line-height:1.1;text-align:center}
+.sum-lines{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}
+.sum-line{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1.15fr);gap:6px;align-items:baseline}
+.sl-label{font-size:11.5px;font-weight:700;color:#8d99ad}
+.sl-num{font-size:15px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl-num2{font-size:14px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;color:#dfe6f2;white-space:nowrap}
+.sum-line.r1 .sl-num{font-size:16px}
+.sum-foot{display:flex;justify-content:space-between;align-items:center;padding:5px 4px 0;font-size:10.5px;color:var(--muted2)}
+
+/* ---------------- 종목 상세 상단 ---------------- */
+.detail-top{gap:0}
+.back-btn{display:inline-flex;align-items:center;gap:0;font-size:13.5px;font-weight:700;color:#c7d0e0;padding:6px 6px 6px 0;margin-right:2px;white-space:nowrap}
+.back-btn svg{width:20px;height:20px}
+.back-btn:hover{color:#fff}
+.stock-switch{display:inline-flex;align-items:center;gap:1px;font-size:18px;font-weight:800;letter-spacing:-.02em;color:#f6f8fc;padding:4px 4px;border-radius:8px;min-width:0}
+.stock-switch:hover{background:#151b27}
+.stock-switch span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 245px)}
+.stock-switch svg{width:19px;height:19px;color:var(--muted);flex:0 0 auto}
+#btnFav.on{color:var(--gold2)}
+.quote-head{padding:12px 14px 10px;display:flex;flex-direction:column;gap:8px}
+.qh-loading{display:flex;align-items:center;gap:10px;height:96px;color:var(--muted);font-weight:700}
+.spinner,.spin{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid #2a3852;border-top-color:#7fb0ff;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.qh-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.qh-tags{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#c6cfdf;background:#1b2233;border:1px solid #2a3549;border-radius:6px;padding:3px 7px;white-space:nowrap;letter-spacing:0}
+.tag.state i{width:6px;height:6px;border-radius:50%;background:#7c8aa0;display:inline-block}
+.tag.state.open i{background:#34d399;box-shadow:0 0 6px #34d399}
+.tag.state.open{color:#8ef0c4;border-color:rgba(52,211,153,.35)}
+.tag.state.pre i,.tag.state.after i{background:#fbbf24}
+.qh-spark{width:124px;height:44px;flex:0 0 auto}
+.spark{width:124px;height:44px;overflow:visible}
+.qh-mid{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.qh-price{font-size:32px;font-weight:800;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums}
+.qh-chg{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums}
+.qh-right{text-align:right;font-size:12px;color:#98a4b8;line-height:1.6;white-space:nowrap}
+.qh-right strong{color:#eef2f8;font-weight:800;font-variant-numeric:tabular-nums;margin-left:2px}
+.qh-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#111621;border:1px solid #1e2637;border-radius:10px;padding:7px 8px}
+.qh-stats div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.qh-stats span{font-size:10px;color:var(--muted2);font-weight:600}
+.qh-stats b{font-size:12px;font-weight:700;color:#dfe6f2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qh-stats b.hi{color:var(--up)}
+.qh-stats b.lo{color:var(--down)}
+
+/* ---------------- 상세 탭 ---------------- */
+.tabs{display:flex;position:sticky;top:0;z-index:15;background:rgba(11,14,20,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid #171e2c;border-bottom:1px solid #1c2434}
+.tab{flex:1 1 0;padding:11px 2px 10px;font-size:13.5px;font-weight:800;color:#8793a8;position:relative;letter-spacing:0;transition:color .12s}
+.tab.on{color:#ff5d6a}
+.tab.on::after{content:"";position:absolute;left:22%;right:22%;bottom:0;height:2.5px;border-radius:2px;background:#ff5d6a}
+.detail-body{padding-bottom:48px;min-height:60vh}
+.loading{padding:44px 18px;text-align:center;color:var(--muted);font-size:13px;line-height:1.7}
+.loading .spin{margin-top:10px}
+.loading .btn-ghost{margin-top:12px}
+
+/* ---------------- 호가 탭 ---------------- */
+.ob-wrap{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);border-bottom:1px solid #1c2434}
+.ob-main{padding:6px 0 4px;border-right:1px solid #1c2434;min-width:0}
+.ob-row{display:grid;align-items:center;height:22px;font-size:12px;padding:0 5px;column-gap:4px}
+.ob-row.ask{grid-template-columns:60px minmax(0,1fr) 44px}
+.ob-row.bid{grid-template-columns:minmax(0,1fr) 44px 60px}
+.ob-qty{position:relative;height:18px;border-radius:3px;overflow:hidden;display:flex;align-items:center;justify-content:flex-end;padding-right:4px;font-size:10.5px;font-weight:700;color:#eaf1ff;font-variant-numeric:tabular-nums;background:#101622}
+.ob-qty i{position:absolute;top:0;bottom:0;right:0;border-radius:3px}
+.ob-row.ask .ob-qty i{background:linear-gradient(90deg,rgba(37,99,235,.45),rgba(59,130,246,.82));left:0;right:auto;width:0}
+.ob-row.ask .ob-qty i{right:auto}
+.ob-row.bid .ob-qty i{background:linear-gradient(90deg,rgba(240,68,82,.82),rgba(224,60,76,.45))}
+.ob-qty span{position:relative;z-index:1}
+.ob-pr{text-align:right;font-weight:800;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ob-pct{text-align:right;font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;opacity:.95;white-space:nowrap}
+.ob-cur{margin:3px 5px;height:30px;border:1px solid #9aa7bb;border-radius:5px;background:#141c2b;display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 0 0 1px rgba(255,255,255,.06) inset}
+.ob-cur .cur-pct{font-size:11px;font-weight:700;opacity:.95}
+.ob-right{padding:8px 8px 6px 9px;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ob-kv{display:flex;align-items:baseline;justify-content:space-between;gap:4px;font-size:11.5px;line-height:1.65}
+.ob-kv span{color:#7f8ca1;font-size:10.5px;font-weight:600;white-space:nowrap}
+.ob-kv b{font-weight:800;font-variant-numeric:tabular-nums;color:#e9eef6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-tickhead{margin-top:5px;padding-top:6px;border-top:1px solid #1c2434;display:flex;justify-content:space-between;font-size:10px;color:#6d7a90;font-weight:600}
+.ob-tick{display:flex;justify-content:space-between;font-size:11px;line-height:1.7;font-weight:700;font-variant-numeric:tabular-nums}
+.ob-tick .vk{color:#c8d1e0}
+.ob-tick.empty{color:var(--muted2);font-weight:500}
+.ob-sum{padding:8px 12px 12px}
+.ob-sum-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;font-weight:600;color:#c1cbdb;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.ob-sum-top b{font-weight:800;color:#eef2f8}
+.ob-sum-top .mid{font-weight:800;font-size:12px}
+.ob-ratio{display:flex;height:22px;border-radius:6px;overflow:hidden;font-size:11px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.ob-ratio .ask{background:linear-gradient(90deg,#1d4ed8,#3b82f6);display:flex;align-items:center;padding-left:7px;min-width:26px}
+.ob-ratio .bid{background:linear-gradient(90deg,#e03c4c,#f04452);display:flex;align-items:center;justify-content:flex-end;padding-right:7px;min-width:26px}
+
+/* ---------------- 일별·투자자 탭 ---------------- */
+.subtabs{display:flex;gap:6px;padding:10px 12px 8px}
+.subtabs button{padding:6px 15px;border-radius:999px;font-size:12.5px;font-weight:800;color:#93a0b4;background:#151c29;border:1px solid #222c3e;letter-spacing:0}
+.subtabs button.on{color:#fff;background:#2a3750;border-color:#3e5072}
+.tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px;font-variant-numeric:tabular-nums}
+.tbl th{font-weight:600;font-size:10.5px;color:#7e8a9e;padding:8px 4px;border-bottom:1px solid #232c3d;border-top:1px solid #1a2130;background:#0f1420;text-align:right;white-space:nowrap}
+.tbl td{padding:9px 4px;border-bottom:1px solid #171e2c;text-align:right;white-space:nowrap;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.tbl th:first-child,.tbl td:first-child{text-align:left;padding-left:13px;color:#aab5c8}
+.tbl th:last-child,.tbl td:last-child{padding-right:12px}
+.tbl td.vol{color:#c6cfde;font-weight:600}
+.inv-tbl td{font-size:11px}
+.tbl-note{padding:10px 13px 18px;font-size:10.5px;color:var(--muted2);line-height:1.5}
+
+/* ---------------- 차트 탭 ---------------- */
+.chart-ctl{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px 6px}
+.ranges{display:flex;gap:4px}
+.ranges button{padding:5px 11px;border-radius:8px;font-size:12px;font-weight:800;background:#151c29;border:1px solid #222c3e;color:#93a0b4}
+.ranges button.on{background:#2a3750;color:#fff;border-color:#3e5072}
+.chart-ret{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.ma-legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0 13px 6px;font-size:10.5px;color:#93a0b4;font-variant-numeric:tabular-nums;font-weight:600}
+.ma-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ma-legend i{display:inline-block;width:9px;height:2.5px;border-radius:2px}
+.chart-box{padding:0 4px}
+.chart-svg{display:block;max-width:100%;height:auto}
+.chart-foot{padding:8px 13px 16px;font-size:10.5px;color:var(--muted2);line-height:1.5}
+
+/* ---------------- 체결 탭 ---------------- */
+.tick-top{padding:10px 13px 8px;font-size:12px;color:#a7b2c5;font-weight:600}
+.tk-head,.tk-row{display:grid;grid-template-columns:1.15fr 1.05fr .95fr 1fr;gap:4px;align-items:center;padding:8px 13px;text-align:right;font-variant-numeric:tabular-nums}
+.tk-head{font-size:10.5px;color:#7e8a9e;font-weight:600;background:#0f1420;border-top:1px solid #1a2130;border-bottom:1px solid #232c3d;position:sticky;top:44px;z-index:5}
+.tk-head span:first-child,.tk-row span:first-child{text-align:left}
+.tk-row{font-size:12px;font-weight:700;border-bottom:1px solid #171e2c}
+.tk-t{color:#a7b2c5;font-weight:600}
+.tk-str{font-weight:800}
+
+/* ---------------- 매매 탭 ---------------- */
+.trade-tabs{display:flex;gap:3px;margin:10px 12px 0;padding:3px;background:#101623;border:1px solid #1d2637;border-radius:11px;overflow-x:auto}
+.trade-tabs button{flex:1 0 auto;padding:8px 6px;border-radius:8px;font-size:12.5px;font-weight:800;color:#8d99ad;white-space:nowrap;letter-spacing:0}
+.trade-tabs button.on{background:#2a3750;color:#fff;box-shadow:0 0 0 1px #3c4e70 inset}
+.trade-head{margin:10px 12px;background:#151c29;border:1px solid #212b3e;border-radius:13px;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.th-col{display:flex;flex-direction:column;gap:1px;min-width:0}
+.th-col span{font-size:10.5px;color:var(--muted2);font-weight:600}
+.th-col b{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th-col b small{font-size:12px;font-weight:700;color:var(--muted)}
+.th-col.right{text-align:right;flex:0 0 auto}
+.th-col.right b{font-size:17px;font-variant-numeric:tabular-nums}
+.trade-sec-title{padding:10px 15px 5px;font-size:12px;font-weight:800;color:#8d99ad}
+.trade-card{margin:0 12px 8px;background:#151c29;border:1px solid #212b3e;border-radius:13px;padding:2px 14px}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;border-bottom:1px solid #1b2333}
+.frow:last-child{border-bottom:0}
+.frow label{font-size:13px;color:#a9b4c7;font-weight:700;flex:0 0 auto}
+.frow input{flex:1 1 auto;min-width:0;width:40px;background:transparent;border:0;outline:0;color:#f3f6fb;font-size:15px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;padding:9px 0;caret-color:var(--gold2)}
+.frow input::placeholder{color:#556176;font-weight:600}
+.frow input:focus{color:#ffe9b0}
+.frow input:disabled{opacity:.45}
+.frow input[type=date]{font-size:13.5px;font-weight:700;color:#dfe6f2}
+.frow .unit{color:#8793a8;font-size:11.5px;font-weight:700;flex:0 0 auto}
+.ro-val{font-size:15px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;color:#eef2f8;white-space:nowrap}
+.fhint{padding:4px 15px 10px;font-size:12px;color:#8d99ad;line-height:1.55;min-height:22px}
+.fhint b{color:#e8eef8;font-weight:800}
+.fhint.err{color:#ff8a94}
+.fhint b.up{color:var(--up)} .fhint b.down{color:var(--down)}
+.mini-actions{padding:0 12px 8px}
+.trade-card + .fhint{margin-top:2px}
+.detail-body .btn-primary{width:calc(100% - 24px);margin:2px 12px 16px}
+.detail-body .btn-primary.narrow{width:auto}
+.empty-box{margin:34px 14px;padding:26px 16px;text-align:center;font-size:13.5px;font-weight:700;color:#aab6c9;background:#121825;border:1px dashed #26314a;border-radius:14px;line-height:1.7}
+.empty-box span{font-size:12px;font-weight:500;color:var(--muted2)}
+.empty-box.small{margin:6px 12px 10px;padding:14px 12px;font-size:12.5px}
+.tl-list{padding:0 12px}
+.tl-item{background:#151c29;border:1px solid #212b3e;border-radius:12px;padding:10px 12px;margin-bottom:7px}
+.tl-top{display:flex;align-items:center;gap:7px}
+.side{font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:5px;flex:0 0 auto}
+.side.buy{color:#ff8a94;background:rgba(240,68,82,.14);border:1px solid rgba(240,68,82,.32)}
+.side.sell{color:#7fb0ff;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.32)}
+.tl-date{font-size:11.5px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.tl-amt{margin-left:auto;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.tl-del{width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:#7f8ca1;flex:0 0 auto}
+.tl-del svg{width:14px;height:14px}
+.tl-del:hover{background:rgba(240,68,82,.15);color:#ff6b78}
+.tl-meta{padding-top:4px;font-size:11px;color:#8591a6;line-height:1.5;font-variant-numeric:tabular-nums}
+.real-total{margin:10px 12px;background:#151c29;border:1px solid #212b3e;border-radius:13px;padding:13px 14px;display:flex;align-items:baseline;gap:8px}
+.real-total span{font-size:12.5px;color:#8d99ad;font-weight:700}
+.real-total b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;margin-left:auto}
+.real-total small{font-size:11px;color:var(--muted2);font-weight:600}
+.real-list{padding:0 12px}
+.real-item{background:#151c29;border:1px solid #212b3e;border-radius:12px;padding:10px 12px;margin-bottom:7px}
+.rl-top{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.rl-date{font-size:11.5px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.rl-qty{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.rl-top b{margin-left:auto;font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.rl-top b small{font-size:11px;font-weight:700}
+.rl-meta{padding-top:4px;font-size:11px;color:#8591a6;line-height:1.5;font-variant-numeric:tabular-nums}
+
+/* ---------------- 바텀시트 · 대화상자 ---------------- */
+.backdrop{position:fixed;inset:0;z-index:60;background:rgba(3,5,10,.68);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.backdrop.center{align-items:center;z-index:80}
+.sheet{width:min(100%,540px);max-height:88vh;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;background:#111725;border:1px solid #232e43;border-bottom:0;border-radius:20px 20px 0 0;padding:12px 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -18px 50px rgba(0,0,0,.5);animation:sheetUp .2s ease-out}
+@keyframes sheetUp{from{transform:translateY(26px);opacity:.6}to{transform:translateY(0);opacity:1}}
+@media (min-width:900px){.backdrop{align-items:center}.sheet{border-radius:18px;border-bottom:1px solid #232e43;max-height:84vh}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 10px;position:sticky;top:-12px;background:#111725;padding:8px 0 6px;z-index:2}
+.sheet-head h3{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em}
+.sheet-head h3 small{font-size:12px;font-weight:600;margin-left:4px}
+.sheet-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #1d2637}
+.sheet-foot.sticky-foot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:#111725;padding:10px 0 calc(12px + env(safe-area-inset-bottom));margin-bottom:calc(-16px - env(safe-area-inset-bottom));z-index:3}
+.sheet-foot.sticky-foot .btn-primary{width:auto;flex:1 1 auto}
+.sync-line{font-size:11.5px;color:#8793a8;font-weight:600}
+.inp{width:100%;background:#0c111c;border:1px solid #283349;border-radius:10px;padding:11px 12px;color:#eef2f8;font-size:14px;outline:none;transition:border-color .12s,box-shadow .12s}
+.inp:focus{border-color:#4c6ea8;box-shadow:0 0 0 3px rgba(76,110,168,.18)}
+.inp::placeholder{color:#5a6679}
+.inp-row{display:flex;gap:6px;align-items:stretch}
+.inp-row .inp{flex:1 1 auto;min-width:0}
+
+.lm-list{display:flex;flex-direction:column;gap:6px}
+.lm-row{display:flex;align-items:center;gap:4px;padding:5px 6px 5px 4px;border:1px solid #222c40;border-radius:11px;background:#141b29}
+.lm-row.on{border-color:rgba(245,185,66,.55);background:#191f2c}
+.lm-row.editing{gap:6px;padding:6px}
+.lm-row.pick{width:100%;justify-content:space-between;padding:11px 12px;text-align:left;color:#dfe6f2}
+.lm-row.pick svg{width:17px;height:17px;color:var(--muted)}
+.lm-pick{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-width:0;padding:6px 6px;text-align:left;border-radius:8px}
+.lm-pick:hover{background:#1b2435}
+.lm-name{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lm-cnt{font-size:11.5px;color:var(--muted);font-weight:600;flex:0 0 auto}
+.lm-check{color:var(--gold2);flex:0 0 auto}
+.lm-check svg{width:17px;height:17px}
+.lm-inp{flex:1 1 auto;min-width:0;padding:9px 10px;font-size:14px}
+.lm-new{display:flex;gap:6px;margin-top:10px}
+.lm-new .inp{flex:1 1 auto;min-width:0}
+.lm-new .btn-ghost{flex:0 0 auto;white-space:nowrap}
+.move-target{font-size:14px;font-weight:800;padding:4px 4px 10px}
+.move-target small{font-size:11.5px;color:var(--muted);font-weight:600}
+.move-target .dim{font-size:11.5px;font-weight:600;margin-left:4px}
+
+.sort-list{display:flex;flex-direction:column;gap:6px}
+.sort-row{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;border-radius:11px;border:1px solid #222c40;background:#141b29;font-size:14px;font-weight:700;color:#cdd6e6;text-align:left}
+.sort-row.on{border-color:rgba(245,185,66,.55);color:#fff;background:#191f2c}
+.sort-row svg{width:17px;height:17px;color:var(--gold2)}
+
+.search-box{position:relative}
+.search-box .sq{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:#6e7c93;width:19px;height:19px}
+.search-box .sq svg{width:19px;height:19px}
+.search-box .inp{padding-left:38px;font-size:15px}
+.search-meta{padding:9px 3px 4px;font-size:11px;color:var(--muted2);font-weight:600}
+.sr-list{max-height:52vh;overflow-y:auto;overscroll-behavior:contain;margin:0 -2px}
+.sr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid #1a2232}
+.sr-name{font-size:14px;font-weight:800;color:#f0f4fa}
+.sr-sub{font-size:11px;color:var(--muted);margin-top:1px;font-variant-numeric:tabular-nums}
+.sr-code{background:#121b2c;border:1px solid #263653;border-radius:10px;padding:10px 10px;margin-bottom:4px}
+.btn-add{display:inline-flex;align-items:center;gap:3px;padding:7px 11px;border-radius:9px;background:#1e2d49;border:1px solid #334a70;color:#cfe0ff;font-size:12px;font-weight:800;white-space:nowrap;flex:0 0 auto}
+.btn-add svg{width:14px;height:14px}
+.btn-add:hover{background:#26395b}
+.btn-add:disabled{opacity:.55}
+.added{display:inline-flex;align-items:center;gap:2px;font-size:11px;font-weight:800;color:#6ee7b7;white-space:nowrap;flex:0 0 auto}
+.added svg{width:14px;height:14px}
+.sr-empty{padding:26px 10px;text-align:center;font-size:12.5px;color:var(--muted)}
+
+.set-sec{border:1px solid #222c40;border-radius:13px;padding:11px 12px 10px;margin-bottom:10px;background:#141a27}
+.set-sec h4{margin:0 0 6px;font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.set-sec h4 svg{width:17px;height:17px;color:var(--gold2)}
+.badge-mini{font-size:10px;font-weight:800;padding:2px 6px;border-radius:999px;border:1px solid var(--line2);margin-left:auto;letter-spacing:0}
+.badge-mini.live{color:#34d399;border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}
+.badge-mini.sample{color:#fbbf24;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.07)}
+.set-field{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.set-field label{font-size:11.5px;color:#8d99ad;font-weight:700}
+.set-field .inp{padding:10px 11px;font-size:13.5px}
+.seg{display:flex;border:1px solid #2a354b;border-radius:10px;overflow:hidden}
+.seg button{flex:1 1 0;padding:9px 6px;font-size:12.5px;font-weight:800;color:#93a0b4;background:#101622}
+.seg button.on{background:#2c3b58;color:#fff;box-shadow:0 0 0 1px #3e5378 inset}
+.set-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.set-actions .btn-ghost{flex:1 1 auto;padding:9px 8px;font-size:12px;white-space:nowrap}
+.res{font-size:11.5px;line-height:1.6;color:#93a0b4;min-height:18px;margin-top:7px;white-space:pre-wrap;font-weight:600}
+.res.ok{color:#5ee6b0}.res.err{color:#ff8792}
+.set-note{margin:8px 0 0;font-size:10.5px;color:var(--muted2);line-height:1.55}
+.kv-line{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;padding:7px 2px;color:#93a0b4}
+.kv-line b{color:#cfd8e8;font-weight:700;text-align:right}
+.danger-sec .btn-ghost{width:100%}
+
+.confirm{width:min(90%,340px);background:#151c2a;border:1px solid #2b3750;border-radius:17px;padding:19px 16px 14px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.confirm h4{margin:0 0 8px;font-size:16px;font-weight:800}
+.confirm p{margin:0 0 16px;font-size:13px;color:#a9b4c7;line-height:1.6}
+.confirm-btns{display:flex;gap:8px}
+.confirm-btns button{flex:1 1 0;padding:11px 8px;font-size:13.5px}
+.toast{position:fixed;left:50%;bottom:118px;transform:translateX(-50%) translateY(10px);background:rgba(24,31,46,.97);border:1px solid #374662;color:#f1f5fb;padding:10px 15px;border-radius:12px;font-size:12.5px;font-weight:700;z-index:95;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:90vw;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+body.detail .toast{bottom:32px}
+body.sheet-open .toast{bottom:auto;top:18px}
+
+/* ---------------- 작은 화면 보정 ---------------- */
+@media (max-width:480px){
+  /* 동기화 표시는 좁은 화면에서 구름 아이콘만 남긴다 — 상단 2행이 넘치지 않게 */
+  .sync-mini span{display:none}
+  .sync-mini{padding:0 1px}
+  .last-upd{min-width:44px;font-size:10px}
+  .chips button{padding:3px 6px}
+  .top-row2{gap:5px}
+}
+@media (max-width:359px){
+  .row-top{grid-template-columns:minmax(0,1fr) 66px 110px;column-gap:7px}
+  .nm{font-size:15px}
+  .rprice{font-size:16px}
+  .qh-price{font-size:28px}
+  .qh-spark,.spark{width:104px}
+  .sum-inner{grid-template-columns:48px 1fr}
+}
+@media (min-width:640px){
+  .row{padding:13px 18px 11px}
+  .row-top{grid-template-columns:minmax(0,1fr) 110px 150px}
+  .nm{font-size:18px}
+  .rprice{font-size:20px}
+  .rbar{height:24px}
+  .topbar{padding-left:18px;padding-right:16px}
+  .quote-head{padding:14px 18px 12px}
+  .qh-price{font-size:36px}
+  .qh-spark,.spark{width:150px;height:52px}
+  .qh-spark{width:150px;height:52px}
+  .ob-row{height:24px;font-size:13px}
+  .ob-row.ask{grid-template-columns:76px minmax(0,1fr) 52px}
+  .ob-row.bid{grid-template-columns:minmax(0,1fr) 52px 76px}
+  .ob-pr{font-size:13.5px}
+  .ob-qty{height:20px;font-size:11.5px}
+  .ob-cur{height:34px;font-size:18px}
+  .ob-right{padding:10px 14px 8px 16px}
+  .ob-kv{font-size:12.5px}
+  .ob-tick{font-size:12px}
+  .tbl{font-size:13px}
+  .tbl td{padding:10px 6px}
+  .tbl th{font-size:11.5px}
+  .tk-row,.tk-head{font-size:13px;padding:9px 20px}
+  .tabs{position:sticky;top:0}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ================= 화면 1 — 관심종목 목록 ================= -->
+  <section class="screen list-screen" id="screenList" aria-label="관심종목 목록">
+    <header class="topbar" id="listTop">
+      <div class="top-row">
+        <button class="list-title" id="btnListTitle" data-act="open-list-menu" aria-haspopup="dialog" aria-label="관심목록 관리">
+          <span id="listTitleText">관심목록1 (0)</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="top-sp">
+          <button class="ibtn" data-act="open-search" title="종목 검색·추가" aria-label="종목 검색·추가">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></svg>
+          </button>
+          <button class="ibtn" data-act="open-sort" title="정렬" aria-label="정렬">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M7 12h10"/><path d="M10 17h4"/></svg>
+          </button>
+          <button class="ibtn" id="btnEdit" data-act="toggle-edit" title="편집" aria-label="편집">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.4-1 10.2-10.2a2.1 2.1 0 0 0-3-3L5.4 16 4 20Z"/><path d="m14 7.4 2.6 2.6"/></svg>
+          </button>
+          <button class="ibtn" data-act="open-settings" title="연결·동기화 설정" aria-label="설정">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="top-row2">
+        <span id="badgeSource" class="pill sample"><i class="dot"></i>샘플 시세</span>
+        <div class="chips" id="refreshChips" role="group" aria-label="자동 갱신 주기">
+          <button data-act="set-sec" data-sec="5" class="on">5초</button>
+          <button data-act="set-sec" data-sec="10">10초</button>
+          <button data-act="set-sec" data-sec="30">30초</button>
+          <button data-act="set-sec" data-sec="0">수동</button>
+        </div>
+        <span class="sp"></span>
+        <span id="syncMini" class="sync-mini" hidden></span>
+        <button class="ibtn sm" data-act="refresh-now" title="지금 새로고침" aria-label="지금 새로고침">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4.5V10h-5.5"/></svg>
+        </button>
+        <span id="lastUpdate" class="last-upd" title="마지막 갱신">--:--</span>
+      </div>
+    </header>
+    <div id="editBanner" class="edit-banner" hidden>
+      <span>편집 모드 — 종목을 다른 목록으로 옮기거나 삭제할 수 있습니다</span>
+      <button data-act="edit-done">완료</button>
+    </div>
+    <main id="listRows" class="rows" aria-live="polite"></main>
+    <footer class="sumbar" id="sumBar" aria-label="수익·합계">
+      <div class="sum-inner">
+        <div class="sum-tag" id="sumTag">통합</div>
+        <div class="sum-lines">
+          <div class="sum-line r1">
+            <span class="sl-label">수익</span>
+            <span class="sl-num muted" id="sumRetPct">0.00 %</span>
+            <span class="sl-num muted" id="sumPnl">0원</span>
+          </div>
+          <div class="sum-line">
+            <span class="sl-label">합계</span>
+            <span class="sl-num2" id="sumBuy">0원</span>
+            <span class="sl-num2" id="sumEval">0원</span>
+          </div>
+        </div>
+      </div>
+      <div class="sum-foot"><span>현재 관심목록의 보유종목 기준 · <span id="sumScope">보유 없음</span></span><span>단위: 원</span></div>
+    </footer>
+  </section>
+
+  <!-- ================= 화면 2 — 종목 상세 ================= -->
+  <section class="screen detail-screen" id="screenDetail" aria-label="종목 상세" hidden>
+    <header class="topbar detail-top">
+      <button class="back-btn" data-act="back" aria-label="관심종목 목록으로">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        <span>뒤로</span>
+      </button>
+      <button class="stock-switch" id="btnSwitch" data-act="open-switch" aria-label="현재 목록의 다른 종목으로 빠른 전환">
+        <span id="switchName">—</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <span class="sp"></span>
+      <button class="ibtn" id="btnFav" data-act="toggle-fav" title="현재 관심목록에서 빼기/추가" aria-label="관심목록 즐겨찾기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8L12 3.6Z"/></svg>
+      </button>
+      <button class="ibtn" data-act="detail-move" title="다른 관심목록으로 이동" aria-label="다른 관심목록으로 이동">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.3h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5Z"/></svg>
+      </button>
+      <button class="ibtn" data-act="open-settings" title="연결·동기화 설정" aria-label="설정">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg>
+      </button>
+    </header>
+    <div id="quoteHead" class="quote-head" aria-live="polite"></div>
+    <nav class="tabs" id="detailTabs" role="tablist" aria-label="종목 상세 탭">
+      <button class="tab on" data-act="detail-tab" data-tab="orderbook" role="tab">호가</button>
+      <button class="tab" data-act="detail-tab" data-tab="daily" role="tab">일별</button>
+      <button class="tab" data-act="detail-tab" data-tab="chart" role="tab">차트</button>
+      <button class="tab" data-act="detail-tab" data-tab="ticks" role="tab">체결</button>
+      <button class="tab" data-act="detail-tab" data-tab="trade" role="tab">매매</button>
+    </nav>
+    <main id="detailBody" class="detail-body"></main>
+  </section>
+
+</div>
+
+<!-- 바텀시트 · 확인 대화상자 · 토스트 -->
+<div id="sheetBack" class="backdrop" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+<div id="confirmBack" class="backdrop center" hidden>
+  <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h4 id="confirmTitle"></h4>
+    <p id="confirmMsg"></p>
+    <div class="confirm-btns">
+      <button class="btn-ghost" id="confirmCancel">취소</button>
+      <button class="btn-primary" id="confirmOk">확인</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="./js/core.js"></script>
+<script src="./js/ui.js"></script>
+</body>
+</html>

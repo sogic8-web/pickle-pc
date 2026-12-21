@@ -1,0 +1,17 @@
+{
+  "name": "관심종목 매매관리 — 실시간 시세·호가·매매기록",
+  "short_name": "관심종목",
+  "description": "증권통 스타일 실시간 관심종목 관리 — 페이지별 관심목록, 10단계 호가, 일별·투자자, 일봉 차트, 체결, 매수·매도 손익 기록",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "lang": "ko",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "../hub/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../hub/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
