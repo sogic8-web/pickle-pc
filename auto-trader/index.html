@@ -744,6 +744,37 @@ table.tbl tfoot td .cd{color:var(--muted2)}
 .pr-gem{color:#b9d2ff;opacity:1}
 @media(max-width:640px){ .gem-badge{font-size:10px;padding:2px 6px} }
 
+/* ---------- 🔌 연결 통합 테스트 (설정 탭 첫 카드) ---------- */
+.conn-card .card-h{align-items:center}
+.conn-sum{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.025);margin-bottom:10px;min-width:0}
+.conn-sum .cs-main{font-size:12.8px;font-weight:900;color:var(--text);line-height:1.45;min-width:0}
+.conn-sum .cs-sub{font-size:11px;font-weight:700;color:var(--muted);line-height:1.45}
+.conn-sum.ok{border-color:rgba(33,200,119,.32);background:rgba(33,200,119,.07)}
+.conn-sum.ok .cs-main{color:#b6f7d2}
+.conn-sum.warn{border-color:rgba(245,179,50,.32);background:rgba(245,179,50,.07)}
+.conn-sum.warn .cs-main{color:#ffdda0}
+.conn-list{display:flex;flex-direction:column;gap:8px;min-width:0}
+.conn-row{display:flex;align-items:center;gap:10px;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:#0a1322;min-width:0}
+.conn-row.ok{border-color:rgba(33,200,119,.26)}
+.conn-row.busy{border-color:rgba(245,179,50,.34)}
+.conn-ic{width:30px;height:30px;flex:0 0 30px;border-radius:9px;display:grid;place-items:center;font-size:15px;line-height:1;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.conn-info{flex:1 1 auto;min-width:0}
+.conn-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;row-gap:3px;font-size:12.8px;font-weight:900;color:var(--text);line-height:1.35}
+.conn-res{font-size:11.5px;font-weight:700;color:var(--muted);line-height:1.5;margin-top:2px;overflow-wrap:anywhere;min-width:0}
+.conn-res.ok{color:#9df0c4}
+.conn-res.warn{color:#ffdda0}
+.conn-res.off{color:var(--muted)}
+.conn-res .conn-jump{display:inline-flex;align-items:center;gap:2px;margin-left:4px;padding:1px 6px;border-radius:6px;border:1px solid rgba(120,160,255,.35);background:rgba(120,160,255,.12);color:#c9d8ff;font-size:10.5px;font-weight:800;white-space:nowrap;vertical-align:baseline}
+.conn-res .conn-jump:hover{background:rgba(120,160,255,.22)}
+.conn-row .conn-btn{flex:0 0 auto;min-width:52px;padding:6px 10px;font-size:11.5px;border-radius:8px}
+@media(max-width:420px){
+  .conn-row{gap:8px;padding:9px 9px}
+  .conn-ic{width:27px;height:27px;flex:0 0 27px;font-size:13.5px}
+  .conn-name{font-size:12.3px}
+  .conn-res{font-size:11px}
+  .conn-row .conn-btn{min-width:47px;padding:6px 8px;font-size:11px}
+}
+
 /* ================= ☁️ 클라우드 중계 ================= */
 .cl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-top:10px}
 .cl-kv{background:#0a1322;border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
@@ -1033,6 +1064,62 @@ table.tbl tbody tr:hover td{background:rgba(255,255,255,.022)}
     <section class="tabpane" id="pane-settings">
       <div class="settings-cols">
         <div class="stack">
+          <div class="card conn-card" id="connTestCard">
+            <div class="card-h">
+              <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6"/><path d="M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0V8z"/><path d="M12 17v5"/></svg> 🔌 연결 통합 테스트</h2>
+              <button class="btn primary sm" id="btnConnTestAll" type="button">전체 테스트</button>
+            </div>
+            <div class="card-b">
+              <div class="conn-sum" id="connTestSummary" aria-live="polite">
+                <div class="cs-main" id="connSumMain">아직 점검하지 않았습니다</div>
+                <div class="cs-sub" id="connSumSub">전체 테스트를 눌러 5개 연결을 한 번에 확인하세요</div>
+              </div>
+              <div class="conn-list" id="connTestList">
+                <div class="conn-row" id="connRow-relay" data-conn="relay">
+                  <div class="conn-ic" aria-hidden="true">🛰️</div>
+                  <div class="conn-info">
+                    <div class="conn-name"><b>중계 서버</b><span class="chip neutral" id="connChip-relay">확인 전</span></div>
+                    <div class="conn-res" id="connRes-relay" aria-live="polite">Cloudflare Worker / 로컬 브리지 응답을 확인합니다</div>
+                  </div>
+                  <button class="btn sm conn-btn" id="connBtn-relay" type="button">테스트</button>
+                </div>
+                <div class="conn-row" id="connRow-kis" data-conn="kis">
+                  <div class="conn-ic" aria-hidden="true">🏦</div>
+                  <div class="conn-info">
+                    <div class="conn-name"><b>KIS 계좌</b><span class="chip neutral" id="connChip-kis">확인 전</span></div>
+                    <div class="conn-res" id="connRes-kis" aria-live="polite">실전·모의 계좌 연결과 보유 종목을 확인합니다</div>
+                  </div>
+                  <button class="btn sm conn-btn" id="connBtn-kis" type="button">테스트</button>
+                </div>
+                <div class="conn-row" id="connRow-gh" data-conn="gh">
+                  <div class="conn-ic" aria-hidden="true">🐙</div>
+                  <div class="conn-info">
+                    <div class="conn-name"><b>GitHub 동기화</b><span class="chip neutral" id="connChip-gh">확인 전</span></div>
+                    <div class="conn-res" id="connRes-gh" aria-live="polite">pickle-workspace 저장소 연결을 확인합니다</div>
+                  </div>
+                  <button class="btn sm conn-btn" id="connBtn-gh" type="button">테스트</button>
+                </div>
+                <div class="conn-row" id="connRow-gemini" data-conn="gemini">
+                  <div class="conn-ic" aria-hidden="true">🤖</div>
+                  <div class="conn-info">
+                    <div class="conn-name"><b>1순위 Gemini AI</b><span class="chip neutral" id="connChip-gemini">확인 전</span></div>
+                    <div class="conn-res" id="connRes-gemini" aria-live="polite">종목 선정 보조 · 기본 gemini-3.8-flash</div>
+                  </div>
+                  <button class="btn sm conn-btn" id="connBtn-gemini" type="button">테스트</button>
+                </div>
+                <div class="conn-row" id="connRow-groq" data-conn="groq">
+                  <div class="conn-ic" aria-hidden="true">⚡</div>
+                  <div class="conn-info">
+                    <div class="conn-name"><b>2순위 Groq AI</b><span class="chip neutral" id="connChip-groq">확인 전</span></div>
+                    <div class="conn-res" id="connRes-groq" aria-live="polite">종목 선정 보조 · Gemini 실패 시 자동 대체</div>
+                  </div>
+                  <button class="btn sm conn-btn" id="connBtn-groq" type="button">테스트</button>
+                </div>
+              </div>
+              <div class="mini-note" style="margin-top:9px">항목별 <b>테스트</b>로 하나씩 확인하거나 <b>전체 테스트</b>로 5개 연결을 한 번에 점검합니다. 연결 확인만 하고 주문을 넣지 않습니다.</div>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-h">
               <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/><path d="M12 7v5l3 2"/></svg> <span id="connCardTitle">연결 상태 · 진단</span></h2>
@@ -9342,6 +9429,294 @@ python trader.py --serve</div>
     gemAutoPull(true);
   }
 
+  /* ---- 🔌 연결 통합 테스트 (중계 서버 · KIS 계좌 · GitHub 동기화 · 1순위 Gemini · 2순위 Groq) ----
+     설정 탭 맨 첫 카드. 항목별 테스트는 기존 연결 확인 로직(cloudHealth·cloudBalance·ghFetch·gemRun·groqRun)을
+     그대로 재사용하고, 연결 확인만 한다(주문·키 저장·계좌 연결 상태 변경 없음). */
+  var CONN_TEST_KEYS = ['relay', 'kis', 'gh', 'gemini', 'groq'];
+  var CONN_TEST_CHIP = {
+    idle: ['확인 전', 'neutral'], testing: ['확인 중', 'warn'], ok: ['정상', 'ok'], warn: ['확인 필요', 'warn'], off: ['미설정', 'neutral']
+  };
+  var CONN_TEST_JUMP = {
+    relay: ['#inpRelay', '↓ 중계기 주소로'],
+    acct: ['#inpAcct1', '↓ 계좌 입력란으로'],
+    gh: ['#inpSyncToken', '↓ GitHub 토큰으로'],
+    gemini: ['#inpGemKey', '↓ Gemini 입력란으로'],
+    groq: ['#inpGroqKey', '↓ Groq 입력란으로']
+  };
+  var CONN_TEST_DEFS = {
+    relay: { idleText: 'Cloudflare Worker / 로컬 브리지 응답을 확인합니다', testingText: '중계 서버 응답을 확인하는 중…', run: connTestRelay },
+    kis: { idleText: '실전·모의 계좌 연결과 보유 종목을 확인합니다', testingText: 'KIS 계좌 연결을 확인하는 중…', run: connTestKis },
+    gh: { idleText: 'pickle-workspace 저장소 연결을 확인합니다', testingText: 'GitHub 저장소 연결을 확인하는 중…', run: connTestGh },
+    gemini: { idleText: '종목 선정 보조 · 기본 gemini-3.8-flash', testingText: 'Gemini 연결을 확인하는 중…', run: connTestGemini },
+    groq: { idleText: '종목 선정 보조 · Gemini 실패 시 자동 대체', testingText: 'Groq 연결을 확인하는 중…', run: connTestGroq }
+  };
+  var connT = { allBusy: false, lastAt: 0, items: {} };
+  CONN_TEST_KEYS.forEach(function (k) { connT.items[k] = { st: 'idle', text: '', jump: '', busy: false, at: 0, promise: null }; });
+
+  function connJumpTo(name) {
+    var j = CONN_TEST_JUMP[name]; if (!j) return;
+    var el = document.querySelector(j[0]); if (!el) return;
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { try { el.scrollIntoView(); } catch (e2) {} }
+    try { el.focus({ preventScroll: true }); } catch (e3) { try { el.focus(); } catch (e4) {} }
+  }
+  function connRenderRow(key) {
+    var it = connT.items[key], def = CONN_TEST_DEFS[key];
+    if (!it || !def) return;
+    var row = document.getElementById('connRow-' + key);
+    var chip = document.getElementById('connChip-' + key);
+    var res = document.getElementById('connRes-' + key);
+    var btn = document.getElementById('connBtn-' + key);
+    var ci = CONN_TEST_CHIP[it.st] || CONN_TEST_CHIP.idle;
+    if (row) { row.classList.toggle('busy', it.st === 'testing'); row.classList.toggle('ok', it.st === 'ok'); }
+    if (chip) { chip.textContent = ci[0]; chip.className = 'chip ' + ci[1]; }
+    if (res) {
+      var html = '<span class="tx">' + esc(it.st === 'idle' && !it.text ? def.idleText : it.text) + '</span>';
+      if (it.jump && CONN_TEST_JUMP[it.jump]) html += ' <button type="button" class="conn-jump" id="connJump-' + key + '" data-jump="' + it.jump + '">' + esc(CONN_TEST_JUMP[it.jump][1]) + '</button>';
+      res.className = 'conn-res' + (it.st === 'ok' ? ' ok' : it.st === 'warn' ? ' warn' : '');
+      res.innerHTML = html;
+      var jb = res.querySelector('.conn-jump');
+      if (jb) jb.addEventListener('click', function () { connJumpTo(it.jump); });
+    }
+    if (btn) { btn.disabled = !!it.busy || connT.allBusy; btn.textContent = it.busy ? '확인 중…' : '테스트'; }
+  }
+  function connRenderSummary() {
+    var el = document.getElementById('connTestSummary'); if (!el) return;
+    var main = document.getElementById('connSumMain'), sub = document.getElementById('connSumSub');
+    var n = { ok: 0, warn: 0, off: 0, testing: 0, idle: 0 }, total = CONN_TEST_KEYS.length;
+    CONN_TEST_KEYS.forEach(function (k) { var st = connT.items[k].st; n[st] = (n[st] || 0) + 1; });
+    var cls = '', text = '', s2 = '';
+    if (n.testing > 0) {
+      var done = n.ok + n.warn + n.off;
+      cls = 'warn';
+      text = (connT.allBusy ? '전체 테스트 점검 중… ' : '연결 상태 점검 중… ') + '(' + done + '/' + total + ')';
+      s2 = connT.lastAt ? ('마지막 점검 ' + timeOf(connT.lastAt)) : '잠시만 기다려 주세요';
+    } else if (n.ok === total) {
+      cls = 'ok'; text = total + '개 중 ' + total + '개 정상';
+      s2 = connT.lastAt ? ('마지막 점검 ' + timeOf(connT.lastAt)) : '';
+    } else if (n.idle === total) {
+      text = '아직 점검하지 않았습니다';
+      s2 = '전체 테스트를 눌러 5개 연결을 한 번에 확인하세요';
+    } else {
+      var parts = [];
+      if (n.ok) parts.push(n.ok + '개 정상');
+      if (n.warn) parts.push(n.warn + '개 확인 필요');
+      if (n.off) parts.push(n.off + '개 미설정');
+      if (n.idle) parts.push(n.idle + '개 확인 전');
+      text = parts.join(' · ');
+      cls = n.warn > 0 ? 'warn' : '';
+      s2 = connT.lastAt ? ('마지막 점검 ' + timeOf(connT.lastAt)) : '';
+    }
+    el.className = 'conn-sum' + (cls ? ' ' + cls : '');
+    if (main) main.textContent = text;
+    if (sub) sub.textContent = s2;
+    var all = document.getElementById('btnConnTestAll');
+    if (all) { all.disabled = connT.allBusy; all.textContent = connT.allBusy ? '점검 중…' : '전체 테스트'; }
+  }
+  function connSetItem(key, st, text, jump) {
+    var it = connT.items[key]; if (!it) return;
+    it.st = st; it.text = text || ''; it.jump = jump || '';
+    if (st === 'ok' || st === 'warn' || st === 'off') it.at = Date.now();
+    connRenderRow(key); connRenderSummary();
+  }
+  function connRunItem(key) {
+    var def = CONN_TEST_DEFS[key]; if (!def) return Promise.resolve(null);
+    var it = connT.items[key];
+    if (it.busy) return it.promise || Promise.resolve(null);
+    it.busy = true; it.st = 'testing'; it.text = def.testingText; it.jump = '';
+    connRenderRow(key); connRenderSummary();
+    var p = Promise.resolve().then(function () { return def.run(); }).then(function (r) {
+      return (r && r.st) ? r : { st: 'warn', text: '확인 필요 · 결과를 받지 못했습니다' };
+    }, function (e) {
+      return { st: 'warn', text: '확인 필요 · ' + String((e && e.message) || e || '알 수 없는 오류') };
+    }).then(function (r) {
+      it.busy = false; it.promise = null; connT.lastAt = Date.now();
+      connSetItem(key, r.st, r.text, r.jump);
+      return r;
+    });
+    it.promise = p;
+    return p;
+  }
+  function connRunAll() {
+    if (connT.allBusy) return Promise.resolve();
+    connT.allBusy = true;
+    var ps = CONN_TEST_KEYS.map(function (k) { return connRunItem(k); });
+    connRenderSummary();
+    return Promise.all(ps).then(function () {
+      connT.allBusy = false;
+      CONN_TEST_KEYS.forEach(function (k) { connRenderRow(k); });
+      connRenderSummary();
+      var n = { ok: 0, warn: 0, off: 0 };
+      CONN_TEST_KEYS.forEach(function (k) { var s = connT.items[k].st; if (n[s] != null) n[s] += 1; });
+      var parts = [];
+      if (n.warn) parts.push(n.warn + '개 확인 필요');
+      if (n.off) parts.push(n.off + '개 미설정');
+      toast(n.warn || n.off ? ('연결 통합 테스트 — ' + n.ok + '개 정상' + (parts.length ? ' · ' + parts.join(' · ') : ''))
+        : ('연결 통합 테스트 — ' + CONN_TEST_KEYS.length + '개 중 ' + n.ok + '개 정상'), n.warn ? 'warn' : undefined);
+    });
+  }
+  function initConnTest() {
+    var all = document.getElementById('btnConnTestAll');
+    if (all) all.addEventListener('click', function () { connRunAll(); });
+    CONN_TEST_KEYS.forEach(function (key) {
+      var b = document.getElementById('connBtn-' + key);
+      if (b) b.addEventListener('click', function () { if (connT.allBusy) return; connRunItem(key); });
+      connRenderRow(key);
+    });
+    connRenderSummary();
+  }
+
+  /* 1) 중계 서버 — 기존 cloudHealth() / /api/health 확인 로직 재사용 */
+  function connTestRelay() {
+    var t0 = Date.now();
+    if (isCloudMode()) {
+      if (!relayReady()) return Promise.resolve({ st: 'off', text: '미설정 · 중계기 주소를 입력하세요', jump: 'relay' });
+      return cloudHealth().then(function (h) {
+        var ms = Math.max(0, Date.now() - t0);
+        S.bridge.probing = false; S.bridge.checked = true; S.bridge.available = !!h.ok;
+        S.bridge.lastErr = h.ok ? '' : (h.error || 'offline');
+        if (h.ok) { refreshStatus(); startLivePoll(); }
+        renderRelayUI(); renderRelayMsg(); renderBridgePanel(); updatePills();
+        if (h.ok) return { st: 'ok', text: '응답 정상 · Cloudflare Worker · ' + ms + 'ms' };
+        return { st: 'warn', text: '확인 필요 · ' + (h.error || '중계기 응답 없음') + ' · ' + ms + 'ms', jump: 'relay' };
+      });
+    }
+    return api('/api/health').then(function (j) {
+      var ms = Math.max(0, Date.now() - t0);
+      if (j && j.ok) {
+        S.bridge.available = true; S.bridge.checked = true; S.bridge.mock = !!j.mock; S.bridge.lastErr = '';
+        refreshStatus(); startLivePoll();
+        renderBridgePanel(); updatePills();
+        return { st: 'ok', text: '응답 정상 · 로컬 브리지 · ' + ms + 'ms' + (j.mock ? ' · MOCK' : '') };
+      }
+      S.bridge.available = false; S.bridge.checked = true;
+      renderBridgePanel(); updatePills();
+      return { st: 'warn', text: '확인 필요 · 브리지 응답 없음 · ' + ms + 'ms — PC에서 trader.py --serve를 켜 주세요' };
+    }, function () {
+      S.bridge.available = false; S.bridge.checked = true; S.bridge.lastErr = 'blocked';
+      renderBridgePanel(); updatePills();
+      return { st: 'warn', text: '확인 필요 · 브리지에 연결하지 못했습니다 — PC에서 trader.py --serve를 켜 주세요' };
+    });
+  }
+
+  /* 2) KIS 계좌 — 기존 cloudTokenStore·cloudApiCall·cloudBalance 확인 로직 재사용 */
+  function connKisErrText(e) {
+    var code = e && e.code ? String(e.code) : '';
+    var st = e && e.status ? Number(e.status) : 0;
+    if (code === 'token-limit') return '접근토큰 발급 한도 — 1분 뒤 다시 시도';
+    if (code === 'token-auth') return 'App Key·Secret 불일치 — 모의·실전 앱키 확인';
+    if (code === 'relay-offline') return '중계기에 연결하지 못했습니다';
+    if (st === 401 || code === 'EGW00123') return 'KIS 인증 실패(401) — App Key·Secret 확인';
+    if (st === 429) return 'KIS 호출 한도(429) — 잠시 뒤 다시 시도';
+    return String((e && e.message) || e || '알 수 없는 오류');
+  }
+  function connTestKis() {
+    var a = S.account || {};
+    var acct1 = digitsOf(a.acct1 || '');
+    var acct2 = digitsOf(a.acct2 || '01') || '01';
+    var hasCred = acct1.length >= 8 && !!a.appKey && !!a.appSecret;
+    var mode = a.mode === 'live' ? 'live' : 'paper';
+    var modeTag = function (m) { return m === 'live' ? '실전' : '모의'; };
+    if (isCloudMode()) {
+      if (CLOUD.connected) {
+        return cloudBalance({ log: false }).then(function () {
+          return { st: 'ok', text: '연결됨(' + modeTag(CLOUD.mode) + ') · ' + (CLOUD.holdings.length || 0) + '종목' };
+        }, function (e) {
+          return { st: 'warn', text: '확인 필요 · ' + connKisErrText(e), jump: 'acct' };
+        });
+      }
+      if (!hasCred) return Promise.resolve({ st: 'off', text: '미연결 · 계좌번호·App Key·Secret 입력 필요', jump: 'acct' });
+      if (!relayReady()) return Promise.resolve({ st: 'warn', text: '확인 필요 · 중계기 주소를 먼저 입력하세요', jump: 'relay' });
+      /* 연결 전 — 기존 접근토큰·잔고 조회 로직으로 인증과 보유 종목만 확인한다(연결 상태는 바꾸지 않는다). */
+      var pm = CLOUD.mode, pa1 = CLOUD.acct1, pa2 = CLOUD.acct2;
+      CLOUD.mode = mode; CLOUD.acct1 = acct1; CLOUD.acct2 = acct2;
+      var restore = function () { CLOUD.mode = pm; CLOUD.acct1 = pa1; CLOUD.acct2 = pa2; };
+      return cloudTokenStore(false).then(function () {
+        return cloudApiCall('/uapi/domestic-stock/v1/trading/inquire-balance', {
+          method: 'GET', tr_id: mode === 'live' ? 'TTTC8434R' : 'VTTC8434R',
+          query: {
+            CANO: acct1, ACNT_PRDT_CD: acct2, AFHR_FLPR_YN: 'N', OFL_YN: '',
+            INQR_DVSN: '01', UNPR_DVSN: '01', FUND_STTL_ICLD_YN: 'N', FNCG_AMT_AUTO_RDPT_YN: 'N',
+            PRCS_DVSN: '00', CTX_AREA_FK100: '', CTX_AREA_NK100: ''
+          }
+        });
+      }).then(function (j) {
+        restore();
+        var n = 0;
+        ((j && j.output1) || []).forEach(function (r) { if (num(r.hldg_qty, 0) > 0) n += 1; });
+        return { st: 'ok', text: '인증 정상(' + modeTag(mode) + ') · ' + n + '종목 · 계좌 연결 전' };
+      }, function (e) {
+        restore();
+        return { st: 'warn', text: '확인 필요 · ' + connKisErrText(e), jump: 'acct' };
+      });
+    }
+    /* 💻 로컬 PC 브리지 */
+    if (!S.bridge.available) return Promise.resolve({ st: 'warn', text: '확인 필요 · 브리지 미연결 — PC에서 trader.py --serve를 켜 주세요' });
+    return api('/api/status').then(function (j) {
+      if (j && j.ok) {
+        S.bridge.status = j; S.bridge.mock = !!j.mock; S.bridge.cloud = !!j.cloud;
+        if (j.connected) {
+          S.account.connected = true; S.account.mode = j.mode || S.account.mode; S.account.masked = j.account || '';
+          var cnt = num(j.holdings_count, (j.holdings || []).length);
+          return { st: 'ok', text: '연결됨(' + modeTag(j.mode || S.account.mode) + ') · ' + cnt + '종목' };
+        }
+        return hasCred
+          ? { st: 'warn', text: '확인 필요 · 미연결 — 계좌 연결하기를 눌러 연결하세요', jump: 'acct' }
+          : { st: 'off', text: '미연결 · 계좌번호·App Key·Secret 입력 필요', jump: 'acct' };
+      }
+      return { st: 'warn', text: '확인 필요 · 브리지 상태를 읽지 못했습니다' };
+    }, function () {
+      return { st: 'warn', text: '확인 필요 · 브리지에 연결하지 못했습니다' };
+    });
+  }
+
+  /* 3) GitHub 동기화 — 기존 ghFetch('GET')·syncErrText 재사용 */
+  function connTestGh() {
+    var tok = sync.token || gemGhToken();
+    if (!tok) return Promise.resolve({ st: 'off', text: '미설정 · GitHub 토큰 없음', jump: 'gh' });
+    var t0 = Date.now();
+    return ghFetch('GET').then(function (r) {
+      var ms = Math.max(0, Date.now() - t0);
+      if (r && r.ok) return { st: 'ok', text: '연결 정상 · ' + String(sync.repo || '').split('/').pop() + ' · ' + ms + 'ms' };
+      var st = (r && r.status) || 0;
+      return { st: 'warn', text: '확인 필요 · ' + syncErrText(st, r && r.json) + (st ? ' (' + st + ')' : ''), jump: 'gh' };
+    });
+  }
+
+  /* 4) 1순위 Gemini AI — 기존 gemRun(gemProbePayload) 로직 재사용 */
+  function connTestGemini() {
+    var inp = $('#inpGemKey');
+    var typed = inp ? String(inp.value || '').trim() : '';
+    var key = typed || String(gem.key || '').trim();
+    if (!key) return Promise.resolve({ st: 'off', text: '미설정 · Gemini API 키 없음', jump: 'gemini' });
+    if (/^(ghp_|github_pat_)/i.test(key)) return Promise.resolve({ st: 'warn', text: '확인 필요 · GitHub 토큰이 입력돼 있습니다 — Gemini 키를 넣어 주세요', jump: 'gemini' });
+    var mi = $('#inpGemModel');
+    var pref = mi ? String(mi.value || '').trim() : gem.model;
+    var t0 = Date.now();
+    return gemRun(key, gemProbePayload(), pref, { timeout: 20000 }).then(function (out) {
+      var ms = Math.max(0, Date.now() - t0);
+      return { st: 'ok', text: '정상 · ' + out.model + ' · ' + ms + 'ms' };
+    }, function (e) {
+      return { st: 'warn', text: '확인 필요 · ' + gemErrText(e), jump: 'gemini' };
+    });
+  }
+
+  /* 5) 2순위 Groq AI — 기존 groqRun(groqProbePayload, /models 동적 조회 포함) 로직 재사용 */
+  function connTestGroq() {
+    var inp = $('#inpGroqKey');
+    var typed = inp ? String(inp.value || '').trim() : '';
+    var key = typed || String(groq.key || '').trim();
+    if (!key) return Promise.resolve({ st: 'off', text: '미설정 · Groq API 키 없음', jump: 'groq' });
+    if (/^(ghp_|github_pat_)/i.test(key)) return Promise.resolve({ st: 'warn', text: '확인 필요 · GitHub 토큰이 입력돼 있습니다 — Groq 키를 넣어 주세요', jump: 'groq' });
+    var qpref = String(groq.model || '').trim();
+    var t0 = Date.now();
+    return groqRun(key, groqProbePayload(), qpref, { timeout: 20000 }).then(function (out) {
+      var ms = Math.max(0, Date.now() - t0);
+      return { st: 'ok', text: '정상 · ' + out.model + ' · ' + ms + 'ms' };
+    }, function (e) {
+      return { st: 'warn', text: '확인 필요 · ' + groqErrText(e), jump: 'groq' };
+    });
+  }
+
   /* ---------------- init ---------------- */
   function init() {
     loadStore();
@@ -9403,6 +9778,7 @@ python trader.py --serve</div>
     }
     initSync();
     initGem();
+    initConnTest();
     initLock();
     syncBootPending = false;
     autoPull();
@@ -9430,7 +9806,8 @@ python trader.py --serve</div>
     cloudUnassign: cloudUnassign, cloudBalance: cloudBalance, krRoundTick: krRoundTick,
     profSettings: profSettings, profEntry: profEntry, doSell: doSell, migrateTradeSettings: migrateTradeSettings,
     engineAcc: engineAcc,
-    gem: { state: gem, groq: groq, active: gemActive, kick: geminiKick, run: gemRun, payload: gemPayload, parse: gemApplyParsed, syncPush: gemSyncPush, autoPull: gemAutoPull, render: gemRenderUI, test: gemTestConnection, saveKey: gemSaveKeyInput, groqRun: groqRun, groqTest: groqTestConnection, groqSaveKey: groqSaveKeyInput, groqClear: groqClearKey, groqListModels: groqListModels, groqFallbackOrder: groqFallbackOrder, selEngine: selEngine }
+    gem: { state: gem, groq: groq, active: gemActive, kick: geminiKick, run: gemRun, payload: gemPayload, parse: gemApplyParsed, syncPush: gemSyncPush, autoPull: gemAutoPull, render: gemRenderUI, test: gemTestConnection, saveKey: gemSaveKeyInput, groqRun: groqRun, groqTest: groqTestConnection, groqSaveKey: groqSaveKeyInput, groqClear: groqClearKey, groqListModels: groqListModels, groqFallbackOrder: groqFallbackOrder, selEngine: selEngine },
+    connTest: { runAll: connRunAll, runItem: connRunItem, state: connT, defs: CONN_TEST_DEFS, jump: connJumpTo }
   };
 
   init();
