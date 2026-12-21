@@ -1272,9 +1272,9 @@ python trader.py --serve</div>
                 <div class="help">키는 이 기기(localStorage)와 비공개 저장소 <b>shared/api-keys.json</b>에만 저장됩니다. 공개 저장소·동기화 기록에는 올리지 않습니다. GitHub 토큰이 연결돼 있으면 저장소의 Gemini 키를 자동으로 불러오고, 새로 저장할 때 다른 키(groq·openai·genesis 등)는 덮어쓰지 않고 병합합니다.</div>
               </div>
               <div class="field full" style="margin-top:10px">
-                <label for="inpGemModel">모델 <span class="opt">비워두면 자동 · 기본 gemini-4-hydrogen</span></label>
-                <div class="input-wrap"><input id="inpGemModel" type="text" autocomplete="off" spellcheck="false" placeholder="비워두면 자동 (gemini-4-hydrogen)"></div>
-                <div class="help">429(모델별 무료 한도)·503·404·타임아웃이면 gemini-flash-latest · gemini-4-neon · gemini-3.8-flash 등 사용 가능한 모델로 자동 재시도합니다. 성공한 모델은 자동 저장됩니다.</div>
+                <label for="inpGemModel">모델 <span class="opt">비워두면 자동 · 기본 gemini-3.8-flash</span></label>
+                <div class="input-wrap"><input id="inpGemModel" type="text" autocomplete="off" spellcheck="false" placeholder="비워두면 자동 (gemini-3.8-flash)"></div>
+                <div class="help">429(모델별 무료 한도)·503·404·타임아웃이면 gemini-flash-latest · gemini-4-neon · gemini-4-hydrogen 등 사용 가능한 모델로 자동 재시도합니다. 성공한 모델은 자동 저장됩니다.</div>
               </div>
               <div id="gemMsg" style="display:none;margin-top:10px"></div>
               <div class="btn-row" style="margin-top:12px">
@@ -8328,7 +8328,7 @@ python trader.py --serve</div>
      ========================================================= */
   var LS_GEM = 'kisTrader.gemini.v1';
   var GEM_KEYS_PATH = 'shared/api-keys.json';
-  var GEMINI_DEFAULT = 'gemini-4-hydrogen';
+  var GEMINI_DEFAULT = 'gemini-3.8-flash';
   var GEMINI_CANDIDATES = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-4-neon', 'gemini-4-hydrogen'];
   var GEMINI_RETRY_STATUS = [404, 204, 429, 500, 502, 503, 504];   /* 429(모델별 무료 한도)도 다른 모델로 자동 전환 */
   var GEM_CANDS = 12;              /* Gemini에 보여 주는 상위 후보 수 (6~8종목 + 예비 후보) */
@@ -8355,6 +8355,8 @@ python trader.py --serve</div>
     if (d.keysMeta && typeof d.keysMeta === 'object') {
       gem.keysMeta = { updatedAt: String(d.keysMeta.updatedAt || ''), pending: d.keysMeta.pending || {}, deleted: d.keysMeta.deleted || {} };
     }
+    /* 예전 기본값(gemini-4-hydrogen)이 저장돼 있으면 빈 값(자동)으로 1회성 정리 — 새 기본 gemini-3.8-flash부터 시도한다 */
+    if (gem.model === 'gemini-4-hydrogen') { gem.model = ''; saveGemMeta(); }
   }
   function saveGemMeta() {
     writeJSON(LS_GEM, {
@@ -8508,19 +8510,31 @@ python trader.py --serve</div>
     return out.filter(function (id) { return !light.test(id); }).concat(out.filter(function (id) { return light.test(id); }));
   }
   function gemOnce(key, model, payload, ms) {
-    return gemFetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key),
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, ms || 30000)
-      .then(function (res) {
-        return res.text().then(function (txt) {
-          if (!res.ok) throw gemErr(res.status, txt);
-          var j = {}; try { j = JSON.parse(txt); } catch (e) { throw gemErr(204, '빈 응답'); }
-          var cand = j.candidates && j.candidates[0];
-          var parts = cand && cand.content && cand.content.parts;
-          var text = parts ? parts.map(function (p) { return p.text || ''; }).join('') : '';
-          if (!text) throw gemErr(204, '빈 응답');
-          return { model: model, text: text };
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+    function send(pl, retried) {
+      return gemFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pl) }, ms || 30000)
+        .then(function (res) {
+          return res.text().then(function (txt) {
+            if (!res.ok) {
+              /* thinkingConfig를 지원하지 않는 모델이 HTTP 400으로 거부하면, thinkingConfig만 뺀 복사본으로 즉시 1회 재시도한다 */
+              var hasThink = !!(pl && pl.generationConfig && pl.generationConfig.thinkingConfig);
+              if (res.status === 400 && hasThink && !retried && /thinking/i.test(txt)) {
+                var copy = JSON.parse(JSON.stringify(pl));
+                delete copy.generationConfig.thinkingConfig;
+                return send(copy, true);
+              }
+              throw gemErr(res.status, txt);
+            }
+            var j = {}; try { j = JSON.parse(txt); } catch (e) { throw gemErr(204, '빈 응답'); }
+            var cand = j.candidates && j.candidates[0];
+            var parts = cand && cand.content && cand.content.parts;
+            var text = parts ? parts.map(function (p) { return p.text || ''; }).join('') : '';
+            if (!text) throw gemErr(204, '빈 응답');
+            return { model: model, text: text };
+          });
         });
-      });
+    }
+    return send(payload, false);
   }
   function gemRetryable(e) {
     if (!e) return false;
@@ -8615,7 +8629,7 @@ python trader.py --serve</div>
     return {
       systemInstruction: { parts: [{ text: '당신은 한국 주식 자동매매 엔진의 종목 선정 보조 참모입니다. 주문은 하지 않고, 엔진이 점수로 추린 후보를 성향과 장세에 맞게 한 번 더 거릅니다. 반드시 후보 목록에 있는 종목 코드만 쓰고, 설명 없이 유효한 JSON 객체 하나만 한국어로 출력하세요.' }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 1000, responseMimeType: 'application/json' }
+      generationConfig: { temperature: 0.25, maxOutputTokens: 1200, thinkingConfig: { thinkingBudget: 0 }, responseMimeType: 'application/json' }
     };
   }
   function gemParseJSON(text) {
@@ -8822,7 +8836,7 @@ python trader.py --serve</div>
     el.innerHTML = '<div class="notice ' + (kind === 'ok' ? 'ok' : kind === 'warn' ? 'warn' : kind === 'bad' ? 'bad' : 'info') + '"><div>' + html + '</div></div>';
   }
   function gemProbePayload() {
-    return { contents: [{ role: 'user', parts: [{ text: '연결 테스트입니다. JSON {"ok":true} 만 출력하세요.' }] }], generationConfig: { temperature: 0, maxOutputTokens: 64, responseMimeType: 'application/json' } };
+    return { contents: [{ role: 'user', parts: [{ text: '연결 테스트입니다. JSON {"ok":true} 만 출력하세요.' }] }], generationConfig: { temperature: 0, maxOutputTokens: 256, thinkingConfig: { thinkingBudget: 0 }, responseMimeType: 'application/json' } };
   }
   function gemTestConnection() {
     if (gem.testing) return;
