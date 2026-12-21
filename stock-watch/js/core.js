@@ -30,7 +30,8 @@ function fmt(n) {
 }
 function fmtPct(p, digits) { var v = Number(p); if (!isFinite(v)) v = 0; return v.toFixed(digits == null ? 2 : digits); }
 function fmtSignedPct(p) { var v = Number(p) || 0; return (v > 0 ? '+' : '') + v.toFixed(2) + '%'; }
-function fmtWon(n) { var v = Math.round(Number(n) || 0); return (v > 0 ? '+' : '') + fmt(v) + '원'; }
+/* 금액 값 표기 — 화면 어디서나 '단위: 원' 범례로 표시하고 값 뒤 '원' 접미사는 붙이지 않는다 */
+function fmtWon(n) { var v = Math.round(Number(n) || 0); return (v > 0 ? '+' : '') + fmt(v); }
 function fmtPrice2(v) { var n = Number(v) || 0; if (Math.abs(n - Math.round(n)) < 0.005) return fmt(Math.round(n)); return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function fmtTrValue(v) { var m = Math.round((Number(v) || 0) / 1e6); return fmt(m) + '백만'; }
 function fmtMc(eok) { return fmt(Math.round(Number(eok) || 0)) + '억'; }
@@ -124,7 +125,7 @@ var SYNC_META = { sha: '', updatedAt: 0, lastSyncAt: 0, lastPushAt: 0 };
 var VIEW = {
   screen: 'list', detailCode: null, detailTab: 'orderbook', dailySub: 'daily', tradeSub: 'buy',
   chartRange: '3M', editMode: false, sheet: '', sheetArg: null, listEditId: null, searchQ: '',
-  settingsDirty: false, buyDate: '', sellDate: ''
+  settingsDirty: false, buyDate: '', sellDate: '', detailLinked: ''
 };
 var QUOTES = {};
 var ORDERBOOKS = {};
@@ -141,8 +142,58 @@ function defaultState() {
   return {
     schema: 'stock-watch/state', version: 1, app: 'stock-watch', updatedAt: 0,
     activeListId: 'l1', lists: [{ id: 'l1', name: '관심목록1', items: items }],
-    trades: [], ui: { sort: 'default', refreshSec: 5 }, seq: 1
+    trades: [], ui: { sort: 'default', refreshSec: -1, wsV4: true }, seq: 1
   };
+}
+
+/* ---------------- 자동매매 연동 목록 (3번=🤖 안전형 보유 · 4번=⚡ 위험형 보유) ----------------
+   GitHub 비공개 저장소의 auto-trader/state.json (paper.safe / paper.aggressive positions)을
+   읽어 종목·수량·매입단가를 실시간 반영한다. 사용자가 1·2번 목록에서 입력한 trades는 건드리지 않는다. */
+var AUTO = {
+  loaded: false, loading: false, error: '', at: 0, sha: '',
+  byStrategy: { safe: { list: [], byCode: {} }, risk: { list: [], byCode: {} } }
+};
+function autoLinkEnabled() { return !!syncToken(); }
+function linkedListName(strategy) { return strategy === 'safe' ? '🤖 안전형 보유' : '⚡ 위험형 보유'; }
+function linkedStrategyLabel(strategy) { return strategy === 'safe' ? '안전형' : '위험형'; }
+function makeLinkedList(strategy) {
+  return { id: 'auto-' + strategy, name: linkedListName(strategy), items: [], linkedStrategy: strategy };
+}
+/* 관심목록 순서 정리 — 일반 목록 뒤 3번(인덱스 2)=안전형, 4번(인덱스 3)=위험형 슬롯을 보장한다.
+   GitHub 토큰이 있을 때만 연동 목록을 만든다(토큰 없이는 비공개 자동매매 기록을 읽을 수 없음). */
+function ensureLinkedLists(lists) {
+  var normals = [], safe = null, risk = null;
+  (lists || []).forEach(function (l) {
+    if (!l) return;
+    if (l.linkedStrategy === 'safe') { if (!safe) safe = l; }
+    else if (l.linkedStrategy === 'risk') { if (!risk) risk = l; }
+    else normals.push(l);
+  });
+  if (!autoLinkEnabled()) {
+    return normals.concat(safe ? [safe] : []).concat(risk ? [risk] : []);
+  }
+  if (normals.length < 2) {
+    /* 3·4번 슬롯이 3번째·4번째가 되도록 앞쪽 일반 목록 2개를 채운다 */
+    var padName = '관심목록' + (normals.length + 1);
+    normals.push({ id: 'ln' + (normals.length + 1) + '_pad', name: padName, items: [] });
+  }
+  if (!safe) {
+    safe = normals.length > 2 ? normals.splice(2, 1)[0] : makeLinkedList('safe');
+    safe.linkedStrategy = 'safe';
+    safe.name = linkedListName('safe');
+    safe.items = [];
+  }
+  if (!risk) {
+    risk = normals.length > 2 ? normals.splice(2, 1)[0] : makeLinkedList('risk');
+    risk.linkedStrategy = 'risk';
+    risk.name = linkedListName('risk');
+    risk.items = [];
+  }
+  safe.linkedStrategy = 'safe'; risk.linkedStrategy = 'risk';
+  if (!safe.name) safe.name = linkedListName('safe');
+  if (!risk.name) risk.name = linkedListName('risk');
+  var head = normals.slice(0, 2), tail = normals.slice(2);
+  return head.concat([safe, risk], tail);
 }
 function sanitizeState(s) {
   if (!s || typeof s !== 'object') return null;
@@ -169,16 +220,25 @@ function sanitizeState(s) {
         seen[code] = 1;
         items.push({ code: code, name: String(it.name || stockName(code)) });
       });
-      lists.push({ id: String(l.id || ('l' + (i + 1))), name: String(l.name || ('관심목록' + (i + 1))).slice(0, 24), items: items });
+      var ls = (l.linkedStrategy === 'safe' || l.linkedStrategy === 'risk') ? l.linkedStrategy : '';
+      var rec = { id: String(l.id || ('l' + (i + 1))), name: String(l.name || ('관심목록' + (i + 1))).slice(0, 24), items: items };
+      if (ls) rec.linkedStrategy = ls;
+      lists.push(rec);
     });
   }
   if (!lists.length) { var d = defaultState(); lists = d.lists; }
+  lists = ensureLinkedLists(lists);
   out.lists = lists;
   out.activeListId = lists.some(function (l) { return l.id === s.activeListId; }) ? s.activeListId : lists[0].id;
   var ui = (s.ui && typeof s.ui === 'object') ? s.ui : {};
+  var secRaw = Number(ui.refreshSec);
+  var sec = [-1, 5, 10, 30, 0].indexOf(secRaw) >= 0 ? secRaw : -1;
+  /* v3: 실시간(WS)이 기본 — 이전 버전의 기본값(5초)은 한 번만 실시간(-1)으로 옮긴다 */
+  if (ui.wsV4 !== true && sec === 5) sec = -1;
   out.ui = {
     sort: ['default', 'change', 'profit', 'name'].indexOf(ui.sort) >= 0 ? ui.sort : 'default',
-    refreshSec: [5, 10, 30, 0].indexOf(Number(ui.refreshSec)) >= 0 ? Number(ui.refreshSec) : 5
+    refreshSec: sec,
+    wsV4: true
   };
   return out;
 }
@@ -283,7 +343,32 @@ function recomputeHoldings() {
   });
   HOLD.byCode = map; HOLD.realized = realized; HOLD.realizedByCode = rc;
 }
+/* 지금 화면 문맥의 보유 출처 — 자동매매 연동 목록(3·4번)이나 거기서 연 상세면 'safe'/'risk', 아니면 ''(수동 trades) */
+function activeLinkedStrategy() {
+  if (!STATE) return '';
+  if (VIEW.screen === 'detail' && VIEW.detailLinked) return VIEW.detailLinked;
+  if (VIEW.screen === 'list') { var l = activeList(); return (l && l.linkedStrategy) || ''; }
+  return '';
+}
+function linkedPosition(strategy, code) {
+  var s = AUTO.byStrategy[strategy];
+  return (s && s.byCode && s.byCode[code]) ? s.byCode[code] : null;
+}
+function holdingFromPos(p, code) {
+  var q = QUOTES[code];
+  var price = (q && q.price) ? q.price : (p.avg || 0);
+  var buyAmt = p.qty * p.avg;
+  var evalAmt = p.qty * price;
+  var pnl = evalAmt - buyAmt;
+  return { code: code, name: p.name, qty: p.qty, avg: p.avg, price: price, buyAmt: buyAmt, evalAmt: evalAmt, pnl: pnl, pct: buyAmt > 0 ? pnl / buyAmt * 100 : 0, auto: p.from || 'auto-trader' };
+}
 function holdingView(code) {
+  var ls = activeLinkedStrategy();
+  if (ls) {
+    var p = linkedPosition(ls, code);
+    if (!p || !(p.qty > 0)) return null;
+    return holdingFromPos(p, code);
+  }
   var h = HOLD.byCode[code];
   if (!h || h.qty <= 0) return null;
   var q = QUOTES[code];
@@ -609,12 +694,372 @@ function fetchRelayHealth(relay) {
   if (!base) return Promise.resolve({ ok: false, error: '중계기 주소를 먼저 입력하세요' });
   return fetch(base + '/health', { cache: 'no-store' }).then(function (r) {
     return r.json().catch(function () { return null; }).then(function (j) {
-      if (r.ok && j && j.ok) return { ok: true, service: j.service || 'kis-relay', hosts: j.hosts || [] };
+      if (r.ok && j && j.ok) return { ok: true, service: j.service || 'kis-relay', hosts: j.hosts || [], version: String(j.version || ''), ws: !!j.ws };
       return { ok: false, error: '중계기 응답이 올바르지 않습니다 (HTTP ' + r.status + ')' };
     });
   }, function () {
     return { ok: false, error: '중계기에 연결하지 못했습니다 — 주소와 인터넷 연결을 확인하세요' };
   });
+}
+
+/* =========================================================================
+   KIS WebSocket 실시간 체결·호가 (Cloudflare Worker v4 /ws 경유)
+   · POST /oauth2/Approval → approval_key → wss://<중계기>/ws[?env=mock] → KIS ops.koreainvestment.com:21000/31000
+   · H0STCNT0 실시간 체결(46필드) · H0STASP0 실시간 호가(59필드)
+   · 현재 관심목록(최대 35종목)을 체결 구독, 종목 상세를 열면 해당 종목 호가를 추가 구독
+   · PINGPONG JSON은 받은 원문을 그대로 되돌려 보낸다(세션 유지)
+   · 연결 실패·끊김·무데이터(장 마감 등) 시 기존 REST 폴링으로 자동 폴백
+   ========================================================================= */
+var LS_APPR = 'stockWatch.approval.v1';
+var WS_TRADE_LIMIT = 35;
+var WS_STALE_CLOSED_MS = 10000;
+var WS_STALE_OPEN_MS = 45000;
+var WS = {
+  sock: null, state: 'off', approval: '', approvalExp: 0, approvalKey: '',
+  subTrade: {}, subAsk: {}, openedAt: 0, lastDataAt: 0, lastMsgAt: 0,
+  stale: false, retry: 0, retryTimer: null, watchTimer: null, connecting: false,
+  lastError: '', pongs: 0, ticks: 0, asks: 0, closedByUs: false, limitNoted: false
+};
+function wsSupported() { return typeof WebSocket !== 'undefined'; }
+function wsModeSelected() { return !!(STATE && STATE.ui && Number(STATE.ui.refreshSec) === -1); }
+function wsEndpoint() {
+  var base = String((SET && SET.kis && SET.kis.relay) || '').trim().replace(/\/+$/, '');
+  if (!base) return '';
+  var u = base.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:') + '/ws';
+  if (SET.kis.mode !== 'live') u += '?env=mock';
+  return u;
+}
+function wsSubCount() { return Object.keys(WS.subTrade).length + Object.keys(WS.subAsk).length; }
+function wsIsLive() { return WS.state === 'on' && !WS.stale && wsSubCount() > 0; }
+function wsMarketClosed() { return marketState().code === 'closed'; }
+
+function kisApproval(force) {
+  var key = String(SET.kis.appKey || '').slice(0, 12) + '|' + SET.kis.mode + '|' + String(SET.kis.relay || '');
+  if (!force) {
+    if (WS.approval && WS.approvalKey === key && WS.approvalExp - 600000 > Date.now()) return Promise.resolve(WS.approval);
+    var c = readJSON(LS_APPR);
+    if (c && c.key === key && c.approval && Number(c.exp) - 600000 > Date.now()) {
+      WS.approval = c.approval; WS.approvalExp = Number(c.exp); WS.approvalKey = key;
+      return Promise.resolve(c.approval);
+    }
+  }
+  var url = kisBase() + '/oauth2/Approval';
+  var headers = { 'content-type': 'application/json; charset=utf-8', appkey: SET.kis.appKey || '' };
+  var body = { grant_type: 'client_credentials', appkey: SET.kis.appKey || '', secretkey: SET.kis.appSecret || '' };
+  return fetch(url, { method: 'POST', headers: headers, cache: 'no-store', body: JSON.stringify(body) }).then(function (r) {
+    return r.text().then(function (txt) {
+      var j = null;
+      try { j = JSON.parse(txt); } catch (e) { j = null; }
+      if (!j) { var e1 = new Error('중계기 응답을 해석할 수 없습니다 (HTTP ' + r.status + ')'); e1.code = 'relay-parse'; throw e1; }
+      if (!r.ok || !j.approval_key) {
+        var msg = j.error_description || j.error || j.msg1 || ('접속키 발급 실패 (HTTP ' + r.status + ')');
+        var e2 = new Error(msg); e2.code = j.error_code || j.msg_cd || 'approval'; throw e2;
+      }
+      WS.approval = String(j.approval_key);
+      WS.approvalExp = Date.now() + 23 * 3600 * 1000;
+      WS.approvalKey = key;
+      writeJSON(LS_APPR, { key: key, approval: WS.approval, exp: WS.approvalExp });
+      return WS.approval;
+    });
+  }, function () {
+    var e3 = new Error('중계기에 연결하지 못했습니다'); e3.code = 'relay-offline'; throw e3;
+  });
+}
+
+function wsDesired() {
+  var trade = [], ask = [], seen = {};
+  var list = activeList();
+  var items = (list && list.items) ? list.items : [];
+  for (var i = 0; i < items.length && trade.length < WS_TRADE_LIMIT; i++) {
+    var c = items[i] && items[i].code;
+    if (!c || seen[c]) continue;
+    seen[c] = 1; trade.push(c);
+  }
+  if (VIEW.screen === 'detail' && VIEW.detailCode) {
+    if (seen[VIEW.detailCode] || trade.length < WS_TRADE_LIMIT) {
+      /* 상세 종목은 호가(H0STASP0)로 구독하고, 체결 구독에도 포함(최대 35종목) */
+      if (!seen[VIEW.detailCode]) { seen[VIEW.detailCode] = 1; trade.push(VIEW.detailCode); }
+    }
+    ask.push(VIEW.detailCode);
+  }
+  return { trade: trade, ask: ask };
+}
+function wsSubMessage(trId, trKey, trType) {
+  return JSON.stringify({
+    header: { approval_key: WS.approval, custtype: 'P', tr_type: String(trType), 'content-type': 'utf-8' },
+    body: { input: { tr_id: trId, tr_key: trKey } }
+  });
+}
+function wsSendSub(trId, trKey, trType) {
+  if (!WS.sock || WS.sock.readyState !== 1) return false;
+  try { WS.sock.send(wsSubMessage(trId, trKey, trType)); WS.lastMsgAt = Date.now(); return true; } catch (e) { return false; }
+}
+function wsSyncSubscriptions() {
+  if (WS.state !== 'on' || !WS.sock || WS.sock.readyState !== 1) return;
+  var want = wsDesired();
+  var wt = {}, wa = {};
+  want.trade.forEach(function (c) { wt[c] = 1; });
+  want.ask.forEach(function (c) { wa[c] = 1; });
+  Object.keys(WS.subTrade).forEach(function (c) {
+    if (!wt[c]) { wsSendSub('H0STCNT0', c, '2'); delete WS.subTrade[c]; }
+  });
+  Object.keys(WS.subAsk).forEach(function (c) {
+    if (!wa[c]) { wsSendSub('H0STASP0', c, '2'); delete WS.subAsk[c]; }
+  });
+  want.trade.forEach(function (c) {
+    if (!WS.subTrade[c]) { if (wsSendSub('H0STCNT0', c, '1')) WS.subTrade[c] = 1; }
+  });
+  want.ask.forEach(function (c) {
+    if (!WS.subAsk[c]) { if (wsSendSub('H0STASP0', c, '1')) WS.subAsk[c] = 1; }
+  });
+  WS.limitNoted = want.trade.length >= WS_TRADE_LIMIT && itemsCountActive() > WS_TRADE_LIMIT;
+  if (typeof updateWsUI === 'function') updateWsUI();
+}
+function itemsCountActive() {
+  var l = activeList(); return l && l.items ? l.items.length : 0;
+}
+function wsEnsureWatch() {
+  if (WS.watchTimer) return;
+  WS.watchTimer = setInterval(wsTickWatch, 1500);
+}
+function wsStopWatch() {
+  if (WS.watchTimer) { clearInterval(WS.watchTimer); WS.watchTimer = null; }
+}
+function wsTickWatch() {
+  if (!wsModeSelected() || !kisConfigured()) return;
+  if (WS.state !== 'on') return;
+  var idle = Date.now() - Math.max(WS.openedAt || 0, WS.lastDataAt || 0);
+  var limit = wsMarketClosed() ? WS_STALE_CLOSED_MS : WS_STALE_OPEN_MS;
+  var stale = idle > limit || wsSubCount() === 0;
+  if (stale !== WS.stale) {
+    WS.stale = stale;
+    if (typeof updateWsUI === 'function') updateWsUI();
+    if (typeof schedulePoll === 'function') schedulePoll();
+  }
+}
+function wsScheduleRetry() {
+  if (WS.retryTimer) clearTimeout(WS.retryTimer);
+  var delay = Math.min(30000, 2000 * Math.pow(2, Math.min(4, WS.retry)));
+  WS.retry++;
+  WS.retryTimer = setTimeout(function () { WS.retryTimer = null; wsStart(false); }, delay);
+}
+function wsOnFailure(msg) {
+  WS.state = 'fallback';
+  WS.lastError = String(msg || 'WS 연결 실패');
+  wsScheduleRetry();
+  if (typeof updateWsUI === 'function') updateWsUI();
+  if (typeof schedulePoll === 'function') schedulePoll();
+}
+function wsStart(force) {
+  if (!wsModeSelected() || !kisConfigured() || !wsSupported()) { if (typeof schedulePoll === 'function') schedulePoll(); return; }
+  if (force) wsStop(true);
+  if (WS.state === 'on' || WS.connecting) return;
+  if (WS.retryTimer) { clearTimeout(WS.retryTimer); WS.retryTimer = null; }
+  WS.connecting = true; WS.closedByUs = false; WS.state = 'connecting'; WS.lastError = '';
+  wsEnsureWatch();
+  kisApproval(false).then(function (appr) {
+    if (!wsModeSelected() || !kisConfigured() || WS.closedByUs) { WS.connecting = false; wsStopWatch(); return; }
+    var url = wsEndpoint();
+    var sock;
+    try { sock = new WebSocket(url); } catch (e) { WS.connecting = false; wsOnFailure('웹소켓 주소 오류: ' + ((e && e.message) || e)); return; }
+    WS.sock = sock;
+    sock.onopen = function () {
+      if (WS.sock !== sock) return;
+      WS.connecting = false; WS.state = 'on'; WS.retry = 0; WS.openedAt = Date.now();
+      WS.lastMsgAt = Date.now(); WS.lastDataAt = Date.now(); WS.stale = false;
+      WS.subTrade = {}; WS.subAsk = {};
+      wsSyncSubscriptions();
+      if (typeof schedulePoll === 'function') schedulePoll();
+      if (typeof updateWsUI === 'function') updateWsUI();
+    };
+    sock.onmessage = function (ev) { if (WS.sock === sock) wsHandleMessage(ev.data); };
+    sock.onerror = function () { /* onclose가 뒤따라 실패를 처리한다 */ };
+    sock.onclose = function () {
+      if (WS.sock !== sock) return;
+      WS.sock = null; WS.connecting = false;
+      var wasOn = WS.state === 'on';
+      if (WS.closedByUs || !wsModeSelected() || !kisConfigured()) {
+        WS.state = 'off';
+        if (typeof schedulePoll === 'function') schedulePoll();
+        if (typeof updateWsUI === 'function') updateWsUI();
+        return;
+      }
+      WS.state = 'fallback';
+      WS.stale = false;
+      WS.lastError = wasOn ? 'WS 연결이 끊겼습니다' : (WS.lastError || 'WS 연결 실패');
+      wsScheduleRetry();
+      if (typeof schedulePoll === 'function') schedulePoll();
+      if (typeof updateWsUI === 'function') updateWsUI();
+    };
+  }, function (err) {
+    WS.connecting = false;
+    wsOnFailure((err && err.message) || '접속키 발급 실패');
+  });
+}
+function wsStop(silent) {
+  WS.closedByUs = true;
+  if (WS.retryTimer) { clearTimeout(WS.retryTimer); WS.retryTimer = null; }
+  wsStopWatch();
+  var s = WS.sock;
+  WS.sock = null;
+  WS.state = 'off'; WS.connecting = false; WS.stale = false;
+  WS.subTrade = {}; WS.subAsk = {}; WS.retry = 0; WS.lastError = '';
+  if (s) {
+    s.onopen = s.onmessage = s.onerror = s.onclose = null;
+    try { s.close(); } catch (e) { /* ignore */ }
+  }
+  if (!silent && typeof schedulePoll === 'function') schedulePoll();
+}
+function wsHandleMessage(raw) {
+  if (typeof raw !== 'string' || !raw) return;
+  WS.lastMsgAt = Date.now();
+  var c0 = raw.charCodeAt(0);
+  if (c0 === 48 || c0 === 49) { wsParseRealtime(raw); return; }
+  var j = null;
+  try { j = JSON.parse(raw); } catch (e) { return; }
+  if (!j || !j.header) return;
+  if (j.header.tr_id === 'PINGPONG') {
+    try { if (WS.sock) { WS.sock.send(raw); WS.pongs++; } } catch (e) { /* ignore */ }
+    return;
+  }
+  var body = j.body || {};
+  if (body.rt_cd != null && String(body.rt_cd) !== '0') {
+    WS.lastError = String(body.msg_cd || '') + ' ' + String(body.msg1 || '');
+    var k = j.header.tr_key, tr = j.header.tr_id;
+    if (tr === 'H0STCNT0') delete WS.subTrade[k];
+    else if (tr === 'H0STASP0') delete WS.subAsk[k];
+    if (/approval|APPROVAL|OPSP0001/i.test(raw)) {
+      WS.approval = ''; WS.approvalExp = 0;
+      try { if (WS.sock) WS.sock.close(); } catch (e) { /* ignore */ }
+    }
+    if (typeof updateWsUI === 'function') updateWsUI();
+  }
+}
+function wsParseRealtime(raw) {
+  var p = raw.split('|');
+  if (p.length < 4) return;
+  if (p[0] !== '0') return; /* 암호화(1) 데이터는 평문 구독만 사용하므로 처리하지 않는다 */
+  var trId = p[1];
+  var cnt = Number(p[2]) || 1;
+  var v = p.slice(3).join('|').split('^');
+  if (trId === 'H0STCNT0') {
+    var w = 46;
+    if (v.length < w) return;
+    if (v.length !== w * cnt && v.length % cnt === 0 && v.length / cnt >= w) w = v.length / cnt;
+    for (var i = 0; i < cnt; i++) {
+      var off = i * w;
+      if (off + w > v.length) break;
+      wsApplyTrade(v, off);
+    }
+  } else if (trId === 'H0STASP0') {
+    var w2 = 59;
+    if (v.length < 45) return;
+    if (v.length !== w2 * cnt && v.length % cnt === 0 && v.length / cnt >= 45) w2 = v.length / cnt;
+    for (var k = 0; k < cnt; k++) {
+      var off2 = k * w2;
+      if (off2 + w2 > v.length) break;
+      wsApplyAsk(v, off2);
+    }
+  }
+}
+function wsTouchLive() {
+  WS.lastDataAt = Date.now();
+  if (WS.stale) { WS.stale = false; if (typeof schedulePoll === 'function') schedulePoll(); if (typeof updateWsUI === 'function') updateWsUI(); }
+  if (POLL.timer) { clearTimeout(POLL.timer); POLL.timer = null; POLL.timerSec = 0; }
+  POLL.lastAt = Date.now(); POLL.source = 'kis'; POLL.error = '';
+}
+function wsApplyTrade(v, o) {
+  var code = String(v[o] || '');
+  if (!/^[0-9A-Za-z]{6}$/.test(code)) return;
+  var price = num(v[o + 2]);
+  if (!(price > 0)) return;
+  var time = String(v[o + 1] || '');
+  var sign = String(v[o + 3] || '');
+  var absDiff = Math.abs(num(v[o + 4]));
+  var absPct = Math.abs(num(v[o + 5]));
+  var diff = (sign === '1' || sign === '2') ? absDiff : ((sign === '4' || sign === '5') ? -absDiff : 0);
+  var open = num(v[o + 7]), high = num(v[o + 8]), low = num(v[o + 9]);
+  var ask1 = num(v[o + 10]), bid1 = num(v[o + 11]);
+  var tvol = num(v[o + 12]), vol = num(v[o + 13]), trval = num(v[o + 14]);
+  var strength = num(v[o + 18]);
+  var kind = String(v[o + 21] || '');
+  var old = QUOTES[code];
+  var prev = (old && old.prevClose > 0) ? old.prevClose : (price - diff);
+  if (!(prev > 0)) prev = price;
+  var prevPrice = old ? num(old.price) : null;
+  var pct = prev ? diff / prev * 100 : ((sign === '4' || sign === '5') ? -absPct : absPct);
+  var q = old || { code: code, name: stockName(code), market: stockMarket(code) };
+  q.code = code; q.name = stockName(code, q.name); q.market = q.market || stockMarket(code);
+  q.price = price; q.prevClose = prev; q.change = diff; q.changePct = pct;
+  if (open > 0) q.open = open;
+  if (high > 0) q.high = high;
+  if (low > 0) q.low = low;
+  if (vol > 0) q.vol = vol;
+  if (trval > 0) q.trValue = trval;
+  if (strength > 0) q.strength = strength;
+  if (ask1 > 0) q.ask1 = ask1;
+  if (bid1 > 0) q.bid1 = bid1;
+  q.src = 'kis'; q.ws = true; q.at = Date.now();
+  QUOTES[code] = q;
+  var tk = TICKS[code];
+  if (!tk || !tk.rows) tk = TICKS[code] = { rows: [], src: 'kis', at: Date.now() };
+  var top = tk.rows[0];
+  if (!top || top.t !== time || num(top.price) !== price || num(top.vol) !== tvol) {
+    tk.rows.unshift({ t: time, price: price, diff: diff, pct: pct, vol: tvol, strength: strength || (old && old.strength) || 0 });
+    if (tk.rows.length > 60) tk.rows.length = 60;
+  }
+  tk.at = Date.now(); tk.src = 'kis';
+  var dir = '';
+  if (prevPrice != null && price > prevPrice) dir = 'up';
+  else if (prevPrice != null && price < prevPrice) dir = 'down';
+  else if (kind === '1') dir = 'up';
+  else if (kind === '5') dir = 'down';
+  WS.ticks++;
+  wsTouchLive();
+  if (typeof wsOnTradeTick === 'function') wsOnTradeTick(code, dir);
+}
+function wsApplyAsk(v, o) {
+  var code = String(v[o] || '');
+  if (!/^[0-9A-Za-z]{6}$/.test(code)) return;
+  var time = String(v[o + 1] || '');
+  var asks = [], bids = [], ta = 0, tb = 0;
+  for (var i = 0; i < 10; i++) {
+    var ap = num(v[o + 3 + i]), aq = num(v[o + 23 + i]);
+    var bp = num(v[o + 13 + i]), bq = num(v[o + 33 + i]);
+    asks.push({ p: ap, q: aq }); bids.push({ p: bp, q: bq });
+    ta += aq; tb += bq;
+  }
+  var totalAsk = num(v[o + 43]) || ta, totalBid = num(v[o + 44]) || tb;
+  var old = ORDERBOOKS[code];
+  var dir = '';
+  if (old && old.asks && old.asks[0] && old.asks[0].p > 0) {
+    if (asks[0].p > old.asks[0].p) dir = 'up';
+    else if (asks[0].p < old.asks[0].p) dir = 'down';
+    else if (old.bids && old.bids[0]) {
+      if (bids[0].p > old.bids[0].p) dir = 'up';
+      else if (bids[0].p < old.bids[0].p) dir = 'down';
+    }
+  }
+  ORDERBOOKS[code] = {
+    asks: asks, bids: bids, totalAsk: totalAsk, totalBid: totalBid,
+    askIcdc: num(v[o + 54]), bidIcdc: num(v[o + 55]),
+    hour: time, expected: num(v[o + 47]), expectedVol: num(v[o + 49]),
+    vi: String(v[o + 58] || ''), src: 'kis', ws: true, at: Date.now()
+  };
+  WS.asks++;
+  wsTouchLive();
+  if (typeof wsOnAskTick === 'function') wsOnAskTick(code, dir);
+}
+/* 설정·원격 동기화 뒤 실시간(WS) 모드와 연결 상태를 맞춘다 */
+function wsSyncMode() {
+  if (!STATE) return;
+  if (wsModeSelected() && kisConfigured()) {
+    if (WS.state === 'off' && !WS.connecting) { WS.retry = 0; wsStart(false); }
+  } else if (WS.state !== 'off' || WS.connecting) {
+    wsStop(true);
+  }
+  if (typeof schedulePoll === 'function') schedulePoll();
+  if (typeof updateWsUI === 'function') updateWsUI();
 }
 
 function kisMarketOf(o, code) {
@@ -750,7 +1195,7 @@ function fetchInvestorKis(code) {
 /* =========================================================================
    시세 갱신 · 상세 데이터 로더
    ========================================================================= */
-var POLL = { timer: null, busy: false, lastAt: 0, source: 'sample', error: '', runId: 0 };
+var POLL = { timer: null, timerSec: 0, busy: false, again: false, lastAt: 0, source: 'sample', error: '', runId: 0 };
 var LOADING = {};
 var DETAIL_SAMPLE = { orderbook: sampleOrderbook, ticks: sampleTicks, daily: function (c) { return { bars: sampleBars(c) }; }, investor: sampleInvestor, chart: function (c) { return { bars: sampleBars(c) }; } };
 
@@ -762,7 +1207,7 @@ function watchedCodes() {
   return Object.keys(set);
 }
 function refreshAll(reason) {
-  if (POLL.busy) return Promise.resolve();
+  if (POLL.busy) { POLL.again = true; return Promise.resolve(); }
   POLL.busy = true;
   var run = ++POLL.runId;
   var codes = watchedCodes();
@@ -784,6 +1229,7 @@ function refreshAll(reason) {
         if (!QUOTES[code]) QUOTES[code] = sampleQuote(code);
       });
       if (okCount > 0) { POLL.source = 'kis'; POLL.error = errCount ? lastErr : ''; }
+      else if (!codes.length) { /* 빈 목록 — 시세 요청 없음(이전 상태 유지) */ }
       else { POLL.source = 'error'; POLL.error = lastErr || 'KIS 응답 없음'; }
     });
   } else {
@@ -794,6 +1240,7 @@ function refreshAll(reason) {
   return p.then(function () {
     POLL.busy = false; POLL.lastAt = Date.now();
     if (typeof onQuotesUpdated === 'function') onQuotesUpdated(reason);
+    if (POLL.again) { POLL.again = false; setTimeout(function () { refreshAll('queued'); }, 0); }
     if (VIEW.screen === 'detail' && VIEW.detailCode && kisConfigured() && POLL.source === 'kis') {
       if (VIEW.detailTab === 'orderbook') return loadDetailData(VIEW.detailCode, 'orderbook', true);
       if (VIEW.detailTab === 'ticks') return loadDetailData(VIEW.detailCode, 'ticks', true);
@@ -801,6 +1248,7 @@ function refreshAll(reason) {
   }, function (err) {
     POLL.busy = false; POLL.lastAt = Date.now(); POLL.source = 'error'; POLL.error = String((err && err.message) || err);
     if (typeof onQuotesUpdated === 'function') onQuotesUpdated(reason);
+    if (POLL.again) { POLL.again = false; setTimeout(function () { refreshAll('queued'); }, 0); }
   });
 }
 function detailCache(kind) {
@@ -894,6 +1342,103 @@ function ghRepoTouch() {
     return res.json().catch(function () { return null; }).then(function (json) { return { status: res.status, ok: res.ok, json: json }; });
   }, function () { return { status: 0, ok: false, json: null }; });
 }
+/* ---------------- 자동매매(auto-trader/state.json) 보유 종목 불러오기 ----------------
+   paper.safe.positions → 3번 목록(🤖 안전형 보유) · paper.aggressive.positions → 4번 목록(⚡ 위험형 보유)
+   수동 trades(HOLD)와는 완전히 분리되어 있으며, 여기서는 읽기만 한다. */
+function buildAutoPositions(arr) {
+  var list = [], byCode = {};
+  (arr || []).forEach(function (p) {
+    if (!p || !p.code) return;
+    var code = String(p.code);
+    var qty = num(p.qty);
+    var avg = num(p.avg) || num(p.avg_price) || 0;
+    if (!(qty > 0)) return;
+    var name = String(p.name || stockName(code));
+    var rec = { code: code, name: name, qty: qty, avg: avg, price: num(p.price) || 0, from: 'auto-trader' };
+    list.push(rec); byCode[code] = rec;
+  });
+  return { list: list, byCode: byCode };
+}
+function setAutoHoldings(safePos, riskPos, syncItems) {
+  var empty = !safePos && !riskPos;
+  AUTO.byStrategy.safe = empty ? { list: [], byCode: {} } : buildAutoPositions(safePos);
+  AUTO.byStrategy.risk = empty ? { list: [], byCode: {} } : buildAutoPositions(riskPos);
+  if (syncItems && STATE) {
+    var changed = false;
+    STATE.lists.forEach(function (l) {
+      if (!l.linkedStrategy) return;
+      var arr = AUTO.byStrategy[l.linkedStrategy] ? AUTO.byStrategy[l.linkedStrategy].list : [];
+      var next = arr.map(function (p) { return { code: p.code, name: stockName(p.code, p.name) }; });
+      var same = next.length === l.items.length && next.every(function (it, i) { return l.items[i].code === it.code && l.items[i].name === it.name; });
+      if (!same) { l.items = next; changed = true; }
+    });
+    if (changed) {
+      STATE.updatedAt = Date.now();
+      saveState();
+      if (syncEnabled()) {
+        SYNC.status = 'pending';
+        if (SYNC.timer) clearTimeout(SYNC.timer);
+        SYNC.timer = setTimeout(function () { SYNC.timer = null; pushRemote(false); }, 1600);
+        updateSyncUI();
+      }
+    }
+  }
+}
+function autoSignature() {
+  function part(strategy) {
+    var s = AUTO.byStrategy[strategy];
+    return (s && s.list ? s.list : []).map(function (p) { return p.code + ':' + p.qty + ':' + p.avg; }).join(',');
+  }
+  var ls = (STATE && STATE.lists) ? STATE.lists.map(function (l) {
+    return l.id + ':' + (l.linkedStrategy || '') + ':' + l.items.map(function (i) { return i.code; }).join(',');
+  }).join(';') : '';
+  return [AUTO.loaded ? 1 : 0, AUTO.error || '', part('safe'), part('risk'), ls].join('|');
+}
+function fetchAutoTrader(manual) {
+  if (!autoLinkEnabled()) {
+    if (manual && typeof showToast === 'function') showToast('GitHub 토큰을 연결하면 자동매매 보유 종목이 연계됩니다');
+    return Promise.resolve(false);
+  }
+  if (AUTO.loading) return Promise.resolve(false);
+  AUTO.loading = true;
+  var url = 'https://api.github.com/repos/' + SET.sync.owner + '/' + SET.sync.repo + '/contents/auto-trader/state.json?ref=main&t=' + Date.now();
+  var headers = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + syncToken() };
+  return fetch(url, { headers: headers, cache: 'no-store' }).then(function (res) {
+    return res.json().catch(function () { return null; }).then(function (json) {
+      AUTO.loading = false;
+      if (res.status === 404) {
+        setAutoHoldings(null, null, true);
+        AUTO.loaded = true; AUTO.at = Date.now(); AUTO.error = ''; AUTO.sha = '';
+        if (typeof onAutoHoldingsUpdated === 'function') onAutoHoldingsUpdated(manual);
+        return true;
+      }
+      if (!res.ok || !json || !json.content) {
+        AUTO.error = syncErrText(res.status, json);
+        if (typeof onAutoHoldingsUpdated === 'function') onAutoHoldingsUpdated(manual);
+        if (manual && typeof showToast === 'function') showToast('자동매매 기록을 불러오지 못했습니다 — ' + AUTO.error);
+        return false;
+      }
+      var data = null;
+      try { data = JSON.parse(b64dec(json.content)); } catch (e) { data = null; }
+      var paper = (data && data.paper) || {};
+      var safePos = (paper.safe && Array.isArray(paper.safe.positions)) ? paper.safe.positions : [];
+      var riskPos = (paper.aggressive && Array.isArray(paper.aggressive.positions)) ? paper.aggressive.positions : [];
+      AUTO.sha = String(json.sha || '');
+      setAutoHoldings(safePos, riskPos, true);
+      AUTO.loaded = true; AUTO.at = Date.now(); AUTO.error = '';
+      if (typeof onAutoHoldingsUpdated === 'function') onAutoHoldingsUpdated(manual);
+      if (manual && typeof showToast === 'function') showToast('자동매매 보유 종목을 불러왔습니다 (안전형 ' + AUTO.byStrategy.safe.list.length + ' · 위험형 ' + AUTO.byStrategy.risk.list.length + ')');
+      return true;
+    });
+  }, function () {
+    AUTO.loading = false;
+    AUTO.error = '인터넷 연결을 확인해 주세요';
+    if (typeof onAutoHoldingsUpdated === 'function') onAutoHoldingsUpdated(manual);
+    if (manual && typeof showToast === 'function') showToast('자동매매 기록을 불러오지 못했습니다 — ' + AUTO.error);
+    return false;
+  });
+}
+
 function applyRemoteState(remote) {
   STATE = remote;
   saveState();

@@ -85,6 +85,19 @@ svg{display:block}
 .pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;flex:0 0 auto}
 .pill.live{color:#34d399;border-color:rgba(52,211,153,.36);background:rgba(52,211,153,.09)}
 .pill.live .dot{animation:pulse 1.8s ease-in-out infinite}
+.pill .bolt{font-size:11px;line-height:1;display:inline-block}
+.pill.ws{color:#34d399;border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.12)}
+.row.tick-up{animation:tickFlashUp .35s ease-out}
+.row.tick-down{animation:tickFlashDown .35s ease-out}
+@keyframes tickFlashUp{0%{background-color:rgba(240,68,82,.34);box-shadow:0 0 0 1.5px rgba(240,68,82,.75) inset}100%{background-color:transparent;box-shadow:0 0 0 0 rgba(240,68,82,0) inset}}
+@keyframes tickFlashDown{0%{background-color:rgba(59,130,246,.34);box-shadow:0 0 0 1.5px rgba(59,130,246,.75) inset}100%{background-color:transparent;box-shadow:0 0 0 0 rgba(59,130,246,0) inset}}
+@keyframes flashBgUp{0%{background-color:rgba(240,68,82,.45);box-shadow:0 0 12px rgba(240,68,82,.55)}100%{background-color:transparent;box-shadow:none}}
+@keyframes flashBgDown{0%{background-color:rgba(59,130,246,.45);box-shadow:0 0 12px rgba(59,130,246,.55)}100%{background-color:transparent;box-shadow:none}}
+.flash-up{animation:flashBgUp .35s ease-out;border-radius:6px}
+.flash-down{animation:flashBgDown .35s ease-out;border-radius:6px}
+.lk-badge{display:inline-flex;align-items:center;font-size:9.5px;font-weight:800;color:#bfdbfe;background:rgba(59,130,246,.16);border:1px solid rgba(59,130,246,.36);border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:middle;letter-spacing:0;white-space:nowrap}
+.lk-tag{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;color:#bfdbfe;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.32);border-radius:999px;padding:2px 7px;white-space:nowrap}
+.linked-empty .empty-ico{font-size:25px}
 .pill.sample{color:#fbbf24;border-color:rgba(251,191,36,.34);background:rgba(251,191,36,.08)}
 .pill.err{color:#f87171;border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.1)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
@@ -398,6 +411,9 @@ body.detail .sumbar{display:none}
 .lm-handle{flex:0 0 auto;width:20px;height:34px;display:inline-flex;align-items:center;justify-content:center;color:#71809a;border-radius:6px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;padding:0}
 .lm-handle:hover{color:#cfd8e8;background:#1b2538}
 .lm-handle:active{cursor:grabbing;color:var(--gold2)}
+.lm-handle.off{opacity:.22;pointer-events:none}
+.lm-row.linked{background:#131c2c;border-color:#26354f}
+.link-note{margin:8px 12px 0;padding:8px 11px;border:1px solid rgba(59,130,246,.32);background:rgba(59,130,246,.08);border-radius:10px;font-size:11.5px;line-height:1.55;color:#bcd3f5;font-weight:600}
 .lm-handle svg{width:14px;height:14px;pointer-events:none}
 .lm-row.dragging{border-color:#4c6ea8;background:#1a2438;box-shadow:0 0 0 1.5px rgba(76,110,168,.55);position:relative;z-index:2}
 .lm-row.pick svg{width:17px;height:17px;color:var(--muted)}
@@ -475,8 +491,9 @@ body.sheet-open .toast{bottom:auto;top:18px}
   .sync-mini span{display:none}
   .sync-mini{padding:0 1px}
   .last-upd{min-width:44px;font-size:10px}
-  .chips button{padding:3px 6px}
-  .top-row2{gap:5px}
+  .chips button{padding:3px 5px;font-size:10px}
+  .top-row2{gap:4px}
+  .pill{padding:3px 6px;font-size:10px}
 }
 @media (max-width:359px){
   .row-top{grid-template-columns:minmax(0,1fr) 46px 110px;column-gap:6px}
@@ -549,7 +566,8 @@ body.sheet-open .toast{bottom:auto;top:18px}
       <div class="top-row2">
         <span id="badgeSource" class="pill sample"><i class="dot"></i>샘플 시세</span>
         <div class="chips" id="refreshChips" role="group" aria-label="자동 갱신 주기">
-          <button data-act="set-sec" data-sec="5" class="on">5초</button>
+          <button data-act="set-sec" data-sec="-1" class="on" title="실시간(WS) — WebSocket 실시간 체결·호가 (0.1초 푸시)" aria-label="실시간(WS)">실시간</button>
+          <button data-act="set-sec" data-sec="5">5초</button>
           <button data-act="set-sec" data-sec="10">10초</button>
           <button data-act="set-sec" data-sec="30">30초</button>
           <button data-act="set-sec" data-sec="0">수동</button>

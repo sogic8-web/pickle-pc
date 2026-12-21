@@ -88,6 +88,25 @@ function updateSyncUI() {
 function onRemoteApplied() {
   if (VIEW.sheet) closeSheet();
   renderAll();
+  if (typeof wsSyncMode === 'function') wsSyncMode();
+  if (typeof fetchAutoTrader === 'function' && autoLinkEnabled()) fetchAutoTrader(false);
+}
+function onAutoHoldingsUpdated(manual) {
+  var sig = autoSignature();
+  var changed = sig !== AUTO._sig;
+  AUTO._sig = sig;
+  if (!changed && !manual) { if (typeof schedulePoll === 'function') schedulePoll(); return; }
+  if (VIEW.sheet === 'lists') renderSheet();
+  renderAll();
+  var codes = watchedCodes();
+  var need = codes.filter(function (c) { return !QUOTES[c]; });
+  if (!kisConfigured()) {
+    codes.forEach(function (c) { if (!QUOTES[c]) QUOTES[c] = sampleQuote(c); });
+  } else if (need.length) {
+    refreshAll('auto-link');
+  }
+  if (typeof schedulePoll === 'function') schedulePoll();
+  if (manual && VIEW.screen === 'list') renderListTop();
 }
 
 /* =========================================================================
@@ -132,21 +151,49 @@ function renderListPager() {
   }
   if (label) label.textContent = (cur + 1) + ' / ' + lists.length;
 }
+function effectivePollSec() {
+  var sec = Number(STATE.ui.refreshSec);
+  if (sec === -1) return 5;
+  return sec > 0 ? sec : 0;
+}
+function wsStatusTitle() {
+  if (WS.state === 'on') {
+    return '한국투자증권 WebSocket 실시간 체결·호가 (' + (SET.kis.mode === 'live' ? '실전' : '모의') + ')' +
+      (WS.limitNoted ? ' · 관심목록 ' + itemsCountActive() + '종목 중 앞 ' + WS_TRADE_LIMIT + '종목만 구독' : '') +
+      (WS.stale ? ' · 데이터 없음 — 5초 자동 갱신 병행' : '');
+  }
+  return (WS.lastError ? 'WS ' + WS.lastError : 'WS 연결 대기') + ' — 5초 자동 갱신으로 동작';
+}
 function renderListTop() {
   var list = activeList();
   if (!list) return;
   renderListPager();
-  $('#listTitleText').innerHTML = esc(list.name) + ' <span class="cnt">(' + list.items.length + ')</span>';
+  $('#listTitleText').innerHTML = esc(list.name) + (list.linkedStrategy ? ' <span class="lk-badge">자동 연동</span>' : '') + ' <span class="cnt">(' + list.items.length + ')</span>';
+  var lk = list.linkedStrategy || '';
+  if (lk) {
+    var titleBtn = $('#btnListTitle');
+    if (titleBtn) titleBtn.title = '자동매매(' + linkedStrategyLabel(lk) + ') 보유 종목 — 자동으로 갱신됩니다';
+  }
   var be = $('#btnEdit');
   if (be) {
+    be.hidden = !!lk;
     be.classList.toggle('on', !!VIEW.editMode);
     be.innerHTML = VIEW.editMode ? '<span class="txt">완료</span>' : ICO.edit;
     be.title = VIEW.editMode ? '편집 완료' : '편집 (삭제·다른 목록으로 이동)';
   }
-  var eb = $('#editBanner'); if (eb) eb.hidden = !VIEW.editMode;
+  var eb = $('#editBanner'); if (eb) eb.hidden = !VIEW.editMode || !!lk;
   var b = $('#badgeSource');
   if (b) {
-    if (kisConfigured() && POLL.source === 'kis') { b.className = 'pill live'; b.innerHTML = '<i class="dot"></i>실시간 KIS'; b.title = (SET.kis.mode === 'live' ? '실전' : '모의') + ' 중계기 연결됨'; }
+    if (wsIsLive()) {
+      b.className = 'pill live ws';
+      b.innerHTML = '<span class="bolt">⚡</span> WS 실시간';
+      b.title = wsStatusTitle();
+    } else if (kisConfigured() && POLL.source === 'kis') {
+      var sec = effectivePollSec();
+      b.className = 'pill live';
+      b.innerHTML = '<i class="dot"></i>실시간 KIS' + (sec > 0 ? ' (' + sec + '초)' : '');
+      b.title = (SET.kis.mode === 'live' ? '실전' : '모의') + ' 중계기 연결됨' + (wsModeSelected() ? ' · ' + wsStatusTitle() : '');
+    }
     else if (kisConfigured() && POLL.source === 'error') { b.className = 'pill err'; b.innerHTML = '<i class="dot"></i>연결 오류 · 샘플'; b.title = POLL.error || 'KIS 오류'; }
     else { b.className = 'pill sample'; b.innerHTML = '<i class="dot"></i>샘플 시세'; b.title = 'KIS를 연결하면 실시간 시세로 바뀝니다'; }
   }
@@ -227,6 +274,22 @@ function renderListRows() {
   if ((typeof DRAG !== 'undefined' && DRAG.active) || (typeof SWIPE !== 'undefined' && SWIPE.horiz)) return;
   var list = activeList();
   if (!list || !list.items.length) {
+    var lk0 = list && list.linkedStrategy;
+    if (lk0) {
+      var lab = linkedStrategyLabel(lk0), sub;
+      if (!autoLinkEnabled()) sub = 'GitHub 토큰을 연결하면 자동매매 보유 종목을 불러옵니다.';
+      else if (AUTO.loading) sub = '자동매매 보유 종목을 불러오는 중…';
+      else if (AUTO.error) sub = '자동매매 기록을 불러오지 못했습니다 (' + esc(AUTO.error) + ') — 새로고침을 눌러 다시 시도하세요.';
+      else if (!AUTO.loaded) sub = '자동매매 보유 종목을 확인하는 중…';
+      else sub = '자동매매(' + lab + ')에서 매수한 종목이 생기면 여기에 자동으로 표시됩니다. 새로고침·동기화 때 최신 보유로 갱신됩니다.';
+      host.innerHTML = '<div class="empty linked-empty">' +
+        '<div class="empty-ico">' + (lk0 === 'safe' ? '🛡️' : '🔥') + '</div>' +
+        '<div class="empty-t">자동매매(' + lab + ') 보유 종목이 없습니다</div>' +
+        '<div class="empty-s">' + sub + '</div>' +
+        '<button class="btn-ghost" data-act="refresh-now">자동매매 보유 불러오기</button>' +
+        '</div>';
+      return;
+    }
     host.innerHTML = '<div class="empty">' +
       '<div class="empty-ico">' + ICO.search + '</div>' +
       '<div class="empty-t">이 관심목록이 비어 있습니다</div>' +
@@ -235,6 +298,7 @@ function renderListRows() {
       '</div>';
     return;
   }
+  if (list.linkedStrategy && VIEW.editMode) VIEW.editMode = false;
   var items = sortedListItems(list);
   host.innerHTML = items.map(function (it, i) { return rowHTML(it, i, items.length); }).join('');
 }
@@ -252,11 +316,16 @@ function renderSumBar() {
   if (!rp) return;
   var cls = t.buy > 0 ? dirClass(t.pnl) : 'muted';
   rp.textContent = fmtPct(t.pct, 2) + ' %'; rp.className = 'sl-num ' + cls;
-  pn.textContent = t.buy > 0 ? fmtWon(t.pnl) : '0원'; pn.className = 'sl-num ' + cls;
-  sb.textContent = fmt(Math.round(t.buy)) + '원'; sb.className = 'sl-num2';
-  se.textContent = fmt(Math.round(t.eval)) + '원'; se.className = 'sl-num2';
+  pn.textContent = t.buy > 0 ? fmtWon(t.pnl) : '0'; pn.className = 'sl-num ' + cls;
+  sb.textContent = fmt(Math.round(t.buy)); sb.className = 'sl-num2';
+  se.textContent = fmt(Math.round(t.eval)); se.className = 'sl-num2';
   var scope = $('#sumScope'); if (scope) scope.textContent = t.held > 0 ? ('보유 ' + t.held + '종목') : '보유 없음';
-  var tag = $('#sumTag'); if (tag) tag.textContent = '통합';
+  var tag = $('#sumTag');
+  if (tag) {
+    var al = activeList(), lk = al && al.linkedStrategy;
+    tag.textContent = lk ? (lk === 'safe' ? '안전' : '위험') : '통합';
+    tag.title = lk ? ('자동매매(' + linkedStrategyLabel(lk) + ') 보유 기준') : '현재 관심목록의 보유종목 기준';
+  }
 }
 
 /* =========================================================================
@@ -272,7 +341,10 @@ function renderDetailTop() {
     fav.innerHTML = inList ? ICO.starOn : ICO.star;
     fav.classList.toggle('on', inList);
     fav.title = inList ? '현재 관심목록에서 빼기' : '현재 관심목록에 추가';
+    fav.hidden = !!VIEW.detailLinked;
   }
+  var dmv = $('[data-act="detail-move"]');
+  if (dmv) dmv.hidden = !!VIEW.detailLinked;
 }
 function renderTabs() {
   $$('#detailTabs .tab').forEach(function (b) {
@@ -336,7 +408,7 @@ function renderQuoteHead() {
   var ms = marketState();
   host.innerHTML =
     '<div class="qh-top">' +
-      '<div class="qh-tags"><span class="tag">' + esc(q.market || stockMarket(code)) + '</span><span class="tag mono">' + esc(code) + '</span><span class="tag state ' + ms.code + '"><i></i>' + ms.label + '</span></div>' +
+      '<div class="qh-tags">' + (VIEW.detailLinked ? '<span class="lk-tag">' + (VIEW.detailLinked === 'safe' ? '🛡️' : '🔥') + ' 자동매매 ' + linkedStrategyLabel(VIEW.detailLinked) + ' 보유</span>' : '') + '<span class="tag">' + esc(q.market || stockMarket(code)) + '</span><span class="tag mono">' + esc(code) + '</span><span class="tag state ' + ms.code + '"><i></i>' + ms.label + '</span></div>' +
       '<div class="qh-spark">' + sparklineHTML(code, q) + '</div>' +
     '</div>' +
     '<div class="qh-mid">' +
@@ -396,6 +468,105 @@ function onQuotesUpdated(reason) {
     else if (VIEW.detailTab === 'trade') updateTradeLive();
   }
   updateSyncUI();
+}
+
+/* ---------------- WebSocket 실시간 부분 갱신 · 틱 플래시 ---------------- */
+function flashClass(el, cls, ms) {
+  if (!el || !el.classList) return;
+  el.classList.remove('tick-up', 'tick-down', 'flash-up', 'flash-down');
+  void el.offsetWidth;
+  el.classList.add(cls);
+  if (el._flashT) clearTimeout(el._flashT);
+  el._flashT = setTimeout(function () { try { el.classList.remove(cls); } catch (e) { } el._flashT = null; }, ms || 380);
+}
+function updateLastUpdateLabel() {
+  var lu = $('#lastUpdate');
+  if (!lu) return;
+  lu.textContent = POLL.lastAt ? nowHM().slice(0, 5) : '--:--';
+  lu.title = POLL.lastAt ? ('마지막 갱신 ' + nowHM() + (WS.state === 'on' ? ' · WS 실시간' : '')) : '갱신 대기';
+}
+function updateWsUI() {
+  if (VIEW.screen === 'list') renderListTop();
+  else updateLastUpdateLabel();
+}
+function updateRowLive(code, dir) {
+  var host = $('#listRows'); if (!host) return;
+  var row = host.querySelector('.row[data-code="' + code + '"]');
+  if (!row) return;
+  var q = QUOTES[code]; if (!q) return;
+  var cls = dirClass(q.changePct);
+  var pe = row.querySelector('.rprice');
+  if (pe) { pe.textContent = fmt(q.price); pe.className = 'rprice ' + cls; }
+  var ve = row.querySelector('.rvol'); if (ve) ve.textContent = fmt(q.vol);
+  var ce = row.querySelector('.rchg'); if (ce) { ce.textContent = fmt(Math.abs(q.change)); ce.className = 'rchg ' + cls; }
+  var pce = row.querySelector('.rpct'); if (pce) { pce.textContent = fmtPct(Math.abs(q.changePct), 2); pce.className = 'rpct ' + cls; }
+  var bar = row.querySelector('.rbar'); if (bar) bar.outerHTML = miniBarHTML(q);
+  var hold = row.querySelector('.rhold');
+  if (hold) {
+    var h = holdingView(code);
+    if (h) {
+      var hcls = dirClass(h.pnl);
+      hold.innerHTML = '<span class="hqty">' + fmt(h.qty) + '주</span><span class="hpct ' + hcls + '">' + fmtPct(h.pct, 2) + '%</span><span class="hpnl ' + hcls + '">' + fmtWon(h.pnl) + '</span>';
+    }
+  }
+  if (dir && !row.classList.contains('editing')) flashClass(row, dir === 'up' ? 'tick-up' : 'tick-down', 360);
+  renderSumBar();
+  updateLastUpdateLabel();
+}
+function updateQuoteHeadLive(code, dir) {
+  if (VIEW.screen !== 'detail' || VIEW.detailCode !== code) return;
+  var host = $('#quoteHead'); if (!host) return;
+  var q = QUOTES[code]; if (!q) return;
+  if (!host.querySelector('.qh-price')) { renderQuoteHead(); return; }
+  var cls = dirClass(q.changePct);
+  var pr = host.querySelector('.qh-price');
+  pr.textContent = fmt(q.price); pr.className = 'qh-price ' + cls;
+  var ch = host.querySelector('.qh-chg');
+  if (ch) {
+    ch.className = 'qh-chg ' + cls;
+    ch.innerHTML = '<span>' + arrow(q.change) + ' ' + fmt(Math.abs(q.change)) + '</span><span>' + (q.change > 0 ? '+' : '') + fmtPct(q.changePct) + '%</span>';
+  }
+  var stats = host.querySelectorAll('.qh-stats b');
+  if (stats && stats.length >= 4) {
+    stats[0].textContent = fmt(q.open); stats[1].textContent = fmt(q.high); stats[2].textContent = fmt(q.low); stats[3].textContent = fmt(q.vol);
+  }
+  var right = host.querySelector('.qh-right');
+  if (right) right.innerHTML = '<div>시총 <strong>' + fmtMc(q.marketCapEok) + '</strong></div><div>전일 <strong>' + fmt(q.prevClose) + '</strong></div>';
+  var sp = host.querySelector('.qh-spark'); if (sp) sp.innerHTML = sparklineHTML(code, q);
+  if (dir) flashClass(pr, dir === 'up' ? 'flash-up' : 'flash-down', 360);
+}
+function wsOnTradeTick(code, dir) {
+  updateLastUpdateLabel();
+  if (VIEW.screen === 'list') { updateRowLive(code, dir); return; }
+  if (VIEW.detailCode !== code) return;
+  updateQuoteHeadLive(code, dir);
+  if (VIEW.detailTab === 'orderbook' || VIEW.detailTab === 'ticks') {
+    var host = $('#detailBody');
+    if (host) {
+      host.innerHTML = VIEW.detailTab === 'orderbook' ? orderbookHTML(code) : ticksHTML(code);
+      if (VIEW.detailTab === 'orderbook' && dir) {
+        var oc = host.querySelector('.ob-cur');
+        if (oc) flashClass(oc, dir === 'up' ? 'flash-up' : 'flash-down', 360);
+      }
+    }
+  } else if (VIEW.detailTab === 'trade') {
+    if (VIEW.tradeSub === 'hold') renderDetailBody();
+    else updateTradeLive();
+  }
+}
+function wsOnAskTick(code, dir) {
+  updateLastUpdateLabel();
+  if (VIEW.screen !== 'detail' || VIEW.detailCode !== code) return;
+  if (VIEW.detailTab === 'orderbook') {
+    var host = $('#detailBody'); if (!host) return;
+    host.innerHTML = orderbookHTML(code);
+    if (dir) {
+      var oc = host.querySelector('.ob-cur');
+      if (oc) flashClass(oc, dir === 'up' ? 'flash-up' : 'flash-down', 360);
+    }
+  } else if (VIEW.detailTab === 'ticks') {
+    var host2 = $('#detailBody'); if (host2) host2.innerHTML = ticksHTML(code);
+  }
 }
 
 /* ---------------- 호가 탭 ---------------- */
@@ -603,13 +774,21 @@ function tradeHTML(code) {
   var q = QUOTES[code];
   var h = HOLD.byCode[code] || { qty: 0, avg: 0 };
   var hv = holdingView(code);
+  var linked = VIEW.detailLinked;
   var sub = VIEW.tradeSub;
+  /* 자동매매 연동 목록에서 연 종목 상세 — 보유현황은 auto-trader 기준(수동 매매 입력은 1·2번 목록에서) */
+  if (linked && (sub === 'buy' || sub === 'sell')) { sub = 'hold'; VIEW.tradeSub = 'hold'; }
   var name = stockName(code);
   var priceVal = q ? q.price : '';
-  var subs = [['buy', '매수'], ['sell', '매도'], ['hold', '보유현황'], ['trades', '매매내역'], ['realized', '실현손익']];
+  var subs = linked
+    ? [['hold', '보유현황'], ['trades', '매매내역'], ['realized', '실현손익']]
+    : [['buy', '매수'], ['sell', '매도'], ['hold', '보유현황'], ['trades', '매매내역'], ['realized', '실현손익']];
   var html = '<div class="trade-tabs">' + subs.map(function (s) {
     return '<button data-act="trade-sub" data-sub="' + s[0] + '" class="' + (sub === s[0] ? 'on' : '') + '">' + s[1] + '</button>';
   }).join('') + '</div>';
+  if (linked) {
+    html += '<div class="link-note">' + (linked === 'safe' ? '🛡️' : '🔥') + ' 자동매매(' + linkedStrategyLabel(linked) + ') 보유 기준입니다 · 보유수량·매입단가는 auto-trader/state.json에서 자동 반영되며, 관심목록 1·2의 수동 매매기록은 그대로 유지됩니다.</div>';
+  }
   html += '<div class="trade-head">' +
     '<div class="th-col"><span>종목</span><b>' + esc(name) + ' <small>(' + esc(code) + ')</small></b></div>' +
     '<div class="th-col right"><span>현재가</span><b data-live="price" class="price-live ' + (q ? dirClass(q.changePct) : '') + '">' + (q ? fmt(q.price) : '—') + '</b></div>' +
@@ -619,8 +798,8 @@ function tradeHTML(code) {
     html += '<div class="trade-sec-title">지금 보유내역</div>' +
       '<div class="trade-card">' +
         '<div class="frow"><label>수량</label><div class="ro-val">' + fmt(h.qty) + '주</div></div>' +
-        '<div class="frow"><label>매수단가</label><div class="ro-val">' + (h.qty > 0 ? fmtPrice2(h.avg) + '원' : '0원') + '</div></div>' +
-        '<div class="frow"><label>매수금액</label><div class="ro-val">' + fmt(Math.round(h.qty * h.avg)) + '원</div></div>' +
+        '<div class="frow"><label>매수단가</label><div class="ro-val">' + (h.qty > 0 ? fmtPrice2(h.avg) : '0') + '</div></div>' +
+        '<div class="frow"><label>매수금액</label><div class="ro-val">' + fmt(Math.round(h.qty * h.avg)) + '</div></div>' +
       '</div>' +
       '<div class="trade-sec-title">매수 정보 입력</div>' +
       '<div class="trade-card">' +
@@ -636,8 +815,8 @@ function tradeHTML(code) {
     html += '<div class="trade-sec-title">지금 보유내역</div>' +
       '<div class="trade-card">' +
         '<div class="frow"><label>수량</label><div class="ro-val">' + fmt(h.qty) + '주</div></div>' +
-        '<div class="frow"><label>매수단가</label><div class="ro-val">' + (h.qty > 0 ? fmtPrice2(h.avg) + '원' : '0원') + '</div></div>' +
-        '<div class="frow"><label>매수금액</label><div class="ro-val">' + fmt(Math.round(h.qty * h.avg)) + '원</div></div>' +
+        '<div class="frow"><label>매수단가</label><div class="ro-val">' + (h.qty > 0 ? fmtPrice2(h.avg) : '0') + '</div></div>' +
+        '<div class="frow"><label>매수금액</label><div class="ro-val">' + fmt(Math.round(h.qty * h.avg)) + '</div></div>' +
       '</div>' +
       (canSell ? '' : '<div class="empty-box small">보유 중인 수량이 없어 매도할 수 없습니다.</div>') +
       '<div class="trade-sec-title">매도 정보 입력</div>' +
@@ -649,23 +828,26 @@ function tradeHTML(code) {
         '<div class="frow"><label for="sellDate">날짜</label><input id="sellDate" type="date" value="' + kstTodayStr() + '"' + (canSell ? '' : ' disabled') + '></div>' +
         '<div class="frow"><label for="sellMemo">메모</label><input id="sellMemo" type="text" maxlength="40" placeholder="목표가 도달 매도" autocomplete="off"' + (canSell ? '' : ' disabled') + '></div>' +
       '</div>' +
-      '<div class="fhint" id="sellPreview">' + (canSell ? '보유 ' + fmt(h.qty) + '주 · 평균 단가 ' + fmtPrice2(h.avg) + '원' : '보유 중인 수량이 없습니다.') + '</div>' +
+      '<div class="fhint" id="sellPreview">' + (canSell ? '보유 ' + fmt(h.qty) + '주 · 평균 단가 ' + fmtPrice2(h.avg) : '보유 중인 수량이 없습니다.') + '</div>' +
       '<div class="mini-actions"><button type="button" class="btn-mini" data-act="sell-fill-fee"' + (canSell ? '' : ' disabled') + '>기본 수수료(0.015%)·세금(0.18%) 자동 입력</button></div>' +
       '<button class="btn-primary sell" data-act="save-sell"' + (canSell ? '' : ' disabled') + '>매도 저장</button>';
   } else if (sub === 'hold') {
     if (!hv) {
-      html += '<div class="empty-box">보유 중인 수량이 없습니다.<br><span>매수 탭에서 매수 정보를 입력하면 보유현황이 자동 계산됩니다.</span></div>';
+      html += linked
+        ? '<div class="empty-box">자동매매(' + linkedStrategyLabel(linked) + ') 보유 중인 수량이 없습니다.</div>'
+        : '<div class="empty-box">보유 중인 수량이 없습니다.<br><span>매수 탭에서 매수 정보를 입력하면 보유현황이 자동 계산됩니다.</span></div>';
     } else {
       var hc = dirClass(hv.pnl);
       html += '<div class="trade-card">' +
         '<div class="frow"><label>보유수량</label><div class="ro-val">' + fmt(hv.qty) + '주</div></div>' +
-        '<div class="frow"><label>매수단가</label><div class="ro-val">' + fmtPrice2(hv.avg) + '원</div></div>' +
-        '<div class="frow"><label>매수금액</label><div class="ro-val">' + fmt(hv.buyAmt) + '원</div></div>' +
-        '<div class="frow"><label>현재가</label><div class="ro-val ' + dirClass((q || {}).changePct) + '">' + fmt(hv.price) + '원</div></div>' +
-        '<div class="frow"><label>평가금액</label><div class="ro-val">' + fmt(hv.evalAmt) + '원</div></div>' +
+        '<div class="frow"><label>매수단가</label><div class="ro-val">' + fmtPrice2(hv.avg) + '</div></div>' +
+        '<div class="frow"><label>매수금액</label><div class="ro-val">' + fmt(hv.buyAmt) + '</div></div>' +
+        '<div class="frow"><label>현재가</label><div class="ro-val ' + dirClass((q || {}).changePct) + '">' + fmt(hv.price) + '</div></div>' +
+        '<div class="frow"><label>평가금액</label><div class="ro-val">' + fmt(hv.evalAmt) + '</div></div>' +
         '<div class="frow"><label>평가손익</label><div class="ro-val ' + hc + '">' + fmtWon(hv.pnl) + '</div></div>' +
         '<div class="frow"><label>수익률</label><div class="ro-val ' + hc + '">' + (hv.pct > 0 ? '+' : '') + fmtPct(hv.pct) + '%</div></div>' +
-      '</div>';
+      '</div>' +
+      '<div class="tbl-note">단위: 원' + (linked ? ' · 자동매매 연동' + (AUTO.at ? ' · ' + timeAgo(AUTO.at) + ' 불러옴' : '') : '') + '</div>';
     }
   } else if (sub === 'trades') {
     var trs = STATE.trades.filter(function (t) { return t.code === code; }).slice().sort(function (a, b) {
@@ -679,9 +861,9 @@ function tradeHTML(code) {
         var side = t.side === 'buy' ? '<span class="side buy">매수</span>' : '<span class="side sell">매도</span>';
         var amt = t.qty * t.price;
         return '<div class="tl-item"><div class="tl-top">' + side + '<span class="tl-date">' + esc(t.date) + '</span>' +
-          '<span class="tl-amt">' + fmt(t.qty) + '주 × ' + fmt(t.price) + '원</span>' +
+          '<span class="tl-amt">' + fmt(t.qty) + '주 × ' + fmt(t.price) + '</span>' +
           '<button class="tl-del" data-act="del-trade" data-id="' + esc(t.id) + '" title="이 기록 삭제" aria-label="이 기록 삭제">' + ICO.close + '</button></div>' +
-          '<div class="tl-meta">' + fmt(amt) + '원' + (t.fee ? ' · 수수료 ' + fmt(t.fee) + '원' : '') + (t.tax ? ' · 세금 ' + fmt(t.tax) + '원' : '') + (t.memo ? ' · ' + esc(t.memo) : '') + '</div></div>';
+          '<div class="tl-meta">' + fmt(amt) + (t.fee ? ' · 수수료 ' + fmt(t.fee) : '') + (t.tax ? ' · 세금 ' + fmt(t.tax) : '') + (t.memo ? ' · ' + esc(t.memo) : '') + '</div></div>';
       }).join('') + '</div>' +
         '<button class="btn-ghost danger wide" data-act="reset-trades" data-code="' + code + '">이 종목 매매내역 초기화</button>';
     }
@@ -695,9 +877,9 @@ function tradeHTML(code) {
       html += '<div class="real-total"><span>총 실현손익</span><b class="' + dirClass(total) + '">' + fmtWon(total) + '</b><small>' + recs.length + '건</small></div>' +
         '<div class="real-list">' + recs.map(function (r) {
           var rc = dirClass(r.pnl);
-          return '<div class="real-item"><div class="rl-top"><span class="rl-date">' + esc(r.date) + '</span><span class="rl-qty">' + fmt(r.qty) + '주 @ ' + fmt(r.price) + '원</span>' +
+          return '<div class="real-item"><div class="rl-top"><span class="rl-date">' + esc(r.date) + '</span><span class="rl-qty">' + fmt(r.qty) + '주 @ ' + fmt(r.price) + '</span>' +
             '<b class="' + rc + '">' + fmtWon(r.pnl) + ' <small>(' + (r.pct > 0 ? '+' : '') + fmtPct(r.pct) + '%)</small></b></div>' +
-            '<div class="rl-meta">평균단가 ' + fmtPrice2(r.avg) + '원 · 매도금액 ' + fmt(r.amount) + '원' + ((r.fee || r.tax) ? ' · 비용 ' + fmt(r.fee + r.tax) + '원' : '') + (r.memo ? ' · ' + esc(r.memo) : '') + '</div></div>';
+            '<div class="rl-meta">평균단가 ' + fmtPrice2(r.avg) + ' · 매도금액 ' + fmt(r.amount) + ((r.fee || r.tax) ? ' · 비용 ' + fmt(r.fee + r.tax) : '') + (r.memo ? ' · ' + esc(r.memo) : '') + '</div></div>';
         }).join('') + '</div>';
     }
   }
@@ -724,8 +906,8 @@ function updateTradePreview() {
     if (qty > 0 && price > 0) {
       var nq = h.qty + qty, navg = (h.qty * h.avg + qty * price) / nq;
       el.className = 'fhint';
-      el.innerHTML = '저장 후 예상: <b>보유 ' + fmt(nq) + '주</b> · <b>평균 단가 ' + fmtPrice2(navg) + '원</b>' +
-        (h.qty > 0 ? ' <span class="dim">(기존 ' + fmt(h.qty) + '주 · 평균 ' + fmtPrice2(h.avg) + '원)</span>' : '');
+      el.innerHTML = '저장 후 예상: <b>보유 ' + fmt(nq) + '주</b> · <b>평균 단가 ' + fmtPrice2(navg) + '</b>' +
+        (h.qty > 0 ? ' <span class="dim">(기존 ' + fmt(h.qty) + '주 · 평균 ' + fmtPrice2(h.avg) + ')</span>' : '');
     } else if (el.getAttribute('data-err') !== '1') {
       el.className = 'fhint';
       el.textContent = '수량과 단가를 입력하면 저장 후 평균 단가가 자동 계산됩니다.';
@@ -747,7 +929,7 @@ function updateTradePreview() {
         (sq > h.qty ? ' · <span class="up">보유수량(' + fmt(h.qty) + '주)보다 많습니다</span>' : '');
     } else if (el2.getAttribute('data-err') !== '1') {
       el2.className = 'fhint';
-      el2.textContent = '보유 ' + fmt(h.qty) + '주 · 평균 단가 ' + fmtPrice2(h.avg) + '원';
+      el2.textContent = '보유 ' + fmt(h.qty) + '주 · 평균 단가 ' + fmtPrice2(h.avg);
     }
   }
   updateTradeLive();
@@ -760,6 +942,7 @@ function afterTradeMutation(msg) {
 }
 function saveTrade(side) {
   var code = VIEW.detailCode; if (!code) return;
+  if (VIEW.detailLinked) { showToast('자동매매 연동 종목은 관심목록 1·2에서 매매 기록을 남겨 주세요'); return; }
   var name = stockName(code);
   var h = HOLD.byCode[code] || { qty: 0, avg: 0 };
   if (side === 'buy') {
@@ -771,7 +954,7 @@ function saveTrade(side) {
     if (!(qty > 0)) { showToast('매수 수량을 1주 이상 입력하세요'); if (bp) { bp.className = 'fhint err'; bp.textContent = '수량을 1주 이상 입력하세요.'; bp.setAttribute('data-err', '1'); } return; }
     if (!(price > 0)) { showToast('매수 단가를 입력하세요'); if (bp) { bp.className = 'fhint err'; bp.textContent = '단가를 입력하세요.'; bp.setAttribute('data-err', '1'); } return; }
     STATE.trades.push({ id: newId('t'), code: code, name: name, side: 'buy', qty: qty, price: price, fee: 0, tax: 0, date: date, memo: memo, at: Date.now() });
-    afterTradeMutation('매수 저장 · ' + name + ' ' + fmt(qty) + '주 @ ' + fmt(price) + '원');
+    afterTradeMutation('매수 저장 · ' + name + ' ' + fmt(qty) + '주 @ ' + fmt(price));
   } else {
     var sqty = Math.floor(num(($('#sellQty') || {}).value));
     var sprice = num(($('#sellPrice') || {}).value);
@@ -790,7 +973,7 @@ function saveTrade(side) {
     var rec = null;
     for (var i = 0; i < HOLD.realized.length; i++) if (HOLD.realized[i].id === id) rec = HOLD.realized[i];
     markDirty(); renderAll();
-    showToast('매도 저장 · ' + name + ' ' + fmt(sqty) + '주 · 실현손익 ' + (rec ? fmtWon(rec.pnl) : '0원'));
+    showToast('매도 저장 · ' + name + ' ' + fmt(sqty) + '주 · 실현손익 ' + (rec ? fmtWon(rec.pnl) : '0'));
   }
 }
 function deleteTrade(id) {
@@ -862,14 +1045,15 @@ function sheetListsHTML() {
         '<button class="btn-mini primary" data-act="list-rename-ok" data-id="' + l.id + '">저장</button>' +
         '<button class="btn-mini" data-act="list-rename-cancel">취소</button></div>';
     } else {
-      h += '<div class="lm-row' + (l.id === STATE.activeListId ? ' on' : '') + '" data-id="' + l.id + '">' +
-        '<button type="button" class="lm-handle" aria-label="' + esc(l.name) + ' 순서 변경 — 드래그" title="드래그해서 관심목록 순서 변경">' + ICO.grip + '</button>' +
-        '<button class="lm-pick" data-act="list-select" data-id="' + l.id + '"><span class="lm-name">' + esc(l.name) + '</span>' +
+      var lkL = l.linkedStrategy || '';
+      h += '<div class="lm-row' + (l.id === STATE.activeListId ? ' on' : '') + (lkL ? ' linked' : '') + '" data-id="' + l.id + '">' +
+        '<button type="button" class="lm-handle' + (lkL ? ' off' : '') + '" aria-label="' + esc(l.name) + ' 순서 변경 — 드래그" title="' + (lkL ? '자동매매 연동 목록은 순서가 고정됩니다' : '드래그해서 관심목록 순서 변경') + '"' + (lkL ? ' disabled' : '') + '>' + ICO.grip + '</button>' +
+        '<button class="lm-pick" data-act="list-select" data-id="' + l.id + '"><span class="lm-name">' + esc(l.name) + (lkL ? ' <span class="lk-badge">' + (lkL === 'safe' ? '🛡️ 안전형' : '🔥 위험형') + '</span>' : '') + '</span>' +
         '<span class="lm-cnt">' + l.items.length + '종목</span>' + (l.id === STATE.activeListId ? '<span class="lm-check">' + ICO.check + '</span>' : '') + '</button>' +
         '<button class="ibtn sm" data-act="list-rename" data-id="' + l.id + '" title="이름 변경" aria-label="이름 변경">' + ICO.edit + '</button>' +
-        '<button class="ibtn sm" data-act="list-up" data-id="' + l.id + '" title="위로" aria-label="위로"' + (idx === 0 ? ' disabled' : '') + '>' + ICO.up + '</button>' +
-        '<button class="ibtn sm" data-act="list-down" data-id="' + l.id + '" title="아래로" aria-label="아래로"' + (idx === STATE.lists.length - 1 ? ' disabled' : '') + '>' + ICO.down + '</button>' +
-        '<button class="ibtn sm danger" data-act="list-delete" data-id="' + l.id + '" title="삭제" aria-label="삭제">' + ICO.trash + '</button>' +
+        '<button class="ibtn sm" data-act="list-up" data-id="' + l.id + '" title="위로" aria-label="위로"' + (idx === 0 || lkL ? ' disabled' : '') + '>' + ICO.up + '</button>' +
+        '<button class="ibtn sm" data-act="list-down" data-id="' + l.id + '" title="아래로" aria-label="아래로"' + (idx === STATE.lists.length - 1 || lkL ? ' disabled' : '') + '>' + ICO.down + '</button>' +
+        '<button class="ibtn sm danger" data-act="list-delete" data-id="' + l.id + '" title="삭제" aria-label="삭제"' + (lkL ? ' disabled' : '') + '>' + ICO.trash + '</button>' +
         '</div>';
     }
   });
@@ -935,7 +1119,7 @@ function renderSearchResults() {
     var qq = QUOTES[it.code];
     var has = list.items.some(function (x) { return x.code === it.code; });
     rows.push('<div class="sr"><div><div class="sr-name">' + esc(it.name) + '</div>' +
-      '<div class="sr-sub">' + it.code + ' · ' + (it.market || 'KOSPI') + (qq ? ' · ' + fmt(qq.price) + '원' : '') + '</div></div>' +
+      '<div class="sr-sub">' + it.code + ' · ' + (it.market || 'KOSPI') + (qq ? ' · ' + fmt(qq.price) : '') + '</div></div>' +
       btnAddHTML(it.code, has) + '</div>');
   });
   if (!rows.length) rows.push('<div class="sr-empty">검색 결과가 없습니다. 6자리 종목코드를 직접 넣으면 조회해서 추가할 수 있습니다.</div>');
@@ -944,6 +1128,7 @@ function renderSearchResults() {
 }
 function addStock(code, nameOverride) {
   var list = activeList(); if (!list) return;
+  if (list.linkedStrategy) { showToast('자동매매 연동 목록은 자동으로 채워집니다 — 일반 관심목록에 추가하세요'); return; }
   if (list.items.some(function (it) { return it.code === code; })) { showToast('이미 이 관심목록에 있습니다'); return; }
   list.items.push({ code: code, name: nameOverride || stockName(code) });
   markDirty(); renderAll(); renderSearchResults();
@@ -952,6 +1137,7 @@ function addStock(code, nameOverride) {
 }
 function addByCode(code) {
   var list = activeList(); if (!list) return;
+  if (list.linkedStrategy) { showToast('자동매매 연동 목록은 자동으로 채워집니다 — 일반 관심목록에 추가하세요'); return; }
   if (list.items.some(function (it) { return it.code === code; })) { showToast('이미 이 관심목록에 있습니다'); return; }
   if (kisConfigured()) {
     var btn = $('#searchResults [data-act="add-code"]');
@@ -980,7 +1166,7 @@ function sheetMoveHTML(code) {
   var cur = activeList();
   var h = sheetHead('다른 관심목록으로 이동');
   h += '<div class="move-target">' + esc(stockName(code)) + ' <small>(' + esc(code) + ')</small> <span class="dim">← ' + esc(cur ? cur.name : '') + '</span></div>';
-  var others = STATE.lists.filter(function (l) { return l.id !== cur.id; });
+  var others = STATE.lists.filter(function (l) { return l.id !== cur.id && !l.linkedStrategy; });
   if (!others.length) {
     h += '<div class="empty-box small">다른 관심목록이 없습니다.<br>먼저 [관심목록 관리]에서 새 목록을 추가하세요.</div>';
     h += '<div class="sheet-foot"><button class="btn-ghost" data-act="open-list-menu">관심목록 관리 열기</button></div>';
@@ -1022,6 +1208,8 @@ function setActiveList(id, opts) {
   if (!opts.keepSheet) closeSheet();
   renderAll();
   refreshAll('list-switch');
+  var al = activeList();
+  if (al && al.linkedStrategy && autoLinkEnabled() && Date.now() - AUTO.at > 15000) fetchAutoTrader(false);
   if (opts.scroll !== false) window.scrollTo(0, 0);
   return true;
 }
@@ -1079,6 +1267,7 @@ function addNewList() {
   if (STATE.lists.some(function (l) { return l.name === name; })) { showToast('같은 이름의 관심목록이 이미 있습니다'); return; }
   var id = newId('l');
   STATE.lists.push({ id: id, name: name.slice(0, 24), items: [] });
+  STATE.lists = ensureLinkedLists(STATE.lists);
   STATE.activeListId = id; VIEW.editMode = false;
   markDirty(); renderAll(); renderSheet();
   showToast("'" + name + "' 관심목록을 만들었습니다");
@@ -1095,11 +1284,13 @@ function renameListOk() {
   markDirty(); renderAll(); renderSheet();
 }
 function deleteList(id) {
-  if (STATE.lists.length <= 1) { showToast('관심목록은 최소 1개가 필요합니다'); return; }
   var l = STATE.lists.filter(function (x) { return x.id === id; })[0]; if (!l) return;
+  if (l.linkedStrategy) { showToast('자동매매 연동 목록은 삭제할 수 없습니다'); return; }
+  if (STATE.lists.filter(function (x) { return !x.linkedStrategy; }).length <= 1) { showToast('관심목록은 최소 1개가 필요합니다'); return; }
   openConfirm('관심목록 삭제', "'" + l.name + "' (" + l.items.length + '종목)을 삭제할까요? 매매기록은 종목별로 남습니다.', '삭제', function () {
     STATE.lists = STATE.lists.filter(function (x) { return x.id !== id; });
-    if (STATE.activeListId === id) STATE.activeListId = STATE.lists[0].id;
+    STATE.lists = ensureLinkedLists(STATE.lists);
+    if (!STATE.lists.some(function (x) { return x.id === STATE.activeListId; })) STATE.activeListId = STATE.lists[0].id;
     if (VIEW.listEditId === id) VIEW.listEditId = null;
     markDirty(); renderAll(); if (VIEW.sheet === 'lists') renderSheet();
     showToast("'" + l.name + "' 관심목록을 삭제했습니다");
@@ -1111,7 +1302,9 @@ function moveList(id, dir) {
   for (var i = 0; i < STATE.lists.length; i++) if (STATE.lists[i].id === id) idx = i;
   var j = idx + dir;
   if (idx < 0 || j < 0 || j >= STATE.lists.length) return;
+  if (STATE.lists[idx].linkedStrategy || STATE.lists[j].linkedStrategy) { showToast('자동매매 연동 목록은 3·4번에 고정됩니다'); return; }
   var tmp = STATE.lists[idx]; STATE.lists[idx] = STATE.lists[j]; STATE.lists[j] = tmp;
+  STATE.lists = ensureLinkedLists(STATE.lists);
   var sheetEl = $('#sheet'); var st = sheetEl ? sheetEl.scrollTop : 0;
   markDirty(); renderAll(); renderSheet();
   if (sheetEl) sheetEl.scrollTop = st;
@@ -1119,6 +1312,7 @@ function moveList(id, dir) {
 }
 function removeFromActive(code) {
   var list = activeList(); if (!list) return;
+  if (list.linkedStrategy) { showToast('자동매매 연동 목록은 자동으로 관리됩니다'); return; }
   list.items = list.items.filter(function (it) { return it.code !== code; });
   markDirty(); renderAll(); showToast(stockName(code) + '을(를) ' + list.name + '에서 뺐습니다');
   refreshAll('row-del');
@@ -1127,6 +1321,7 @@ function moveStockTo(code, targetId) {
   var src = activeList();
   var target = STATE.lists.filter(function (l) { return l.id === targetId; })[0];
   if (!src || !target) return;
+  if (src.linkedStrategy || target.linkedStrategy) { showToast('자동매매 연동 목록에는 종목을 옮겨 담을 수 없습니다'); return; }
   src.items = src.items.filter(function (it) { return it.code !== code; });
   if (!target.items.some(function (it) { return it.code === code; })) target.items.push({ code: code, name: stockName(code) });
   markDirty(); closeSheet(); renderAll(); refreshAll('move');
@@ -1208,7 +1403,7 @@ function endStockDrag(e) {
   document.body.classList.remove('row-dragging');
   if (!moved) return;
   SUPPRESS_CLICK_UNTIL = Date.now() + 250;
-  var list = activeList(); if (!list) return;
+  var list = activeList(); if (!list || list.linkedStrategy) { renderListRows(); return; }
   var order = $$('#listRows .row').map(function (r) { return r.getAttribute('data-code'); });
   var byCode = {}; list.items.forEach(function (it) { byCode[it.code] = it; });
   var next = [];
@@ -1239,6 +1434,7 @@ function listDragMoveAt(y) {
 function startListDrag(e, handle) {
   var el = handle.closest('.lm-row');
   if (!el || !el.getAttribute('data-id') || STATE.lists.length < 2) return;
+  if (handle.disabled || el.classList.contains('linked')) return;
   LDRAG.active = true; LDRAG.el = el; LDRAG.handle = handle; LDRAG.pointerId = e.pointerId;
   LDRAG.startY = e.clientY; LDRAG.lastY = e.clientY; LDRAG.moved = false;
   try { handle.setPointerCapture(e.pointerId); } catch (err) { }
@@ -1275,7 +1471,7 @@ function endListDrag(e) {
   if (next.length !== STATE.lists.length) { renderSheet(); return; }
   var changed = next.some(function (l, i) { return STATE.lists[i].id !== l.id; });
   if (!changed) { renderSheet(); return; }
-  STATE.lists = next;
+  STATE.lists = ensureLinkedLists(next);
   var sheetEl = $('#sheet'); var st = sheetEl ? sheetEl.scrollTop : 0;
   markDirty(); renderSheet();
   if (sheetEl) sheetEl.scrollTop = st;
@@ -1386,6 +1582,7 @@ function sheetSettingsHTML() {
     '<div class="set-actions"><button class="btn-ghost" data-act="kis-test">KIS 연결 테스트</button><button class="btn-ghost" data-act="import-at">auto-trader 설정 불러오기</button></div>' +
     '<div class="res" id="kisTestRes">중계기 → KIS 인증 → 시세 조회 순으로 확인합니다.</div>' +
     '<p class="set-note">🔒 App Key·Secret은 이 기기 브라우저(localStorage)에만 저장됩니다. 공개 저장소·동기화 파일에는 담지 않습니다. 시세 조회만 하며 주문 기능은 없습니다.</p>' +
+    '<p class="set-note">⚡ <b>실시간(WS)</b>은 중계기 Worker v4(kis-relay-v4.js)가 필요합니다 — 중계기가 아직 v3이면 자동으로 5초 REST 갱신으로 안전하게 동작합니다.</p>' +
   '</div>';
   h += '<div class="set-sec">' +
     '<h4>' + ICO.cloud + ' GitHub 동기화 <span class="badge-mini ' + (tk ? 'live' : 'sample') + '">' + (tk ? '토큰 있음' : '토큰 없음') + '</span></h4>' +
@@ -1395,6 +1592,7 @@ function sheetSettingsHTML() {
     '<div class="set-actions"><button class="btn-ghost" data-act="gh-test">GitHub 연결 테스트</button><button class="btn-ghost" data-act="sync-now">지금 동기화</button><button class="btn-ghost" data-act="sync-pull">원격에서 불러오기</button></div>' +
     '<div class="res" id="ghTestRes" data-sync="1">' + esc(syncStatusInfo().text) + '</div>' +
     '<p class="set-note">관심목록(페이지)·매매기록·정렬 설정만 비공개 저장소에 동기화합니다. KIS 키·토큰은 이 기기에만 남습니다.</p>' +
+    '<p class="set-note">🤖 관심목록 3번(안전형 보유)·4번(위험형 보유)은 같은 저장소의 auto-trader/state.json을 읽어 보유 종목·수량·매입단가를 자동으로 채웁니다. 1·2번 목록의 수동 매매기록은 건드리지 않습니다.</p>' +
   '</div>';
   h += '<div class="set-sec danger-sec"><h4>데이터</h4>' +
     '<button class="btn-ghost danger" data-act="reset-all">관심종목·매매기록 전체 초기화</button></div>';
@@ -1417,8 +1615,10 @@ function onKisTest() {
   SET.kis = { mode: mode, relay: relay, appKey: appKey, appSecret: appSecret };
   KIS.token = ''; KIS.tokenKey = ''; KIS.cooldown = 0;
   var lines = [];
+  var health = null;
   fetchRelayHealth(relay).then(function (h) {
     if (!h.ok) throw new Error('중계기 — ' + h.error);
+    health = h;
     lines.push('① 중계기 정상 (' + (h.service || 'kis-relay') + ' · ' + ((h.hosts || []).join('/') || 'live/paper') + ')');
     res.textContent = lines.join('\n') + '\n② KIS 인증 확인 중…';
     return kisToken(true);
@@ -1427,7 +1627,8 @@ function onKisTest() {
     res.textContent = lines.join('\n') + '\n③ 시세 조회 확인 중…';
     return fetchQuoteKis('005930');
   }).then(function (q) {
-    lines.push('③ 시세 정상 — ' + (q.name || '삼성전자') + ' ' + fmt(q.price) + '원 (' + (q.changePct > 0 ? '+' : '') + fmtPct(q.changePct) + '%)');
+    lines.push('③ 시세 정상 — ' + (q.name || '삼성전자') + ' ' + fmt(q.price) + ' (' + (q.changePct > 0 ? '+' : '') + fmtPct(q.changePct) + '%)');
+    lines.push(health && health.ws ? '④ 중계기 WebSocket 실시간(v4) 지원' : '④ 중계기 WebSocket(v4) 미지원 — 실시간(WS) 선택 시 5초 자동 갱신으로 동작');
     res.className = 'res ok'; res.textContent = lines.join('\n');
   }).catch(function (err) {
     lines.push('✗ ' + ((err && err.message) || String(err)));
@@ -1490,12 +1691,13 @@ function onSyncNow() {
   if (inp) { SET.sync.token = inp.value.trim(); saveSettings(); }
   if (!syncToken()) { showToast('GitHub 토큰을 먼저 입력하세요'); return; }
   pushRemote(true);
+  fetchAutoTrader(true);
 }
 function onSyncPull() {
   var inp = $('#setGhToken');
   if (inp) { SET.sync.token = inp.value.trim(); saveSettings(); }
   if (!syncToken()) { showToast('GitHub 토큰을 먼저 입력하세요'); return; }
-  pullRemote({ manual: true, force: true });
+  pullRemote({ manual: true, force: true }).then(function () { fetchAutoTrader(false); });
 }
 function onSettingsSave() {
   var relay = (($('#setRelay') || {}).value || '').trim() || DEFAULT_RELAY;
@@ -1507,19 +1709,35 @@ function onSettingsSave() {
   SET.sync.token = tok;
   saveSettings();
   KIS.token = ''; KIS.tokenKey = ''; KIS.cooldown = 0;
+  WS.approval = ''; WS.approvalExp = 0; WS.approvalKey = '';
+  wsStop(true);
   closeSheet();
+  if (autoLinkEnabled()) {
+    STATE.lists = ensureLinkedLists(STATE.lists);
+    if (!STATE.lists.some(function (l) { return l.id === STATE.activeListId; })) STATE.activeListId = STATE.lists[0].id;
+    STATE.updatedAt = Date.now(); saveState();
+  }
   POLL.source = kisConfigured() ? POLL.source : 'sample';
   renderAll();
   refreshAll('settings');
-  if (syncToken()) pullRemote({ silent: true });
+  if (autoLinkEnabled()) {
+    fetchAutoTrader(false);
+    pullRemote({ silent: true });
+  }
+  if (kisConfigured() && wsModeSelected()) wsStart(false);
+  schedulePoll();
   showToast(kisConfigured() ? '설정을 저장했습니다 — 실시간 시세로 연결합니다' : '설정을 저장했습니다 (샘플 시세)');
 }
 function onResetAll() {
   openConfirm('전체 초기화', '관심목록·매매기록·설정을 처음 상태로 되돌릴까요? 비공개 저장소에 동기화된 기록도 다음 동기화 때 덮어씁니다.', '초기화', function () {
+    wsStop(true);
     STATE = defaultState(); STATE.updatedAt = Date.now();
+    if (autoLinkEnabled()) STATE.lists = ensureLinkedLists(STATE.lists);
     recomputeHoldings(); saveState();
-    VIEW.editMode = false; VIEW.detailCode = null; VIEW.screen = 'list';
+    VIEW.editMode = false; VIEW.detailCode = null; VIEW.screen = 'list'; VIEW.detailLinked = '';
     closeSheet(); renderAll(); refreshAll('reset'); markDirty();
+    if (kisConfigured() && wsModeSelected()) wsStart(false);
+    if (autoLinkEnabled()) fetchAutoTrader(false);
     showToast('관심종목·매매기록을 초기화했습니다');
   }, true);
 }
@@ -1535,13 +1753,18 @@ function renderAll() {
   if (sl) sl.hidden = detail;
   if (sd) sd.hidden = !detail;
   if (detail) renderDetail(); else renderList();
+  if (typeof wsSyncSubscriptions === 'function' && WS.state === 'on') wsSyncSubscriptions();
   updateSyncUI();
 }
 function renderList() { renderListTop(); renderListRows(); renderSumBar(); }
 function openDetail(code) {
-  if (VIEW.screen === 'list') VIEW.listScroll = window.scrollY || 0;
+  if (VIEW.screen === 'list') {
+    VIEW.listScroll = window.scrollY || 0;
+    var al = activeList();
+    VIEW.detailLinked = (al && al.linkedStrategy) || '';
+  }
   VIEW.screen = 'detail'; VIEW.detailCode = code; VIEW.detailTab = 'orderbook';
-  VIEW.dailySub = 'daily'; VIEW.tradeSub = 'buy'; VIEW.editMode = false;
+  VIEW.dailySub = 'daily'; VIEW.tradeSub = VIEW.detailLinked ? 'hold' : 'buy'; VIEW.editMode = false;
   window.scrollTo(0, 0);
   renderAll();
   loadDetailData(code, 'orderbook', true);
@@ -1550,7 +1773,7 @@ function openDetail(code) {
   schedulePoll();
 }
 function goBackToList() {
-  VIEW.screen = 'list'; VIEW.detailCode = null;
+  VIEW.screen = 'list'; VIEW.detailCode = null; VIEW.detailLinked = '';
   renderAll(); refreshAll('back'); schedulePoll();
   setTimeout(function () { window.scrollTo(0, VIEW.listScroll || 0); }, 0);
 }
@@ -1570,6 +1793,7 @@ function switchDailySub(sub) {
 function toggleFav() {
   var code = VIEW.detailCode, list = activeList();
   if (!list || !code) return;
+  if (VIEW.detailLinked || list.linkedStrategy) { showToast('자동매매 연동 목록은 자동으로 관리됩니다'); return; }
   if (list.items.some(function (it) { return it.code === code; })) {
     removeFromActive(code);
   } else {
@@ -1580,9 +1804,12 @@ function toggleFav() {
 }
 function confirmRemoveStock(code) {
   var list = activeList();
+  if (list && list.linkedStrategy) { showToast('자동매매 연동 목록은 자동으로 관리됩니다'); return; }
   openConfirm('관심종목 삭제', stockName(code) + '을(를) ' + list.name + '에서 뺄까요? 매매기록은 종목별로 남습니다.', '삭제', function () { removeFromActive(code); }, true);
 }
 function toggleEdit() {
+  var al = activeList();
+  if (al && al.linkedStrategy) { showToast('자동매매 연동 목록은 자동으로 관리됩니다 — 편집할 수 없습니다'); return; }
   VIEW.editMode = !VIEW.editMode;
   var switched = false;
   if (VIEW.editMode) {
@@ -1606,21 +1833,48 @@ function setSort(k) {
 }
 function setRefreshSec(sec) {
   sec = Number(sec);
-  if ([5, 10, 30, 0].indexOf(sec) < 0) return;
-  STATE.ui.refreshSec = sec; markDirty(); renderListTop(); schedulePoll();
-  if (sec > 0) { refreshAll('refresh-sec'); showToast(sec + '초마다 자동 갱신합니다'); }
-  else showToast('수동 갱신 모드 — 새로고침 버튼으로 갱신합니다');
+  if ([-1, 5, 10, 30, 0].indexOf(sec) < 0) return;
+  STATE.ui.refreshSec = sec; markDirty(); renderListTop();
+  if (sec === -1) {
+    if (kisConfigured()) {
+      WS.retry = 0;
+      wsSyncMode();
+      refreshAll('refresh-sec');
+      schedulePoll();
+      showToast(wsIsLive() ? '실시간(WS) — WebSocket 실시간 체결·호가로 갱신합니다' : '실시간(WS) — 연결되면 0.1초 실시간, 연결 전에는 5초 자동 갱신');
+    } else {
+      wsStop(true);
+      schedulePoll();
+      showToast('실시간(WS) — KIS를 연결하면 WebSocket 실시간으로 바뀝니다 (지금은 샘플 5초)');
+    }
+  } else {
+    wsStop(true);
+    schedulePoll();
+    if (sec > 0) { refreshAll('refresh-sec'); showToast(sec + '초마다 자동 갱신합니다'); }
+    else showToast('수동 갱신 모드 — 새로고침 버튼으로 갱신합니다');
+  }
 }
 function manualRefresh() {
+  if (autoLinkEnabled()) fetchAutoTrader(false);
   if (POLL.busy) return;
   refreshAll('manual').then(function () { schedulePoll(); showToast('시세를 새로 갱신했습니다'); });
 }
 function schedulePoll() {
-  if (POLL.timer) { clearTimeout(POLL.timer); POLL.timer = null; }
-  var sec = Number(STATE.ui.refreshSec) || 0;
-  if (sec <= 0) return;
+  var sec = Number(STATE.ui.refreshSec);
+  if (sec === -1) {
+    if (wsIsLive()) sec = 0;   /* WS 실시간이 갱신을 담당 — REST 폴링 중지 */
+    else sec = 5;              /* WS 미지원·끊김·무데이터(장 마감) → 5초 REST 자동 폴백 */
+  } else if (!(sec > 0)) sec = 0;
+  if (sec <= 0) {
+    if (POLL.timer) { clearTimeout(POLL.timer); POLL.timer = null; POLL.timerSec = 0; }
+    return;
+  }
+  /* 같은 주기의 예약이 이미 있으면 유지 — 재연결 시도·UI 갱신이 폴링을 계속 미루지 않도록 */
+  if (POLL.timer && POLL.timerSec === sec) return;
+  if (POLL.timer) clearTimeout(POLL.timer);
+  POLL.timerSec = sec;
   POLL.timer = setTimeout(function () {
-    POLL.timer = null;
+    POLL.timer = null; POLL.timerSec = 0;
     refreshAll('auto').then(schedulePoll, schedulePoll);
   }, sec * 1000);
 }
@@ -1747,7 +2001,11 @@ function bindGlobalEvents() {
   var cc = $('#confirmCancel'); if (cc) cc.addEventListener('click', closeConfirm);
   var co = $('#confirmOk'); if (co) co.addEventListener('click', function () { var fn = CONFIRM_CB; closeConfirm(); if (fn) fn(); });
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { refreshAll('focus'); schedulePoll(); }
+    if (document.hidden) return;
+    if (wsModeSelected() && kisConfigured() && WS.state === 'off' && !WS.connecting) wsStart(false);
+    if (!wsIsLive()) refreshAll('focus');
+    if (autoLinkEnabled() && Date.now() - AUTO.at > 30000) fetchAutoTrader(false);
+    schedulePoll();
   });
 }
 function registerSW() {
@@ -1758,6 +2016,7 @@ function registerSW() {
 }
 function boot() {
   loadSettings(); loadState(); recomputeHoldings();
+  saveState();
   if (!kisConfigured()) {
     watchedCodes().forEach(function (c) { if (!QUOTES[c]) QUOTES[c] = sampleQuote(c); });
     POLL.source = 'sample'; POLL.lastAt = Date.now();
@@ -1767,8 +2026,14 @@ function boot() {
   renderAll();
   bindGlobalEvents();
   registerSW();
+  if (wsModeSelected() && kisConfigured()) wsStart(false);
   refreshAll('boot').then(function () { schedulePoll(); }, function () { schedulePoll(); });
   bootSync();
+  if (autoLinkEnabled()) fetchAutoTrader(false);
+  setInterval(function () {
+    if (document.hidden) return;
+    if (autoLinkEnabled()) fetchAutoTrader(false);
+  }, 60000);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
