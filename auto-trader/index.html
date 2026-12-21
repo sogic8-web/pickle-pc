@@ -963,9 +963,15 @@ table.tbl tbody tr:hover td{background:rgba(255,255,255,.022)}
 .ov-kpis .kpi{background:none;border:0;border-radius:0;box-shadow:none;padding:14px 16px;overflow:visible}
 .ov-kpis .kpi+.kpi{border-left:1px solid rgba(34,50,76,.7)}
 .ov-kpis .kpi .v{font-size:21px}
+/* 3번째 행(두 전략 누적 순이익 합 | 두 전략 실현손익 합) — 넓은 화면에서는 좌우 절반씩, 2열 화면에서는 한 칸씩 */
+@media(min-width:1181px){
+  .ov-kpis .kpi.kpi-sum{grid-column:span 2;border-top:1px solid rgba(34,50,76,.7)}
+  .ov-kpis .kpi.kpi-sum.kpi-sum-l{border-left:0}
+}
 @media(max-width:1180px){
   .ov-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ov-kpis .kpi:nth-child(3){border-left:0}
+  .ov-kpis .kpi:nth-child(5){border-left:0}
   .ov-kpis .kpi:nth-child(n+3){border-top:1px solid rgba(34,50,76,.7)}
 }
 @media(max-width:900px){
@@ -5075,10 +5081,9 @@ python trader.py --serve</div>
     function p2(n) { return (n < 10 ? '0' : '') + n; }
     return p2(t.getHours()) + ':' + p2(t.getMinutes()) + ':' + p2(t.getSeconds());
   }
-  /* ⚡ 전략별 현황 — 안전형·위험형을 한 카드에서 나란히 비교한다.
-     2026-12-08 기준님: 두 카드로 나뉘어 있던 안전형·위험형을 하나로 합치고,
-     아래에 성향별 상세(실전매매)로 바로 가는 버튼 두 개를 나란히 둔다. */
-  function acctStrategyCard() {
+  /* 전략별 현황의 계산 — acctStrategyCard()와 전체계좌 KPI 합계(누적 순이익 합·실현손익 합)가
+     같은 값을 쓰도록 한 곳에서 만든다. */
+  function acctStrategyCols() {
     var AB = cloudOwnBreakdown();
     var cols = PROFILE_ORDER.map(function (k) {
       var E = CLOUD.eng[k], P = profOf(k), rep = cloudReport(E);
@@ -5093,6 +5098,18 @@ python trader.py --serve</div>
         running: E.phase === 'running', paused: E.phase === 'paused'
       };
     });
+    /* 계좌도 잔고도 없으면 평가자산·손익은 확정할 수 없다 — 실전매매 탭과 같이 '—'로 둔다. */
+    var noAcct = !CLOUD.connected && !AB.at;
+    return { cols: cols, AB: AB, noAcct: noAcct };
+  }
+  /* ⚡ 전략별 현황 — 안전형·위험형을 한 카드에서 나란히 비교한다.
+     2026-12-08 기준님: 두 카드로 나뉘어 있던 안전형·위험형을 하나로 합치고,
+     아래에 성향별 상세(실전매매)로 바로 가는 버튼 두 개를 나란히 둔다. */
+  function acctStrategyCard() {
+    var sc = acctStrategyCols();
+    var AB = sc.AB;
+    var cols = sc.cols;
+    var noAcct = sc.noAcct;
     function pair(fn) {
       return cols.map(function (c) { return fn(c) || { v: '—' }; });
     }
@@ -5116,8 +5133,6 @@ python trader.py --serve</div>
     });
     h += '</div>';
     h += row('운영금액', pair(function (c) { return { v: fmt(c.base) + '원' }; }));
-    /* 계좌도 잔고도 없으면 평가자산·손익은 확정할 수 없다 — 실전매매 탭과 같이 '—'로 둔다. */
-    var noAcct = !CLOUD.connected && !AB.at;
     h += row('보유 종목', pair(function (c) {
       return { v: c.own.length + '종목' + (AB.total ? '<span class="sc-sub"> / 계좌 ' + AB.total + '</span>' : '') };
     }));
@@ -5153,16 +5168,13 @@ python trader.py --serve</div>
     var conn = C.connected;
     var modeWord = C.mode === 'live' ? '실전' : '모의투자';
     var h = '';
-    /* ① 일별·월별 손익 — 전체계좌를 열면 가장 먼저 보는 숫자(2026-12-08 기준님 요청) */
-    h += snapCardHTML();
-
-    /* ② 계좌 미연결 안내 — 연결 전에만 한 줄로 */
+    /* ⓪ 계좌 미연결 안내 — 연결 전에만 맨 위 한 줄로 */
     if (!conn) {
       h += '<div class="banner"><span class="ic">🔒</span><div><b>실전 계좌가 아직 연결되지 않았습니다.</b><br>' +
         '설정에서 App Key·계좌번호를 넣고 <b>계좌 연결하기</b>를 누르면 예수금·보유·두 전략 상태가 이 화면에 채워집니다.</div></div>';
     }
 
-    /* ③ 전체계좌 · LIVE ACCOUNT OVERVIEW + 계좌 합계 KPI — 한 장의 카드로 묶었다. */
+    /* ① 전체계좌 · LIVE ACCOUNT OVERVIEW + 계좌 합계 KPI — 한 장의 카드로 묶었다. */
     h += '<div class="card ov-card">';
     h += '<div class="ov-head">';
     h += '<div class="ctrl-kicker">🏦 전체계좌 · LIVE ACCOUNT OVERVIEW</div>';
@@ -5198,9 +5210,28 @@ python trader.py --serve</div>
       '<div class="d money" title="지금 보유 중인 종목의 실제 매입금액 — 안전형 + 위험형 합계' +
       (AB.buyUnowned > 0 ? ' (미분류 ' + fmt(AB.buyUnowned) + '원은 두 전략 밖)' : '') +
       (AB.stale && AB.at ? ' · ' + cloudStampText(AB.at) + ' 기준' : '') + '">' + buySub + '</div></div>';
+    /* 3번째 행 — 전략별 현황(acctStrategyCard)의 안전형·위험형 값을 그대로 합산해 1원까지 맞춘다. */
+    var sc = acctStrategyCols();
+    var scCols = sc.cols;
+    var scNoAcct = sc.noAcct;
+    var pnlSum = 0, realSum = 0, baseSum = 0;
+    scCols.forEach(function (c) { pnlSum += c.pnl; realSum += c.real; baseSum += c.base; });
+    var pnlSumPct = baseSum ? pnlSum / baseSum * 100 : 0;
+    function scParts(fn) {
+      return scCols.map(function (c) { return '<span>' + c.P.emoji + ' ' + fn(c) + '원</span>'; }).join('<span class="sep">·</span>');
+    }
+    h += '<div class="kpi kpi-sum kpi-sum-l"><div class="k">두 전략 누적 순이익 합</div>' +
+      '<div class="v' + (scNoAcct ? '' : ' ' + signCls(pnlSum)) + '">' + (scNoAcct ? '—' : signedWon(pnlSum)) + ' <small>원</small></div>' +
+      '<div class="d money">' + (scNoAcct ? '<span>연결 전</span>' : ('<span>수익률 ' + pct(pnlSumPct, 2) + '</span><span class="sep">·</span>' + scParts(function (c) { return signedWon(c.pnl); }))) + '</div></div>';
+    h += '<div class="kpi kpi-sum kpi-sum-r"><div class="k">두 전략 실현손익 합</div>' +
+      '<div class="v' + (scNoAcct ? '' : ' ' + signCls(realSum)) + '">' + (scNoAcct ? '—' : signedWon(realSum)) + ' <small>원</small></div>' +
+      '<div class="d money">' + (scNoAcct ? '<span>연결 전</span>' : scParts(function (c) { return signedWon(c.real); })) + '</div></div>';
     h += '</section>';
     h += '</div>';
     /* 보유 종목 수는 아래 '실전 보유 종목' 표 머리말에 그대로 남긴다(카드에서는 빠짐). */
+    /* ② 전략별 현황 — 안전형·위험형을 한 카드에서 비교. 전체계좌 카드 바로 아래에 둔다. */
+    h += acctStrategyCard();
+
     if (AB.stale && AB.at) {
       h += '<div class="notice warn" style="margin:0 0 12px"><div>⏱️ 지금 보이는 보유 ' + AB.total + '종목은 <b>' + cloudStampText(AB.at) + ' 기준</b> 마지막 잔고입니다 — ' +
         (conn ? '잔고를 다시 읽는 중입니다.' : '계좌를 연결하면 지금 잔고로 맞춥니다.') + ' (<b>↻ 잔고 새로 읽기</b>)</div></div>';
@@ -5209,8 +5240,8 @@ python trader.py --serve</div>
       h += '<div class="notice warn" style="margin:0 0 12px"><div>⚠️ 두 전략 운영금액 합(' + fmt(opSum) + '원)이 계좌 평가금액(' + fmt(C.equity) + '원)보다 큽니다 — 실제로는 먼저 주문한 쪽이 예수금을 쓰고, 남은 금액까지만 주문됩니다. 운영금액을 나눠 두면 두 전략이 고르게 돕니다.</div></div>';
     }
 
-    /* ③ 전략별 현황 — 안전형·위험형을 한 카드에서 비교 */
-    h += acctStrategyCard();
+    /* ③ 일별·월별 손익 — 전략별 현황 아래로 내렸다(2026-12-21 기준님 요청). */
+    h += snapCardHTML();
 
     /* ④ 실전 보유 종목 합계 — 행은 언제나 KIS 잔고(C.holdings) 그대로, 성향은 표시만 한다. */
     var rows = (C.holdings || []).filter(function (h2) { return h2 && num(h2.qty, 0) > 0; }).map(function (h2) {
