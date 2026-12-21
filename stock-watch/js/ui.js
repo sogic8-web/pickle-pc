@@ -23,6 +23,7 @@ var ICO = {
   cloud: svgWrap('<path d="M7 18h10a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.2 9.3 4.4 4.4 0 0 0 7 18Z"/>'),
   up: svgWrap('<path d="m6 15 6-6 6 6"/>'),
   down: svgWrap('<path d="m6 9 6 6 6-6"/>'),
+  grip: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>',
   bulb: svgWrap('<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3h5c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3Z"/>')
 };
 
@@ -113,9 +114,28 @@ function sortedListItems(list) {
   }
   return items;
 }
+function currentListIndex() {
+  for (var i = 0; i < STATE.lists.length; i++) if (STATE.lists[i].id === STATE.activeListId) return i;
+  return 0;
+}
+function renderListPager() {
+  var p = $('#listPager'); if (!p) return;
+  var lists = STATE.lists || [];
+  if (lists.length < 2) { p.hidden = true; return; }
+  p.hidden = false;
+  var cur = currentListIndex();
+  var dots = $('#pgDots'), label = $('#pgLabel');
+  if (dots) {
+    dots.innerHTML = lists.map(function (l, i) {
+      return '<button type="button" class="pg-dot' + (i === cur ? ' on' : '') + '" data-act="list-goto" data-idx="' + i + '" role="tab" aria-selected="' + (i === cur ? 'true' : 'false') + '" aria-label="' + (i + 1) + '번째 관심목록 ' + esc(l.name) + '" title="' + esc(l.name) + '"></button>';
+    }).join('');
+  }
+  if (label) label.textContent = (cur + 1) + ' / ' + lists.length;
+}
 function renderListTop() {
   var list = activeList();
   if (!list) return;
+  renderListPager();
   $('#listTitleText').innerHTML = esc(list.name) + ' <span class="cnt">(' + list.items.length + ')</span>';
   var be = $('#btnEdit');
   if (be) {
@@ -154,7 +174,7 @@ function miniBarHTML(q) {
     '<div class="bar-track"><div class="bar-fill ' + cls + '" style="left:' + left.toFixed(1) + '%;width:' + width.toFixed(1) + '%"></div>' +
     '<div class="bar-cur" style="left:' + clamp(pos, 2, 98).toFixed(1) + '%"></div></div></div>';
 }
-function rowHTML(item) {
+function rowHTML(item, idx, total) {
   var code = item.code;
   var q = QUOTES[code];
   var name = stockName(code, item.name);
@@ -166,16 +186,24 @@ function rowHTML(item) {
     ? '<div class="rhold"><span class="hqty">' + fmt(h.qty) + '주</span><span class="hpct ' + hcls + '">' + fmtPct(h.pct, 2) + '%</span><span class="hpnl ' + hcls + '">' + fmtWon(h.pnl) + '</span></div>'
     : '<div class="rhold"></div>';
   if (VIEW.editMode) {
+    var isFirst = idx === 0, isLast = (total != null && idx === total - 1);
     return '<div class="row editing" data-code="' + code + '">' +
-      '<div class="row-top">' +
-        '<div class="rname"><span class="nm">' + esc(name) + '</span><span class="mk ' + mk.toLowerCase() + '">' + esc(mk) + '</span></div>' +
-        miniBarHTML(q) +
-        '<div class="rprice ' + cls + '">' + (q ? fmt(q.price) : '—') + '</div>' +
-      '</div>' +
-      '<div class="row-bot">' + holdHtml +
-        '<div class="row-actions">' +
-          '<button class="btn-sm" data-act="row-move" data-code="' + code + '">' + ICO.move + '<span>이동</span></button>' +
-          '<button class="btn-sm danger" data-act="row-del" data-code="' + code + '">' + ICO.trash + '<span>삭제</span></button>' +
+      '<div class="row-edit">' +
+        '<button type="button" class="drag-handle" aria-label="' + esc(name) + ' 순서 변경 — 드래그" title="드래그해서 순서 변경">' + ICO.grip + '</button>' +
+        '<div class="row-edit-main">' +
+          '<div class="row-top">' +
+            '<div class="rname"><span class="nm">' + esc(name) + '</span><span class="mk ' + mk.toLowerCase() + '">' + esc(mk) + '</span></div>' +
+            miniBarHTML(q) +
+            '<div class="rprice ' + cls + '">' + (q ? fmt(q.price) : '—') + '</div>' +
+          '</div>' +
+          '<div class="row-bot">' + holdHtml +
+            '<div class="row-actions">' +
+              '<button type="button" class="btn-sm icon" data-act="row-up" data-code="' + code + '" aria-label="' + esc(name) + ' 위로 이동" title="위로"' + (isFirst ? ' disabled' : '') + '>' + ICO.up + '</button>' +
+              '<button type="button" class="btn-sm icon" data-act="row-down" data-code="' + code + '" aria-label="' + esc(name) + ' 아래로 이동" title="아래로"' + (isLast ? ' disabled' : '') + '>' + ICO.down + '</button>' +
+              '<button type="button" class="btn-sm" data-act="row-move" data-code="' + code + '">' + ICO.move + '<span>이동</span></button>' +
+              '<button type="button" class="btn-sm danger" data-act="row-del" data-code="' + code + '">' + ICO.trash + '<span>삭제</span></button>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
       '</div></div>';
   }
@@ -195,6 +223,8 @@ function rowHTML(item) {
 }
 function renderListRows() {
   var host = $('#listRows'); if (!host) return;
+  /* 드래그·스와이프 중에는 시세 갱신으로 행을 다시 그리지 않는다(드래그 중인 노드·터치 캡처 보존) */
+  if ((typeof DRAG !== 'undefined' && DRAG.active) || (typeof SWIPE !== 'undefined' && SWIPE.horiz)) return;
   var list = activeList();
   if (!list || !list.items.length) {
     host.innerHTML = '<div class="empty">' +
@@ -206,7 +236,7 @@ function renderListRows() {
     return;
   }
   var items = sortedListItems(list);
-  host.innerHTML = items.map(rowHTML).join('');
+  host.innerHTML = items.map(function (it, i) { return rowHTML(it, i, items.length); }).join('');
 }
 function sumTotals() {
   var l = activeList(), buy = 0, ev = 0, held = 0;
@@ -832,7 +862,8 @@ function sheetListsHTML() {
         '<button class="btn-mini primary" data-act="list-rename-ok" data-id="' + l.id + '">저장</button>' +
         '<button class="btn-mini" data-act="list-rename-cancel">취소</button></div>';
     } else {
-      h += '<div class="lm-row' + (l.id === STATE.activeListId ? ' on' : '') + '">' +
+      h += '<div class="lm-row' + (l.id === STATE.activeListId ? ' on' : '') + '" data-id="' + l.id + '">' +
+        '<button type="button" class="lm-handle" aria-label="' + esc(l.name) + ' 순서 변경 — 드래그" title="드래그해서 관심목록 순서 변경">' + ICO.grip + '</button>' +
         '<button class="lm-pick" data-act="list-select" data-id="' + l.id + '"><span class="lm-name">' + esc(l.name) + '</span>' +
         '<span class="lm-cnt">' + l.items.length + '종목</span>' + (l.id === STATE.activeListId ? '<span class="lm-check">' + ICO.check + '</span>' : '') + '</button>' +
         '<button class="ibtn sm" data-act="list-rename" data-id="' + l.id + '" title="이름 변경" aria-label="이름 변경">' + ICO.edit + '</button>' +
@@ -938,7 +969,7 @@ function addByCode(code) {
   }
 }
 function sheetSortHTML() {
-  var labels = { 'default': '기본순 (추가한 순서)', 'change': '등락률순', 'profit': '수익률순 (보유 종목 우선)', 'name': '종목명순' };
+  var labels = { 'default': '기본순 (내가 정한 순서)', 'change': '등락률순', 'profit': '수익률순 (보유 종목 우선)', 'name': '종목명순' };
   var h = sheetHead('정렬');
   h += '<div class="sort-list">' + ['default', 'change', 'profit', 'name'].map(function (k) {
     return '<button class="sort-row' + (STATE.ui.sort === k ? ' on' : '') + '" data-act="set-sort" data-sort="' + k + '"><span>' + labels[k] + '</span>' + (STATE.ui.sort === k ? ICO.check : '') + '</button>';
@@ -976,12 +1007,71 @@ function sheetSwitchHTML() {
   return h;
 }
 
-/* ---------------- 관심목록 관리 동작 ---------------- */
+/* ---------------- 관심목록 관리 · 페이지 전환 · 순서 조절 동작 ---------------- */
+var LIST_SLIDE_T = null;
+var DRAG = { active: false, el: null, handle: null, pointerId: null, startY: 0, lastY: 0, moved: false, timer: null };
+var LDRAG = { active: false, el: null, handle: null, pointerId: null, startY: 0, lastY: 0, moved: false, timer: null };
+var SWIPE = { active: false, pointerId: null, startX: 0, startY: 0, dx: 0, dy: 0, horiz: false };
+var SUPPRESS_CLICK_UNTIL = 0;
+
+function setActiveList(id, opts) {
+  if (!STATE.lists.some(function (l) { return l.id === id; })) return false;
+  opts = opts || {};
+  STATE.activeListId = id; VIEW.editMode = false;
+  markDirty();
+  if (!opts.keepSheet) closeSheet();
+  renderAll();
+  refreshAll('list-switch');
+  if (opts.scroll !== false) window.scrollTo(0, 0);
+  return true;
+}
+function resetRowsMotion() {
+  var host = $('#listRows'); if (!host) return;
+  host.classList.remove('swiping', 'slide-next', 'slide-prev');
+  host.style.transition = 'none';
+  host.style.transform = '';
+  host.style.opacity = '';
+  void host.offsetWidth;
+  host.style.transition = '';
+}
+function applyListSwitch(idx, dir, opts) {
+  opts = opts || {};
+  var list = STATE.lists[idx]; if (!list) return false;
+  resetRowsMotion();
+  var ok = setActiveList(list.id, { scroll: opts.scroll !== false });
+  if (!ok) return false;
+  var host = $('#listRows');
+  if (host) {
+    if (LIST_SLIDE_T) clearTimeout(LIST_SLIDE_T);
+    host.classList.add(dir >= 0 ? 'slide-next' : 'slide-prev');
+    LIST_SLIDE_T = setTimeout(function () {
+      host.classList.remove('slide-next', 'slide-prev'); LIST_SLIDE_T = null;
+    }, 260);
+  }
+  if (opts.toast !== false) showToast('관심목록 ' + (idx + 1) + '/' + STATE.lists.length + ' · ' + list.name);
+  return true;
+}
+/* 왼쪽 스와이프(다음) = dir +1, 오른쪽 스와이프(이전) = dir -1 · 끝에서는 처음/끝으로 순환 */
+function switchListByOffset(dir, opts) {
+  if (!STATE.lists || STATE.lists.length < 2) return false;
+  var n = STATE.lists.length;
+  var cur = currentListIndex();
+  var j = ((cur + dir) % n + n) % n;
+  if (j === cur) return false;
+  return applyListSwitch(j, dir >= 0 ? 1 : -1, opts);
+}
+function switchListByIndex(idx) {
+  if (!STATE.lists || STATE.lists.length < 2) return false;
+  var n = STATE.lists.length;
+  idx = ((idx % n) + n) % n;
+  var cur = currentListIndex();
+  if (idx === cur) return false;
+  return applyListSwitch(idx, idx > cur ? 1 : -1);
+}
 function selectList(id) {
   if (!STATE.lists.some(function (l) { return l.id === id; })) return;
-  STATE.activeListId = id; VIEW.editMode = false;
-  markDirty(); closeSheet(); renderAll(); refreshAll('list-switch');
-  window.scrollTo(0, 0);
+  resetRowsMotion();
+  setActiveList(id);
 }
 function addNewList() {
   var inp = $('#newListName');
@@ -1022,7 +1112,10 @@ function moveList(id, dir) {
   var j = idx + dir;
   if (idx < 0 || j < 0 || j >= STATE.lists.length) return;
   var tmp = STATE.lists[idx]; STATE.lists[idx] = STATE.lists[j]; STATE.lists[j] = tmp;
+  var sheetEl = $('#sheet'); var st = sheetEl ? sheetEl.scrollTop : 0;
   markDirty(); renderAll(); renderSheet();
+  if (sheetEl) sheetEl.scrollTop = st;
+  showToast('관심목록 순서를 바꿨습니다 (' + (j + 1) + '/' + STATE.lists.length + ')');
 }
 function removeFromActive(code) {
   var list = activeList(); if (!list) return;
@@ -1038,6 +1131,240 @@ function moveStockTo(code, targetId) {
   if (!target.items.some(function (it) { return it.code === code; })) target.items.push({ code: code, name: stockName(code) });
   markDirty(); closeSheet(); renderAll(); refreshAll('move');
   showToast(stockName(code) + ' → ' + target.name + '으로 옮겼습니다');
+}
+
+/* ---------------- 종목 순서 조절 — ↑↓ 버튼 · 드래그(터치·마우스) ---------------- */
+function ensureManualOrder() {
+  if (STATE.ui && STATE.ui.sort !== 'default') { STATE.ui.sort = 'default'; return true; }
+  return false;
+}
+function moveStockOrder(code, dir) {
+  var list = activeList(); if (!list) return;
+  var idx = -1;
+  for (var i = 0; i < list.items.length; i++) if (list.items[i].code === code) idx = i;
+  var j = idx + dir;
+  if (idx < 0 || j < 0 || j >= list.items.length) return;
+  var it = list.items.splice(idx, 1)[0];
+  list.items.splice(j, 0, it);
+  var switched = ensureManualOrder();
+  markDirty(); renderListTop(); renderListRows(); renderSumBar();
+  showToast(stockName(code) + ' ' + (dir < 0 ? '위로' : '아래로') + ' 이동 (' + (j + 1) + '/' + list.items.length + ')' + (switched ? ' · 기본순으로 전환' : ''));
+  var btn = document.querySelector('#listRows [data-act="row-' + (dir < 0 ? 'up' : 'down') + '"][data-code="' + code + '"]');
+  if (btn && btn.disabled) btn = document.querySelector('#listRows [data-act="row-' + (dir < 0 ? 'down' : 'up') + '"][data-code="' + code + '"]');
+  if (btn) { try { btn.focus({ preventScroll: true }); } catch (e) { } }
+}
+function autoScrollForDrag(clientY, scroller) {
+  var edge = 70;
+  if (scroller) {
+    var r = scroller.getBoundingClientRect();
+    if (clientY < r.top + edge) scroller.scrollTop -= Math.max(4, (r.top + edge - clientY) / 3);
+    else if (clientY > r.bottom - edge) scroller.scrollTop += Math.max(4, (clientY - (r.bottom - edge)) / 3);
+  } else {
+    var vh = window.innerHeight || 800;
+    if (clientY < edge + 60) window.scrollBy(0, -Math.max(4, (edge + 60 - clientY) / 3));
+    else if (clientY > vh - edge) window.scrollBy(0, Math.max(4, (clientY - (vh - edge)) / 3));
+  }
+}
+function stockDragMoveAt(y) {
+  var el = DRAG.el; if (!el || !el.parentNode) return;
+  var host = el.parentNode, guard = 0, moved = true;
+  while (moved && guard++ < 80) {
+    moved = false;
+    var rows = $$('#listRows .row');
+    var cur = rows.indexOf(el);
+    if (cur < 0) break;
+    var prev = rows[cur - 1], next = rows[cur + 1];
+    if (prev && y < prev.getBoundingClientRect().top + prev.offsetHeight * 0.5) { host.insertBefore(el, prev); moved = true; continue; }
+    if (next && y > next.getBoundingClientRect().top + next.offsetHeight * 0.5) { host.insertBefore(el, next.nextSibling); moved = true; continue; }
+  }
+}
+function startStockDrag(e, handle) {
+  var el = handle.closest('.row'); if (!el) return;
+  DRAG.active = true; DRAG.el = el; DRAG.handle = handle; DRAG.pointerId = e.pointerId;
+  DRAG.startY = e.clientY; DRAG.lastY = e.clientY; DRAG.moved = false;
+  try { handle.setPointerCapture(e.pointerId); } catch (err) { }
+  el.classList.add('dragging');
+  document.body.classList.add('row-dragging');
+  if (DRAG.timer) clearInterval(DRAG.timer);
+  DRAG.timer = setInterval(function () {
+    if (!DRAG.active) return;
+    autoScrollForDrag(DRAG.lastY, null);
+    stockDragMoveAt(DRAG.lastY);
+  }, 70);
+}
+function moveStockDrag(e) {
+  if (e.cancelable) e.preventDefault();
+  DRAG.lastY = e.clientY;
+  if (Math.abs(e.clientY - DRAG.startY) > 6) DRAG.moved = true;
+  autoScrollForDrag(DRAG.lastY, null);
+  stockDragMoveAt(DRAG.lastY);
+}
+function endStockDrag(e) {
+  if (DRAG.timer) { clearInterval(DRAG.timer); DRAG.timer = null; }
+  var el = DRAG.el, moved = DRAG.moved, handle = DRAG.handle, pid = DRAG.pointerId;
+  DRAG.active = false; DRAG.el = null; DRAG.handle = null; DRAG.pointerId = null; DRAG.moved = false;
+  try { if (handle && handle.releasePointerCapture) handle.releasePointerCapture(pid); } catch (err) { }
+  if (el) el.classList.remove('dragging');
+  document.body.classList.remove('row-dragging');
+  if (!moved) return;
+  SUPPRESS_CLICK_UNTIL = Date.now() + 250;
+  var list = activeList(); if (!list) return;
+  var order = $$('#listRows .row').map(function (r) { return r.getAttribute('data-code'); });
+  var byCode = {}; list.items.forEach(function (it) { byCode[it.code] = it; });
+  var next = [];
+  order.forEach(function (c) { if (byCode[c] && next.indexOf(byCode[c]) < 0) next.push(byCode[c]); });
+  list.items.forEach(function (it) { if (next.indexOf(it) < 0) next.push(it); });
+  var changed = next.some(function (it, i) { return !list.items[i] || list.items[i].code !== it.code; });
+  if (!changed) { renderListRows(); return; }
+  list.items = next;
+  var switched = ensureManualOrder();
+  markDirty(); renderListTop(); renderListRows(); renderSumBar();
+  showToast(switched ? '순서를 저장했습니다 · 기본순으로 전환' : '종목 순서를 저장했습니다');
+}
+
+/* ---------------- 관심목록 페이지 순서 드래그(관심목록 관리 시트) ---------------- */
+function listDragMoveAt(y) {
+  var el = LDRAG.el; if (!el || !el.parentNode) return;
+  var host = el.parentNode, guard = 0, moved = true;
+  while (moved && guard++ < 60) {
+    moved = false;
+    var rows = $$('.lm-row[data-id]', host);
+    var cur = rows.indexOf(el);
+    if (cur < 0) break;
+    var prev = rows[cur - 1], next = rows[cur + 1];
+    if (prev && y < prev.getBoundingClientRect().top + prev.offsetHeight * 0.45) { host.insertBefore(el, prev); moved = true; continue; }
+    if (next && y > next.getBoundingClientRect().top + next.offsetHeight * 0.55) { host.insertBefore(el, next.nextSibling); moved = true; continue; }
+  }
+}
+function startListDrag(e, handle) {
+  var el = handle.closest('.lm-row');
+  if (!el || !el.getAttribute('data-id') || STATE.lists.length < 2) return;
+  LDRAG.active = true; LDRAG.el = el; LDRAG.handle = handle; LDRAG.pointerId = e.pointerId;
+  LDRAG.startY = e.clientY; LDRAG.lastY = e.clientY; LDRAG.moved = false;
+  try { handle.setPointerCapture(e.pointerId); } catch (err) { }
+  el.classList.add('dragging');
+  document.body.classList.add('row-dragging');
+  if (LDRAG.timer) clearInterval(LDRAG.timer);
+  LDRAG.timer = setInterval(function () {
+    if (!LDRAG.active) return;
+    autoScrollForDrag(LDRAG.lastY, $('#sheet'));
+    listDragMoveAt(LDRAG.lastY);
+  }, 70);
+}
+function moveListDrag(e) {
+  if (e.cancelable) e.preventDefault();
+  LDRAG.lastY = e.clientY;
+  if (Math.abs(e.clientY - LDRAG.startY) > 6) LDRAG.moved = true;
+  autoScrollForDrag(LDRAG.lastY, $('#sheet'));
+  listDragMoveAt(LDRAG.lastY);
+}
+function endListDrag(e) {
+  if (LDRAG.timer) { clearInterval(LDRAG.timer); LDRAG.timer = null; }
+  var el = LDRAG.el, moved = LDRAG.moved, handle = LDRAG.handle, pid = LDRAG.pointerId;
+  LDRAG.active = false; LDRAG.el = null; LDRAG.handle = null; LDRAG.pointerId = null; LDRAG.moved = false;
+  try { if (handle && handle.releasePointerCapture) handle.releasePointerCapture(pid); } catch (err) { }
+  if (el) el.classList.remove('dragging');
+  document.body.classList.remove('row-dragging');
+  if (!moved) return;
+  SUPPRESS_CLICK_UNTIL = Date.now() + 250;
+  var ids = $$('#sheet .lm-row[data-id]').map(function (r) { return r.getAttribute('data-id'); });
+  var byId = {}; STATE.lists.forEach(function (l) { byId[l.id] = l; });
+  var next = [];
+  ids.forEach(function (id) { if (byId[id] && next.indexOf(byId[id]) < 0) next.push(byId[id]); });
+  STATE.lists.forEach(function (l) { if (next.indexOf(l) < 0) next.push(l); });
+  if (next.length !== STATE.lists.length) { renderSheet(); return; }
+  var changed = next.some(function (l, i) { return STATE.lists[i].id !== l.id; });
+  if (!changed) { renderSheet(); return; }
+  STATE.lists = next;
+  var sheetEl = $('#sheet'); var st = sheetEl ? sheetEl.scrollTop : 0;
+  markDirty(); renderSheet();
+  if (sheetEl) sheetEl.scrollTop = st;
+  renderAll();
+  showToast('관심목록 순서를 저장했습니다');
+}
+
+/* ---------------- 목록 본문 좌우 스와이프 ---------------- */
+function listSwipeBlocked() {
+  if (VIEW.screen !== 'list' || VIEW.editMode) return true;
+  if (DRAG.active || LDRAG.active) return true;
+  if (VIEW.sheet || !$('#sheetBack').hidden || !$('#confirmBack').hidden) return true;
+  return false;
+}
+function onGlobalPointerDown(e) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (VIEW.screen !== 'list') return;
+  var t = e.target;
+  /* 1) 편집 모드 — 종목 드래그 핸들 */
+  var sh = t && t.closest ? t.closest('#listRows .drag-handle') : null;
+  if (sh && VIEW.editMode && !VIEW.sheet) {
+    if (DRAG.active || LDRAG.active) return;
+    if (e.cancelable) e.preventDefault();
+    startStockDrag(e, sh);
+    return;
+  }
+  /* 2) 관심목록 관리 시트 — 목록 드래그 핸들 */
+  var lh = t && t.closest ? t.closest('#sheet .lm-handle') : null;
+  if (lh && VIEW.sheet === 'lists' && !VIEW.listEditId) {
+    if (DRAG.active || LDRAG.active) return;
+    if (e.cancelable) e.preventDefault();
+    startListDrag(e, lh);
+    return;
+  }
+  /* 3) 목록 본문 좌우 스와이프(터치·펜) — 데스크톱 마우스는 ‹ › 버튼 */
+  if (e.pointerType === 'mouse') return;
+  if (listSwipeBlocked()) return;
+  if (!STATE.lists || STATE.lists.length < 2) return;
+  if (!t || !t.closest || !t.closest('#listRows')) return;
+  if (t.closest('button, a, input, textarea, select')) return;
+  SWIPE.active = true; SWIPE.pointerId = e.pointerId;
+  SWIPE.startX = e.clientX; SWIPE.startY = e.clientY;
+  SWIPE.dx = 0; SWIPE.dy = 0; SWIPE.horiz = false;
+}
+function onGlobalPointerMove(e) {
+  if (DRAG.active && e.pointerId === DRAG.pointerId) { moveStockDrag(e); return; }
+  if (LDRAG.active && e.pointerId === LDRAG.pointerId) { moveListDrag(e); return; }
+  if (!SWIPE.active || e.pointerId !== SWIPE.pointerId) return;
+  var dx = e.clientX - SWIPE.startX, dy = e.clientY - SWIPE.startY;
+  SWIPE.dx = dx; SWIPE.dy = dy;
+  if (!SWIPE.horiz) {
+    if (Math.abs(dx) < 9 && Math.abs(dy) < 9) return;
+    if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+      SWIPE.horiz = true;
+      var h0 = $('#listRows');
+      if (h0) { h0.classList.add('swiping'); h0.style.transition = 'none'; h0.style.transform = 'translateX(0px)'; }
+    } else {
+      SWIPE.active = false; return;
+    }
+  }
+  if (e.cancelable) e.preventDefault();
+  var host = $('#listRows');
+  if (host) {
+    var tx = clamp(dx * 0.45, -64, 64);
+    host.style.transform = 'translateX(' + tx.toFixed(1) + 'px)';
+    host.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / 500));
+  }
+}
+function onGlobalPointerUp(e) {
+  if (DRAG.active && e.pointerId === DRAG.pointerId) { endStockDrag(e); return; }
+  if (LDRAG.active && e.pointerId === LDRAG.pointerId) { endListDrag(e); return; }
+  if (!SWIPE.active || e.pointerId !== SWIPE.pointerId) return;
+  var wasHoriz = SWIPE.horiz;
+  var dx = (typeof e.clientX === 'number' && e.clientX) ? (e.clientX - SWIPE.startX) : SWIPE.dx;
+  var dy = (typeof e.clientY === 'number' && e.clientY) ? (e.clientY - SWIPE.startY) : SWIPE.dy;
+  SWIPE.active = false; SWIPE.horiz = false; SWIPE.pointerId = null; SWIPE.dx = 0; SWIPE.dy = 0;
+  if (!wasHoriz) return;
+  SUPPRESS_CLICK_UNTIL = Date.now() + 400;
+  var host = $('#listRows'); if (!host) return;
+  var swipeOk = e.type !== 'pointercancel' && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4;
+  if (swipeOk && STATE.lists.length >= 2) {
+    switchListByOffset(dx < 0 ? 1 : -1);
+  } else {
+    /* 임계값 미달 — 제자리 복귀 */
+    host.classList.remove('swiping');
+    host.style.transition = 'transform .16s ease-out, opacity .16s ease-out';
+    host.style.transform = ''; host.style.opacity = '';
+    setTimeout(function () { host.style.transition = ''; }, 220);
+  }
 }
 
 /* =========================================================================
@@ -1257,14 +1584,25 @@ function confirmRemoveStock(code) {
 }
 function toggleEdit() {
   VIEW.editMode = !VIEW.editMode;
+  var switched = false;
+  if (VIEW.editMode) {
+    /* 편집 중에는 내가 정한 순서(items 배열 순서)로 표시 — 정렬이 기본이 아니면 기본으로 전환 */
+    switched = ensureManualOrder();
+    if (switched) markDirty();
+  }
   renderListTop(); renderListRows();
-  if (VIEW.editMode) showToast('편집 모드 — [이동]으로 다른 목록에 보내거나 [삭제]할 수 있습니다');
+  if (VIEW.editMode) {
+    showToast(switched
+      ? '편집 모드 — 기본순(내가 정한 순서)으로 전환했습니다 · 드래그·↑↓로 순서 변경'
+      : '편집 모드 — 드래그 핸들이나 ↑↓로 순서를 바꾸고, [이동]·[삭제]할 수 있습니다');
+  }
 }
 function setSort(k) {
   if (['default', 'change', 'profit', 'name'].indexOf(k) < 0) return;
   STATE.ui.sort = k; markDirty(); closeSheet();
+  if (VIEW.editMode && k !== 'default') { VIEW.editMode = false; renderListTop(); }
   if (VIEW.screen === 'list') renderListRows();
-  showToast('정렬: ' + { 'default': '기본순', 'change': '등락률순', 'profit': '수익률순', 'name': '종목명순' }[k]);
+  showToast('정렬: ' + { 'default': '기본순(내가 정한 순서)', 'change': '등락률순', 'profit': '수익률순', 'name': '종목명순' }[k]);
 }
 function setRefreshSec(sec) {
   sec = Number(sec);
@@ -1300,6 +1638,11 @@ var ACTIONS = {
   'open-stock': function (t) { openDetail(t.getAttribute('data-code')); },
   'row-del': function (t) { confirmRemoveStock(t.getAttribute('data-code')); },
   'row-move': function (t) { openSheet('move', t.getAttribute('data-code')); },
+  'row-up': function (t) { moveStockOrder(t.getAttribute('data-code'), -1); },
+  'row-down': function (t) { moveStockOrder(t.getAttribute('data-code'), 1); },
+  'list-prev': function () { switchListByOffset(-1); },
+  'list-next': function () { switchListByOffset(1); },
+  'list-goto': function (t) { switchListByIndex(Number(t.getAttribute('data-idx'))); },
   'list-select': function (t) { selectList(t.getAttribute('data-id')); },
   'list-rename': function (t) { VIEW.listEditId = t.getAttribute('data-id'); renderSheet(); },
   'list-rename-ok': function () { renameListOk(); },
@@ -1355,6 +1698,8 @@ var ACTIONS = {
 
 function bindGlobalEvents() {
   document.addEventListener('click', function (e) {
+    /* 스와이프·드래그 직후에는 같은 제스처로 생기는 유령 클릭(행 상세 열기 등)만 무시 — 상단 버튼은 바로 누를 수 있다 */
+    if (Date.now() < SUPPRESS_CLICK_UNTIL && e.target && e.target.closest && e.target.closest('#listRows, .lm-list')) { e.preventDefault(); e.stopPropagation(); return; }
     var t = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
     if (!t) return;
     if (t.disabled) return;
@@ -1393,6 +1738,10 @@ function bindGlobalEvents() {
       else if (VIEW.sheet) closeSheet();
     }
   });
+  document.addEventListener('pointerdown', onGlobalPointerDown, { passive: false });
+  document.addEventListener('pointermove', onGlobalPointerMove, { passive: false });
+  document.addEventListener('pointerup', onGlobalPointerUp);
+  document.addEventListener('pointercancel', onGlobalPointerUp);
   var sb = $('#sheetBack'); if (sb) sb.addEventListener('click', function (e) { if (e.target === sb) closeSheet(); });
   var cb = $('#confirmBack'); if (cb) cb.addEventListener('click', function (e) { if (e.target === cb) closeConfirm(); });
   var cc = $('#confirmCancel'); if (cc) cc.addEventListener('click', closeConfirm);
