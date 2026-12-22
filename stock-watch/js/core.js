@@ -149,7 +149,7 @@ var SYNC_META = { sha: '', updatedAt: 0, lastSyncAt: 0, lastPushAt: 0 };
 var VIEW = {
   screen: 'list', detailCode: null, detailTab: 'orderbook', dailySub: 'daily', tradeSub: 'buy',
   chartRange: '3M', editMode: false, sheet: '', sheetArg: null, listEditId: null, searchQ: '',
-  settingsDirty: false, buyDate: '', sellDate: '', detailLinked: ''
+  settingsDirty: false, buyDate: '', sellDate: '', detailLinked: '', detailListId: ''
 };
 var QUOTES = {};
 var ORDERBOOKS = {};
@@ -157,7 +157,11 @@ var TICKS = {};
 var DAILY = {};
 var INVESTOR = {};
 var CHART = {};
-var HOLD = { byCode: {}, realized: [], realizedByCode: {} };
+/* 수동 매매 보유·실현손익은 관심목록(listId)별로 완전히 분리한다.
+   HOLD.byList[listId] = { byCode, realized, realizedByCode } — 목록 간 같은 종목코드라도 합산하지 않는다.
+   HOLD.byCode / realized / realizedByCode 는 현재 화면 문맥(상세를 연 관심목록, 없으면 활성 목록)의 묶음이다. */
+var HOLD_EMPTY = { byCode: {}, realized: [], realizedByCode: {} };
+var HOLD = { byList: {}, byCode: {}, realized: [], realizedByCode: {}, listId: '' };
 var NAME_OVERRIDE_RUNTIME = NAME_OVERRIDE;
 
 function defaultState() {
@@ -226,13 +230,6 @@ function sanitizeState(s) {
   var out = defaultState();
   out.updatedAt = Number(s.updatedAt) || 0;
   out.seq = Number(s.seq) || 1;
-  out.trades = Array.isArray(s.trades) ? s.trades.filter(function (t) { return t && t.code && (t.side === 'buy' || t.side === 'sell') && num(t.qty) > 0 && num(t.price) > 0; }).map(function (t) {
-    return {
-      id: String(t.id || ('t' + (++out.seq))), code: String(t.code), name: String(t.name || stockName(t.code)),
-      side: t.side, qty: num(t.qty), price: num(t.price), fee: num(t.fee), tax: num(t.tax),
-      date: String(t.date || kstTodayStr()), memo: String(t.memo || ''), at: Number(t.at) || 0
-    };
-  }) : [];
   var lists = [];
   if (Array.isArray(s.lists)) {
     s.lists.forEach(function (l, i) {
@@ -255,6 +252,27 @@ function sanitizeState(s) {
   if (!lists.length) { var d = defaultState(); lists = d.lists; }
   lists = ensureLinkedLists(lists);
   out.lists = lists;
+  /* 매매기록은 관심목록(listId)에 귀속한다.
+     · 이전 버전의 listId 없는 기록은 1번째 수동 관심목록으로 자동 이관한다(두 번째 목록으로 넘어가지 않음).
+     · 삭제된 목록이나 자동매매 연동 목록을 가리키는 기록은 어느 목록에도 귀속하지 않는다. */
+  var firstManual = '';
+  var manualIds = {};
+  lists.forEach(function (l) { if (!l.linkedStrategy && !firstManual) firstManual = l.id; if (!l.linkedStrategy) manualIds[l.id] = 1; });
+  if (!firstManual) firstManual = lists[0].id;
+  var seenTradeIds = {};
+  out.trades = Array.isArray(s.trades) ? s.trades.filter(function (t) { return t && t.code && (t.side === 'buy' || t.side === 'sell') && num(t.qty) > 0 && num(t.price) > 0; }).map(function (t) {
+    var tid = String(t.id || ('t' + (++out.seq)));
+    if (seenTradeIds[tid]) tid = 't' + (++out.seq);
+    seenTradeIds[tid] = 1;
+    var lid = (t.listId == null) ? '' : String(t.listId).trim();
+    if (!lid) lid = firstManual;            /* 구버전 기록 → 1번째 수동 관심목록 */
+    else if (!manualIds[lid]) lid = '';      /* 없는 목록·연동 목록 id → 버린다 */
+    return {
+      id: tid, listId: lid, code: String(t.code), name: String(t.name || stockName(t.code)),
+      side: t.side, qty: num(t.qty), price: num(t.price), fee: num(t.fee), tax: num(t.tax),
+      date: String(t.date || kstTodayStr()), memo: String(t.memo || ''), at: Number(t.at) || 0
+    };
+  }).filter(function (t) { return !!t.listId; }) : [];
   out.activeListId = lists.some(function (l) { return l.id === s.activeListId; }) ? s.activeListId : lists[0].id;
   var ui = (s.ui && typeof s.ui === 'object') ? s.ui : {};
   var secRaw = Number(ui.refreshSec);
@@ -336,10 +354,32 @@ function loadState() {
 }
 function saveState() { writeJSON(LS_STATE, STATE); }
 
-/* ---------------- 보유·실현손익 계산 (가중평균법) ---------------- */
-function recomputeHoldings() {
+/* ---------------- 보유·실현손익 계산 (가중평균법 · 관심목록별 분리) ---------------- */
+function firstManualListId() {
+  if (!STATE || !STATE.lists || !STATE.lists.length) return 'l1';
+  for (var i = 0; i < STATE.lists.length; i++) {
+    if (!STATE.lists[i].linkedStrategy) return STATE.lists[i].id;
+  }
+  return STATE.lists[0].id;
+}
+function listById(id) {
+  if (!STATE || !STATE.lists || !id) return null;
+  for (var i = 0; i < STATE.lists.length; i++) if (STATE.lists[i].id === id) return STATE.lists[i];
+  return null;
+}
+function listNameById(id) { var l = listById(id); return l ? l.name : ''; }
+function holdContextListId() {
+  if (VIEW && VIEW.screen === 'detail' && !VIEW.detailLinked && VIEW.detailListId) {
+    var dl = listById(VIEW.detailListId);
+    if (dl && !dl.linkedStrategy) return dl.id;
+  }
+  var al = (typeof activeList === 'function') ? activeList() : null;
+  if (al && !al.linkedStrategy) return al.id;
+  return firstManualListId();
+}
+function computeListHoldings(trades) {
   var map = {}, realized = [], rc = {};
-  var list = STATE.trades.map(function (t, i) { return { t: t, i: i }; });
+  var list = trades.map(function (t, i) { return { t: t, i: i }; });
   list.sort(function (a, b) {
     var da = a.t.date || '', db = b.t.date || '';
     if (da !== db) return da < db ? -1 : 1;
@@ -350,7 +390,7 @@ function recomputeHoldings() {
   list.forEach(function (x) {
     var t = x.t;
     var h = map[t.code];
-    if (!h) h = map[t.code] = { code: t.code, name: t.name || stockName(t.code), qty: 0, avg: 0 };
+    if (!h) h = map[t.code] = { code: t.code, listId: t.listId || '', name: t.name || stockName(t.code), qty: 0, avg: 0 };
     if (t.name) h.name = t.name;
     if (t.side === 'buy') {
       var nq = h.qty + t.qty;
@@ -362,7 +402,7 @@ function recomputeHoldings() {
       var proceeds = t.price * t.qty - fee - tax;
       var pnl = proceeds - cost;
       var rec = {
-        id: t.id, code: t.code, name: h.name, date: t.date || '', qty: t.qty, price: t.price, avg: h.avg,
+        id: t.id, listId: t.listId || '', code: t.code, name: h.name, date: t.date || '', qty: t.qty, price: t.price, avg: h.avg,
         fee: fee, tax: tax, amount: Math.round(proceeds), cost: Math.round(cost),
         pnl: Math.round(pnl), pct: cost > 0 ? pnl / cost * 100 : 0, memo: t.memo || '', at: Number(t.at) || 0
       };
@@ -373,7 +413,44 @@ function recomputeHoldings() {
       if (h.qty <= 0) { h.qty = 0; h.avg = 0; }
     }
   });
-  HOLD.byCode = map; HOLD.realized = realized; HOLD.realizedByCode = rc;
+  return { byCode: map, realized: realized, realizedByCode: rc };
+}
+function recomputeHoldings() {
+  var groups = {};
+  (STATE.trades || []).forEach(function (t) {
+    var lid = t.listId || firstManualListId();
+    (groups[lid] || (groups[lid] = [])).push(t);
+  });
+  var byList = {};
+  Object.keys(groups).forEach(function (lid) { byList[lid] = computeListHoldings(groups[lid]); });
+  HOLD.byList = byList;
+  var ctx = holdContextListId();
+  var cur = byList[ctx] || HOLD_EMPTY;
+  HOLD.listId = ctx;
+  HOLD.byCode = cur.byCode; HOLD.realized = cur.realized; HOLD.realizedByCode = cur.realizedByCode;
+}
+function getListHold(listId) { return HOLD.byList[listId] || HOLD_EMPTY; }
+function getHold(code, listId) {
+  var lid = listId || holdContextListId();
+  var view = HOLD.byList[lid];
+  return (view && view.byCode[code]) || null;
+}
+function getHoldSafe(code, listId) { return getHold(code, listId) || { code: code, listId: listId || '', qty: 0, avg: 0 }; }
+function getListRealized(listId, code) {
+  var arr = getListHold(listId).realized || [];
+  if (!code) return arr.slice();
+  return arr.filter(function (r) { return r.code === code; });
+}
+function getListSummary(listId) {
+  var lid = listId || holdContextListId();
+  var l = listById(lid), buy = 0, ev = 0, held = 0, seen = {};
+  ((l && l.items) || []).forEach(function (it) {
+    if (seen[it.code]) return;
+    seen[it.code] = 1;
+    var h = holdingView(it.code, lid);
+    if (h) { buy += h.buyAmt; ev += h.evalAmt; held++; }
+  });
+  return { buy: buy, eval: ev, pnl: ev - buy, pct: buy > 0 ? (ev - buy) / buy * 100 : 0, held: held };
 }
 /* 지금 화면 문맥의 보유 출처 — 자동매매 연동 목록(3·4번)이나 거기서 연 상세면 'safe'/'risk', 아니면 ''(수동 trades) */
 function activeLinkedStrategy() {
@@ -394,14 +471,22 @@ function holdingFromPos(p, code) {
   var pnl = evalAmt - buyAmt;
   return { code: code, name: p.name, qty: p.qty, avg: p.avg, price: price, buyAmt: buyAmt, evalAmt: evalAmt, pnl: pnl, pct: buyAmt > 0 ? pnl / buyAmt * 100 : 0, auto: p.from || 'auto-trader' };
 }
-function holdingView(code) {
-  var ls = activeLinkedStrategy();
+function holdingView(code, listId) {
+  var ls = '', lid = listId || '';
+  if (!lid) {
+    ls = activeLinkedStrategy();
+    if (!ls) lid = holdContextListId();
+  } else {
+    var ll = listById(lid);
+    if (ll && ll.linkedStrategy) ls = ll.linkedStrategy;
+  }
   if (ls) {
     var p = linkedPosition(ls, code);
     if (!p || !(p.qty > 0)) return null;
     return holdingFromPos(p, code);
   }
-  var h = HOLD.byCode[code];
+  var view = HOLD.byList[lid];
+  var h = view && view.byCode[code];
   if (!h || h.qty <= 0) return null;
   var q = QUOTES[code];
   var price = (q && q.price) ? q.price : h.avg;
@@ -414,6 +499,10 @@ function activeList() {
   if (!STATE) return null;
   for (var i = 0; i < STATE.lists.length; i++) if (STATE.lists[i].id === STATE.activeListId) return STATE.lists[i];
   return STATE.lists[0];
+}
+function activeManualListId() {
+  var al = activeList();
+  return (al && !al.linkedStrategy) ? al.id : firstManualListId();
 }
 function findListByCode(code) {
   for (var i = 0; i < STATE.lists.length; i++) {

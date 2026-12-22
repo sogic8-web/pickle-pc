@@ -127,7 +127,7 @@ function sortedListItems(list) {
     });
   } else if (sort === 'profit') {
     items.sort(function (a, b) {
-      var ha = holdingView(a.code), hb = holdingView(b.code);
+      var ha = holdingView(a.code, list.id), hb = holdingView(b.code, list.id);
       return (hb ? hb.pct : -Infinity) - (ha ? ha.pct : -Infinity);
     });
   }
@@ -227,7 +227,8 @@ function rowHTML(item, idx, total) {
   var name = stockName(code, item.name);
   var mk = (q && q.market) || stockMarket(code);
   var cls = q ? dirClass(q.changePct) : 'flat';
-  var h = holdingView(code);
+  var rowList = activeList();
+  var h = holdingView(code, rowList ? rowList.id : '');
   var hcls = h ? dirClass(h.pnl) : '';
   var holdHtml = h
     ? '<div class="rhold"><span class="hqty">' + fmt(h.qty) + '주</span><span class="hpct ' + hcls + '">' + fmtPct(h.pct, 2) + '%</span><span class="hpnl ' + hcls + '">' + fmtWon(h.pnl) + '</span></div>'
@@ -304,12 +305,9 @@ function renderListRows() {
   host.innerHTML = items.map(function (it, i) { return rowHTML(it, i, items.length); }).join('');
 }
 function sumTotals() {
-  var l = activeList(), buy = 0, ev = 0, held = 0;
-  (l ? l.items : []).forEach(function (it) {
-    var h = holdingView(it.code);
-    if (h) { buy += h.buyAmt; ev += h.evalAmt; held++; }
-  });
-  return { buy: buy, eval: ev, pnl: ev - buy, pct: buy > 0 ? (ev - buy) / buy * 100 : 0, held: held };
+  var l = activeList();
+  if (!l) return { buy: 0, eval: 0, pnl: 0, pct: 0, held: 0 };
+  return getListSummary(l.id);
 }
 function renderSumBar() {
   var t = sumTotals();
@@ -506,7 +504,7 @@ function updateRowLive(code, dir) {
   var bar = row.querySelector('.rbar'); if (bar) bar.outerHTML = miniBarHTML(q);
   var hold = row.querySelector('.rhold');
   if (hold) {
-    var h = holdingView(code);
+    var h = holdingView(code, STATE.activeListId);
     if (h) {
       var hcls = dirClass(h.pnl);
       hold.innerHTML = '<span class="hqty">' + fmt(h.qty) + '주</span><span class="hpct ' + hcls + '">' + fmtPct(h.pct, 2) + '%</span><span class="hpnl ' + hcls + '">' + fmtWon(h.pnl) + '</span>';
@@ -762,12 +760,20 @@ function ticksHTML(code) {
     '<div class="tk-head"><span>체결시간</span><span>체결가</span><span>체결량</span><span>체결강도</span></div>' + rows;
 }
 
-/* ---------------- 매매 탭 ---------------- */
+/* ---------------- 매매 탭 ----------------
+   매매정보는 지금 상세를 연 관심목록(listId) 전용이다 — 같은 종목코드라도 목록마다 보유·평단·실현손익·내역이 완전히 분리된다. */
+function detailListId() {
+  if (VIEW.detailLinked) return '';
+  var dl = listById(VIEW.detailListId);
+  if (dl && !dl.linkedStrategy) return dl.id;
+  return firstManualListId();
+}
 function tradeHTML(code) {
   var q = QUOTES[code];
-  var h = HOLD.byCode[code] || { qty: 0, avg: 0 };
-  var hv = holdingView(code);
   var linked = VIEW.detailLinked;
+  var dlistId = detailListId();
+  var h = getHoldSafe(code, dlistId);
+  var hv = holdingView(code, linked ? '' : dlistId);
   var sub = VIEW.tradeSub;
   /* 자동매매 연동 목록에서 연 종목 상세 — 보유현황은 auto-trader 기준(수동 매매 입력은 1·2번 목록에서) */
   if (linked && (sub === 'buy' || sub === 'sell')) { sub = 'hold'; VIEW.tradeSub = 'hold'; }
@@ -781,6 +787,9 @@ function tradeHTML(code) {
   }).join('') + '</div>';
   if (linked) {
     html += '<div class="link-note">' + (linked === 'safe' ? '🛡️' : '🔥') + ' 자동매매(' + linkedStrategyLabel(linked) + ') 보유 기준입니다 · 보유수량·매입단가는 auto-trader/state.json의 실전 계좌(live.positions)에서 자동 반영되며, 관심목록 1·2의 수동 매매기록은 그대로 유지됩니다.</div>';
+  } else {
+    var dlistName = listNameById(dlistId) || '관심목록';
+    html += '<div class="list-note">🗂️ <b>' + esc(dlistName) + '</b> 관심목록 전용 매매정보입니다 <span class="dim">· 같은 종목이라도 다른 관심목록과 분리됩니다</span></div>';
   }
   html += '<div class="trade-head">' +
     '<div class="th-col"><span>종목</span><b>' + esc(name) + ' <small>(' + esc(code) + ')</small></b></div>' +
@@ -843,7 +852,7 @@ function tradeHTML(code) {
       '<div class="tbl-note">단위: 원' + (linked ? ' · 자동매매 실전 연동' + (AUTO.at ? ' · ' + timeAgo(AUTO.at) + ' 불러옴' : '') : '') + '</div>';
     }
   } else if (sub === 'trades') {
-    var trs = STATE.trades.filter(function (t) { return t.code === code; }).slice().sort(function (a, b) {
+    var trs = STATE.trades.filter(function (t) { return t.listId === dlistId && t.code === code; }).slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
       return (Number(b.at) || 0) - (Number(a.at) || 0);
     });
@@ -861,7 +870,7 @@ function tradeHTML(code) {
         '<button class="btn-ghost danger wide" data-act="reset-trades" data-code="' + code + '">이 종목 매매내역 초기화</button>';
     }
   } else {
-    var recs = HOLD.realized.filter(function (r) { return r.code === code; }).slice().reverse();
+    var recs = getListRealized(dlistId, code).slice().reverse();
     if (!recs.length) {
       html += '<div class="empty-box">아직 매도(실현) 기록이 없습니다.<br><span>매도 탭에서 매도 정보를 입력하면 실현손익이 기록됩니다.</span></div>';
     } else {
@@ -891,7 +900,7 @@ function updateTradeLive() {
 function updateTradePreview() {
   if (VIEW.screen !== 'detail') return;
   var code = VIEW.detailCode;
-  var h = HOLD.byCode[code] || { qty: 0, avg: 0 };
+  var h = getHoldSafe(code, detailListId());
   var el = document.getElementById('buyPreview');
   if (el) {
     var qtyEl = document.getElementById('buyQty'), prEl = document.getElementById('buyPrice');
@@ -936,8 +945,10 @@ function afterTradeMutation(msg) {
 function saveTrade(side) {
   var code = VIEW.detailCode; if (!code) return;
   if (VIEW.detailLinked) { showToast('자동매매 연동 종목은 관심목록 1·2에서 매매 기록을 남겨 주세요'); return; }
+  var dlistId = detailListId();
+  var dlistName = listNameById(dlistId);
   var name = stockName(code);
-  var h = HOLD.byCode[code] || { qty: 0, avg: 0 };
+  var h = getHoldSafe(code, dlistId);
   if (side === 'buy') {
     var qty = Math.floor(num(($('#buyQty') || {}).value));
     var price = num(($('#buyPrice') || {}).value);
@@ -946,8 +957,8 @@ function saveTrade(side) {
     var bp = $('#buyPreview');
     if (!(qty > 0)) { showToast('매수 수량을 1주 이상 입력하세요'); if (bp) { bp.className = 'fhint err'; bp.textContent = '수량을 1주 이상 입력하세요.'; bp.setAttribute('data-err', '1'); } return; }
     if (!(price > 0)) { showToast('매수 단가를 입력하세요'); if (bp) { bp.className = 'fhint err'; bp.textContent = '단가를 입력하세요.'; bp.setAttribute('data-err', '1'); } return; }
-    STATE.trades.push({ id: newId('t'), code: code, name: name, side: 'buy', qty: qty, price: price, fee: 0, tax: 0, date: date, memo: memo, at: Date.now() });
-    afterTradeMutation('매수 저장 · ' + name + ' ' + fmt(qty) + '주 @ ' + fmt(price));
+    STATE.trades.push({ id: newId('t'), listId: dlistId, code: code, name: name, side: 'buy', qty: qty, price: price, fee: 0, tax: 0, date: date, memo: memo, at: Date.now() });
+    afterTradeMutation('매수 저장 · ' + name + ' ' + fmt(qty) + '주 @ ' + fmt(price) + (dlistName ? ' · ' + dlistName : ''));
   } else {
     var sqty = Math.floor(num(($('#sellQty') || {}).value));
     var sprice = num(($('#sellPrice') || {}).value);
@@ -961,10 +972,11 @@ function saveTrade(side) {
     if (sqty > h.qty) { showToast('보유수량(' + fmt(h.qty) + '주)보다 많이 매도할 수 없습니다'); if (sp) { sp.className = 'fhint err'; sp.innerHTML = '보유수량(' + fmt(h.qty) + '주)보다 많이 매도할 수 없습니다.'; sp.setAttribute('data-err', '1'); } return; }
     if (!(sprice > 0)) { showToast('매도 단가를 입력하세요'); if (sp) { sp.className = 'fhint err'; sp.textContent = '단가를 입력하세요.'; sp.setAttribute('data-err', '1'); } return; }
     var id = newId('t');
-    STATE.trades.push({ id: id, code: code, name: name, side: 'sell', qty: sqty, price: sprice, fee: fee, tax: tax, date: sdate, memo: smemo, at: Date.now() });
+    STATE.trades.push({ id: id, listId: dlistId, code: code, name: name, side: 'sell', qty: sqty, price: sprice, fee: fee, tax: tax, date: sdate, memo: smemo, at: Date.now() });
     recomputeHoldings();
     var rec = null;
-    for (var i = 0; i < HOLD.realized.length; i++) if (HOLD.realized[i].id === id) rec = HOLD.realized[i];
+    var rlist = getListHold(dlistId).realized;
+    for (var i = 0; i < rlist.length; i++) if (rlist[i].id === id) rec = rlist[i];
     markDirty(); renderAll();
     showToast('매도 저장 · ' + name + ' ' + fmt(sqty) + '주 · 실현손익 ' + (rec ? fmtWon(rec.pnl) : '0'));
   }
@@ -976,8 +988,10 @@ function deleteTrade(id) {
   }, true);
 }
 function resetTrades(code) {
-  openConfirm('매매내역 초기화', stockName(code) + '의 매매 기록을 모두 지울까요? 보유수량과 실현손익도 함께 사라집니다.', '초기화', function () {
-    STATE.trades = STATE.trades.filter(function (t) { return t.code !== code; });
+  var listId = detailListId();
+  var lname = listNameById(listId) || '이 관심목록';
+  openConfirm('매매내역 초기화', "'" + lname + "'의 " + stockName(code) + ' 매매 기록을 모두 지울까요? 이 관심목록의 보유수량과 실현손익만 사라지고 다른 관심목록의 기록은 유지됩니다.', '초기화', function () {
+    STATE.trades = STATE.trades.filter(function (t) { return !(t.listId === listId && t.code === code); });
     afterTradeMutation(stockName(code) + ' 매매내역을 초기화했습니다');
   }, true);
 }
@@ -1197,6 +1211,7 @@ function setActiveList(id, opts) {
   if (!STATE.lists.some(function (l) { return l.id === id; })) return false;
   opts = opts || {};
   STATE.activeListId = id; VIEW.editMode = false;
+  recomputeHoldings();
   markDirty();
   if (!opts.keepSheet) closeSheet();
   renderAll();
@@ -1262,6 +1277,7 @@ function addNewList() {
   STATE.lists.push({ id: id, name: name.slice(0, 24), items: [] });
   STATE.lists = ensureLinkedLists(STATE.lists);
   STATE.activeListId = id; VIEW.editMode = false;
+  recomputeHoldings();
   markDirty(); renderAll(); renderSheet();
   showToast("'" + name + "' 관심목록을 만들었습니다");
   refreshAll('list-add');
@@ -1280,11 +1296,13 @@ function deleteList(id) {
   var l = STATE.lists.filter(function (x) { return x.id === id; })[0]; if (!l) return;
   if (l.linkedStrategy) { showToast('자동매매 연동 목록은 삭제할 수 없습니다'); return; }
   if (STATE.lists.filter(function (x) { return !x.linkedStrategy; }).length <= 1) { showToast('관심목록은 최소 1개가 필요합니다'); return; }
-  openConfirm('관심목록 삭제', "'" + l.name + "' (" + l.items.length + '종목)을 삭제할까요? 매매기록은 종목별로 남습니다.', '삭제', function () {
+  openConfirm('관심목록 삭제', "'" + l.name + "' (" + l.items.length + '종목)을 삭제할까요? 이 관심목록의 매매기록도 함께 삭제되며, 다른 관심목록의 매매기록은 그대로 남습니다.', '삭제', function () {
     STATE.lists = STATE.lists.filter(function (x) { return x.id !== id; });
+    STATE.trades = STATE.trades.filter(function (t) { return t.listId !== id; });
     STATE.lists = ensureLinkedLists(STATE.lists);
     if (!STATE.lists.some(function (x) { return x.id === STATE.activeListId; })) STATE.activeListId = STATE.lists[0].id;
     if (VIEW.listEditId === id) VIEW.listEditId = null;
+    recomputeHoldings();
     markDirty(); renderAll(); if (VIEW.sheet === 'lists') renderSheet();
     showToast("'" + l.name + "' 관심목록을 삭제했습니다");
     refreshAll('list-del');
@@ -1741,7 +1759,7 @@ function onResetAll() {
     STATE = defaultState(); STATE.updatedAt = Date.now();
     if (autoLinkEnabled()) STATE.lists = ensureLinkedLists(STATE.lists);
     recomputeHoldings(); saveState();
-    VIEW.editMode = false; VIEW.detailCode = null; VIEW.screen = 'list'; VIEW.detailLinked = '';
+    VIEW.editMode = false; VIEW.detailCode = null; VIEW.screen = 'list'; VIEW.detailLinked = ''; VIEW.detailListId = '';
     closeSheet(); renderAll(); refreshAll('reset'); markDirty();
     if (kisConfigured() && wsModeSelected()) wsStart(false);
     if (autoLinkEnabled()) fetchAutoTrader(false);
@@ -1764,14 +1782,25 @@ function renderAll() {
   updateSyncUI();
 }
 function renderList() { renderListTop(); renderListRows(); renderSumBar(); }
-function openDetail(code) {
+function openDetail(code, optListId) {
   if (VIEW.screen === 'list') {
     VIEW.listScroll = window.scrollY || 0;
     var al = activeList();
     VIEW.detailLinked = (al && al.linkedStrategy) || '';
+    VIEW.detailListId = (al && !al.linkedStrategy) ? al.id : '';
   }
+  if (optListId) {
+    var ol = listById(optListId);
+    if (ol) {
+      VIEW.detailListId = ol.linkedStrategy ? '' : ol.id;
+      VIEW.detailLinked = ol.linkedStrategy || '';
+    }
+  }
+  if (VIEW.detailLinked) VIEW.detailListId = '';
+  else if (!listById(VIEW.detailListId)) VIEW.detailListId = firstManualListId();
   VIEW.screen = 'detail'; VIEW.detailCode = code; VIEW.detailTab = 'orderbook';
   VIEW.dailySub = 'daily'; VIEW.tradeSub = VIEW.detailLinked ? 'hold' : 'buy'; VIEW.editMode = false;
+  recomputeHoldings();
   window.scrollTo(0, 0);
   renderAll();
   loadDetailData(code, 'orderbook', true);
@@ -1780,7 +1809,8 @@ function openDetail(code) {
   schedulePoll();
 }
 function goBackToList() {
-  VIEW.screen = 'list'; VIEW.detailCode = null; VIEW.detailLinked = '';
+  VIEW.screen = 'list'; VIEW.detailCode = null; VIEW.detailLinked = ''; VIEW.detailListId = '';
+  recomputeHoldings();
   renderAll(); refreshAll('back'); schedulePoll();
   setTimeout(function () { window.scrollTo(0, VIEW.listScroll || 0); }, 0);
 }
@@ -1929,7 +1959,7 @@ var ACTIONS = {
   'save-buy': function () { saveTrade('buy'); },
   'save-sell': function () { saveTrade('sell'); },
   'sell-all': function () {
-    var h = HOLD.byCode[VIEW.detailCode], el = document.getElementById('sellQty');
+    var h = getHold(VIEW.detailCode, detailListId()), el = document.getElementById('sellQty');
     if (h && el) { el.value = h.qty; updateTradePreview(); }
   },
   'sell-fill-fee': function () {
