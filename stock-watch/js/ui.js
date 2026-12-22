@@ -471,15 +471,7 @@ function onQuotesUpdated(reason) {
   updateSyncUI();
 }
 
-/* ---------------- WebSocket 실시간 부분 갱신 · 틱 플래시 ---------------- */
-function flashClass(el, cls, ms) {
-  if (!el || !el.classList) return;
-  el.classList.remove('tick-up', 'tick-down', 'flash-up', 'flash-down');
-  void el.offsetWidth;
-  el.classList.add(cls);
-  if (el._flashT) clearTimeout(el._flashT);
-  el._flashT = setTimeout(function () { try { el.classList.remove(cls); } catch (e) { } el._flashT = null; }, ms || 380);
-}
+/* ---------------- WebSocket 실시간 부분 갱신 ---------------- */
 function updateMarketBadge() {
   var el = document.querySelector('#quoteHead .tag.state');
   if (!el) return;
@@ -520,7 +512,6 @@ function updateRowLive(code, dir) {
       hold.innerHTML = '<span class="hqty">' + fmt(h.qty) + '주</span><span class="hpct ' + hcls + '">' + fmtPct(h.pct, 2) + '%</span><span class="hpnl ' + hcls + '">' + fmtWon(h.pnl) + '</span>';
     }
   }
-  if (dir && !row.classList.contains('editing')) flashClass(row, dir === 'up' ? 'tick-up' : 'tick-down', 360);
   renderSumBar();
   updateLastUpdateLabel();
 }
@@ -544,7 +535,6 @@ function updateQuoteHeadLive(code, dir) {
   var right = host.querySelector('.qh-right');
   if (right) right.innerHTML = '<div>시총 <strong>' + fmtMc(q.marketCapEok) + '</strong></div><div>전일 <strong>' + fmt(q.prevClose) + '</strong></div>';
   var sp = host.querySelector('.qh-spark'); if (sp) sp.innerHTML = sparklineHTML(code, q);
-  if (dir) flashClass(pr, dir === 'up' ? 'flash-up' : 'flash-down', 360);
 }
 function wsOnTradeTick(code, dir) {
   updateLastUpdateLabel();
@@ -555,10 +545,6 @@ function wsOnTradeTick(code, dir) {
     var host = $('#detailBody');
     if (host) {
       host.innerHTML = VIEW.detailTab === 'orderbook' ? orderbookHTML(code) : ticksHTML(code);
-      if (VIEW.detailTab === 'orderbook' && dir) {
-        var oc = host.querySelector('.ob-cur');
-        if (oc) flashClass(oc, dir === 'up' ? 'flash-up' : 'flash-down', 360);
-      }
     }
   } else if (VIEW.detailTab === 'trade') {
     if (VIEW.tradeSub === 'hold') renderDetailBody();
@@ -571,10 +557,6 @@ function wsOnAskTick(code, dir) {
   if (VIEW.detailTab === 'orderbook') {
     var host = $('#detailBody'); if (!host) return;
     host.innerHTML = orderbookHTML(code);
-    if (dir) {
-      var oc = host.querySelector('.ob-cur');
-      if (oc) flashClass(oc, dir === 'up' ? 'flash-up' : 'flash-down', 360);
-    }
   } else if (VIEW.detailTab === 'ticks') {
     var host2 = $('#detailBody'); if (host2) host2.innerHTML = ticksHTML(code);
   }

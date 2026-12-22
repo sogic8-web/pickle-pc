@@ -1,6 +1,6 @@
 /* 관심종목 매매관리 Service Worker — 네트워크 우선(항상 최신), 오프라인일 때만 캐시 폴백
    외부 요청(KIS 중계기·GitHub API)은 가로채지 않는다. */
-var CACHE = 'stock-watch-v4';
+var CACHE = 'stock-watch-v5';
 var CORE = ['./', './index.html', './js/core.js', './js/ui.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', function (e) {
