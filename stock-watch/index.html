@@ -233,7 +233,9 @@ body.detail .sumbar{display:none}
 .tag.state i{width:6px;height:6px;border-radius:50%;background:#7c8aa0;display:inline-block}
 .tag.state.open i{background:#34d399;box-shadow:0 0 6px #34d399}
 .tag.state.open{color:#8ef0c4;border-color:rgba(52,211,153,.35)}
-.tag.state.pre i,.tag.state.after i{background:#fbbf24}
+.tag.state.pre i,.tag.state.preopen i,.tag.state.after i,.tag.state.close i{background:#fbbf24}
+.tag.state.pre,.tag.state.preopen,.tag.state.after{border-color:rgba(251,191,36,.32)}
+.tag.state.close{border-color:rgba(148,163,184,.38);color:#cbd5e1}
 .qh-spark{width:124px;height:44px;flex:0 0 auto}
 .spark{width:124px;height:44px;overflow:visible}
 .qh-mid{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}

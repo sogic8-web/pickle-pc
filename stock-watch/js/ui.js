@@ -158,7 +158,7 @@ function effectivePollSec() {
 }
 function wsStatusTitle() {
   if (WS.state === 'on') {
-    return '한국투자증권 WebSocket 실시간 체결·호가 (' + (SET.kis.mode === 'live' ? '실전' : '모의') + ')' +
+    return '한국투자증권 WebSocket 실시간 체결·호가 (' + (SET.kis.mode === 'live' ? ('실전 · ' + kisMarketLabel(kisMarketCode()) + ' ' + wsTradeTrId() + '/' + wsAskTrId()) : '모의 · KRX 전용 H0STCNT0/H0STASP0') + ')' +
       (WS.limitNoted ? ' · 관심목록 ' + itemsCountActive() + '종목 중 앞 ' + WS_TRADE_LIMIT + '종목만 구독' : '') +
       (WS.stale ? ' · 데이터 없음 — 5초 자동 갱신 병행' : '');
   }
@@ -168,7 +168,7 @@ function renderListTop() {
   var list = activeList();
   if (!list) return;
   renderListPager();
-  $('#listTitleText').innerHTML = esc(list.name) + (list.linkedStrategy ? ' <span class="lk-badge">자동 연동</span>' : '') + ' <span class="cnt">(' + list.items.length + ')</span>';
+  $('#listTitleText').innerHTML = esc(list.name) + (list.linkedStrategy ? ' <span class="lk-badge">실전 연동</span>' : '') + ' <span class="cnt">(' + list.items.length + ')</span>';
   var lk = list.linkedStrategy || '';
   if (lk) {
     var titleBtn = $('#btnListTitle');
@@ -276,15 +276,16 @@ function renderListRows() {
   if (!list || !list.items.length) {
     var lk0 = list && list.linkedStrategy;
     if (lk0) {
-      var lab = linkedStrategyLabel(lk0), sub;
-      if (!autoLinkEnabled()) sub = 'GitHub 토큰을 연결하면 자동매매 보유 종목을 불러옵니다.';
-      else if (AUTO.loading) sub = '자동매매 보유 종목을 불러오는 중…';
-      else if (AUTO.error) sub = '자동매매 기록을 불러오지 못했습니다 (' + esc(AUTO.error) + ') — 새로고침을 눌러 다시 시도하세요.';
-      else if (!AUTO.loaded) sub = '자동매매 보유 종목을 확인하는 중…';
-      else sub = '자동매매(' + lab + ')에서 매수한 종목이 생기면 여기에 자동으로 표시됩니다. 새로고침·동기화 때 최신 보유로 갱신됩니다.';
+      var lab = linkedStrategyLabel(lk0), sub, title;
+      if (!autoLinkEnabled()) { title = '자동매매(' + lab + ') 보유 종목이 없습니다'; sub = 'GitHub 토큰을 연결하면 자동매매 보유 종목을 불러옵니다.'; }
+      else if (AUTO.loading) { title = '자동매매(' + lab + ') 보유 종목이 없습니다'; sub = '자동매매 보유 종목을 불러오는 중…'; }
+      else if (AUTO.error) { title = '자동매매(' + lab + ') 보유 종목이 없습니다'; sub = '자동매매 기록을 불러오지 못했습니다 (' + esc(AUTO.error) + ') — 새로고침을 눌러 다시 시도하세요.'; }
+      else if (!AUTO.loaded) { title = '자동매매(' + lab + ') 보유 종목이 없습니다'; sub = '자동매매 보유 종목을 확인하는 중…'; }
+      else if (AUTO.livePos === 'missing') { title = '실전 보유 데이터 대기 중'; sub = '자동매매(auto-trader)를 한 번 열어 잔고를 불러오면 자동 반영됩니다.'; }
+      else { title = '자동매매(' + lab + ') 보유 종목이 없습니다'; sub = '자동매매(' + lab + ')에서 매수한 종목이 생기면 여기에 자동으로 표시됩니다. 새로고침·동기화 때 최신 보유로 갱신됩니다.'; }
       host.innerHTML = '<div class="empty linked-empty">' +
         '<div class="empty-ico">' + (lk0 === 'safe' ? '🛡️' : '🔥') + '</div>' +
-        '<div class="empty-t">자동매매(' + lab + ') 보유 종목이 없습니다</div>' +
+        '<div class="empty-t">' + title + '</div>' +
         '<div class="empty-s">' + sub + '</div>' +
         '<button class="btn-ghost" data-act="refresh-now">자동매매 보유 불러오기</button>' +
         '</div>';
@@ -479,11 +480,21 @@ function flashClass(el, cls, ms) {
   if (el._flashT) clearTimeout(el._flashT);
   el._flashT = setTimeout(function () { try { el.classList.remove(cls); } catch (e) { } el._flashT = null; }, ms || 380);
 }
+function updateMarketBadge() {
+  var el = document.querySelector('#quoteHead .tag.state');
+  if (!el) return;
+  var ms = marketState();
+  var cls = 'tag state ' + ms.code;
+  if (el.className !== cls) el.className = cls;
+  var html = '<i></i>' + esc(ms.label);
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
 function updateLastUpdateLabel() {
   var lu = $('#lastUpdate');
   if (!lu) return;
   lu.textContent = POLL.lastAt ? nowHM().slice(0, 5) : '--:--';
   lu.title = POLL.lastAt ? ('마지막 갱신 ' + nowHM() + (WS.state === 'on' ? ' · WS 실시간' : '')) : '갱신 대기';
+  updateMarketBadge();
 }
 function updateWsUI() {
   if (VIEW.screen === 'list') renderListTop();
@@ -787,7 +798,7 @@ function tradeHTML(code) {
     return '<button data-act="trade-sub" data-sub="' + s[0] + '" class="' + (sub === s[0] ? 'on' : '') + '">' + s[1] + '</button>';
   }).join('') + '</div>';
   if (linked) {
-    html += '<div class="link-note">' + (linked === 'safe' ? '🛡️' : '🔥') + ' 자동매매(' + linkedStrategyLabel(linked) + ') 보유 기준입니다 · 보유수량·매입단가는 auto-trader/state.json에서 자동 반영되며, 관심목록 1·2의 수동 매매기록은 그대로 유지됩니다.</div>';
+    html += '<div class="link-note">' + (linked === 'safe' ? '🛡️' : '🔥') + ' 자동매매(' + linkedStrategyLabel(linked) + ') 보유 기준입니다 · 보유수량·매입단가는 auto-trader/state.json의 실전 계좌(live.positions)에서 자동 반영되며, 관심목록 1·2의 수동 매매기록은 그대로 유지됩니다.</div>';
   }
   html += '<div class="trade-head">' +
     '<div class="th-col"><span>종목</span><b>' + esc(name) + ' <small>(' + esc(code) + ')</small></b></div>' +
@@ -847,7 +858,7 @@ function tradeHTML(code) {
         '<div class="frow"><label>평가손익</label><div class="ro-val ' + hc + '">' + fmtWon(hv.pnl) + '</div></div>' +
         '<div class="frow"><label>수익률</label><div class="ro-val ' + hc + '">' + (hv.pct > 0 ? '+' : '') + fmtPct(hv.pct) + '%</div></div>' +
       '</div>' +
-      '<div class="tbl-note">단위: 원' + (linked ? ' · 자동매매 연동' + (AUTO.at ? ' · ' + timeAgo(AUTO.at) + ' 불러옴' : '') : '') + '</div>';
+      '<div class="tbl-note">단위: 원' + (linked ? ' · 자동매매 실전 연동' + (AUTO.at ? ' · ' + timeAgo(AUTO.at) + ' 불러옴' : '') : '') + '</div>';
     }
   } else if (sub === 'trades') {
     var trs = STATE.trades.filter(function (t) { return t.code === code; }).slice().sort(function (a, b) {
@@ -1048,7 +1059,7 @@ function sheetListsHTML() {
       var lkL = l.linkedStrategy || '';
       h += '<div class="lm-row' + (l.id === STATE.activeListId ? ' on' : '') + (lkL ? ' linked' : '') + '" data-id="' + l.id + '">' +
         '<button type="button" class="lm-handle' + (lkL ? ' off' : '') + '" aria-label="' + esc(l.name) + ' 순서 변경 — 드래그" title="' + (lkL ? '자동매매 연동 목록은 순서가 고정됩니다' : '드래그해서 관심목록 순서 변경') + '"' + (lkL ? ' disabled' : '') + '>' + ICO.grip + '</button>' +
-        '<button class="lm-pick" data-act="list-select" data-id="' + l.id + '"><span class="lm-name">' + esc(l.name) + (lkL ? ' <span class="lk-badge">' + (lkL === 'safe' ? '🛡️ 안전형' : '🔥 위험형') + '</span>' : '') + '</span>' +
+        '<button class="lm-pick" data-act="list-select" data-id="' + l.id + '"><span class="lm-name">' + esc(l.name) + (lkL ? ' <span class="lk-badge">' + (lkL === 'safe' ? '🛡️ 실전 안전형' : '🔥 실전 위험형') + '</span>' : '') + '</span>' +
         '<span class="lm-cnt">' + l.items.length + '종목</span>' + (l.id === STATE.activeListId ? '<span class="lm-check">' + ICO.check + '</span>' : '') + '</button>' +
         '<button class="ibtn sm" data-act="list-rename" data-id="' + l.id + '" title="이름 변경" aria-label="이름 변경">' + ICO.edit + '</button>' +
         '<button class="ibtn sm" data-act="list-up" data-id="' + l.id + '" title="위로" aria-label="위로"' + (idx === 0 || lkL ? ' disabled' : '') + '>' + ICO.up + '</button>' +
@@ -1569,6 +1580,7 @@ function onGlobalPointerUp(e) {
 function sheetSettingsHTML() {
   var kisOn = kisConfigured();
   var tk = syncToken();
+  var mk = kisMarketSetting();
   var h = '<div class="sheet-head"><h3>연결 설정</h3><button class="ibtn" data-act="close-sheet" aria-label="닫기">' + ICO.close + '</button></div>';
   h += '<div class="set-sec">' +
     '<h4>' + ICO.bulb + ' 시세 연결 — 한국투자증권 KIS <span class="badge-mini ' + (kisOn ? 'live' : 'sample') + '">' + (kisOn ? '설정됨' : '샘플 시세') + '</span></h4>' +
@@ -1577,12 +1589,18 @@ function sheetSettingsHTML() {
       '<button type="button" data-act="set-mode" data-mode="paper" class="' + (SET.kis.mode === 'paper' ? 'on' : '') + '">모의투자</button>' +
       '<button type="button" data-act="set-mode" data-mode="live" class="' + (SET.kis.mode === 'live' ? 'on' : '') + '">실전투자</button>' +
     '</div></div>' +
+    '<div class="set-field"><label>시장 구분 (실전투자) · 기본 통합(KRX+NXT, 권장)</label><div class="seg" id="setMkt">' +
+      '<button type="button" data-act="set-mkt" data-mkt="UN" class="' + (mk === 'UN' ? 'on' : '') + '" title="통합(KRX+NXT, 권장) — 프리마켓·애프터마켓 포함">통합(KRX+NXT)</button>' +
+      '<button type="button" data-act="set-mkt" data-mkt="J" class="' + (mk === 'J' ? 'on' : '') + '">KRX 전용</button>' +
+      '<button type="button" data-act="set-mkt" data-mkt="NX" class="' + (mk === 'NX' ? 'on' : '') + '">NXT 전용</button>' +
+    '</div></div>' +
     '<div class="set-field"><label for="setAppKey">App Key</label><input id="setAppKey" class="inp" type="text" value="' + esc(SET.kis.appKey) + '" placeholder="한국투자증권 개발자센터 앱키" autocomplete="off" spellcheck="false"></div>' +
     '<div class="set-field"><label for="setAppSecret">App Secret</label><div class="inp-row"><input id="setAppSecret" class="inp" type="password" value="' + esc(SET.kis.appSecret) + '" placeholder="앱시크릿" autocomplete="off" spellcheck="false"><button type="button" class="btn-mini" data-act="toggle-secret">보기</button></div></div>' +
     '<div class="set-actions"><button class="btn-ghost" data-act="kis-test">KIS 연결 테스트</button><button class="btn-ghost" data-act="import-at">auto-trader 설정 불러오기</button></div>' +
     '<div class="res" id="kisTestRes">중계기 → KIS 인증 → 시세 조회 순으로 확인합니다.</div>' +
     '<p class="set-note">🔒 App Key·Secret은 이 기기 브라우저(localStorage)에만 저장됩니다. 공개 저장소·동기화 파일에는 담지 않습니다. 시세 조회만 하며 주문 기능은 없습니다.</p>' +
     '<p class="set-note">⚡ <b>실시간(WS)</b>은 중계기 Worker v4(kis-relay-v4.js)가 필요합니다 — 중계기가 아직 v3이면 자동으로 5초 REST 갱신으로 안전하게 동작합니다.</p>' +
+    '<p class="set-note">🌅 실전투자에서는 기본 <b>통합(KRX+NXT, UN)</b> 시세로 프리마켓(08:00~08:50)·애프터마켓(15:40~20:00)까지 받습니다. NXT 미거래 종목은 자동으로 KRX(J)로 폴백합니다. 모의투자는 KRX 전용으로 동작합니다.</p>' +
   '</div>';
   h += '<div class="set-sec">' +
     '<h4>' + ICO.cloud + ' GitHub 동기화 <span class="badge-mini ' + (tk ? 'live' : 'sample') + '">' + (tk ? '토큰 있음' : '토큰 없음') + '</span></h4>' +
@@ -1592,7 +1610,7 @@ function sheetSettingsHTML() {
     '<div class="set-actions"><button class="btn-ghost" data-act="gh-test">GitHub 연결 테스트</button><button class="btn-ghost" data-act="sync-now">지금 동기화</button><button class="btn-ghost" data-act="sync-pull">원격에서 불러오기</button></div>' +
     '<div class="res" id="ghTestRes" data-sync="1">' + esc(syncStatusInfo().text) + '</div>' +
     '<p class="set-note">관심목록(페이지)·매매기록·정렬 설정만 비공개 저장소에 동기화합니다. KIS 키·토큰은 이 기기에만 남습니다.</p>' +
-    '<p class="set-note">🤖 관심목록 3번(안전형 보유)·4번(위험형 보유)은 같은 저장소의 auto-trader/state.json을 읽어 보유 종목·수량·매입단가를 자동으로 채웁니다. 1·2번 목록의 수동 매매기록은 건드리지 않습니다.</p>' +
+    '<p class="set-note">🤖 관심목록 3번(안전형 보유)·4번(위험형 보유)은 같은 저장소의 auto-trader/state.json 중 <b>실전 계좌 보유(live.positions)</b>를 읽어 보유 종목·수량·매입단가를 자동으로 채웁니다. 1·2번 목록의 수동 매매기록은 건드리지 않습니다.</p>' +
   '</div>';
   h += '<div class="set-sec danger-sec"><h4>데이터</h4>' +
     '<button class="btn-ghost danger" data-act="reset-all">관심종목·매매기록 전체 초기화</button></div>';
@@ -1603,16 +1621,21 @@ function segModeValue() {
   var on = $('#setMode .on');
   return (on && on.getAttribute('data-mode')) || 'paper';
 }
+function segMktValue() {
+  var on = $('#setMkt .on');
+  return (on && on.getAttribute('data-mkt')) || 'UN';
+}
 function onKisTest() {
   var res = $('#kisTestRes'); if (!res) return;
   var relay = (($('#setRelay') || {}).value || '').trim() || DEFAULT_RELAY;
   var appKey = (($('#setAppKey') || {}).value || '').trim();
   var appSecret = (($('#setAppSecret') || {}).value || '').trim();
   var mode = segModeValue();
+  var mkt = segMktValue();
   if (!appKey || !appSecret) { res.className = 'res err'; res.textContent = 'App Key와 App Secret을 입력하세요.'; return; }
   res.className = 'res'; res.textContent = '확인 중…';
   var backup = SET.kis;
-  SET.kis = { mode: mode, relay: relay, appKey: appKey, appSecret: appSecret };
+  SET.kis = { mode: mode, mkt: mkt, relay: relay, appKey: appKey, appSecret: appSecret };
   KIS.token = ''; KIS.tokenKey = ''; KIS.cooldown = 0;
   var lines = [];
   var health = null;
@@ -1702,14 +1725,16 @@ function onSyncPull() {
 function onSettingsSave() {
   var relay = (($('#setRelay') || {}).value || '').trim() || DEFAULT_RELAY;
   var mode = segModeValue();
+  var mkt = segMktValue();
   var appKey = (($('#setAppKey') || {}).value || '').trim();
   var appSecret = (($('#setAppSecret') || {}).value || '').trim();
   var tok = (($('#setGhToken') || {}).value || '').trim();
-  SET.kis = { mode: mode, relay: relay, appKey: appKey, appSecret: appSecret };
+  SET.kis = { mode: mode, mkt: mkt, relay: relay, appKey: appKey, appSecret: appSecret };
   SET.sync.token = tok;
   saveSettings();
   KIS.token = ''; KIS.tokenKey = ''; KIS.cooldown = 0;
   WS.approval = ''; WS.approvalExp = 0; WS.approvalKey = '';
+  mktClearFallback();
   wsStop(true);
   closeSheet();
   if (autoLinkEnabled()) {
@@ -1936,6 +1961,7 @@ var ACTIONS = {
   'del-trade': function (t) { deleteTrade(t.getAttribute('data-id')); },
   'reset-trades': function (t) { resetTrades(t.getAttribute('data-code')); },
   'set-mode': function (t) { $$('#setMode button').forEach(function (b) { b.classList.toggle('on', b === t); }); },
+  'set-mkt': function (t) { $$('#setMkt button').forEach(function (b) { b.classList.toggle('on', b === t); }); },
   'toggle-secret': function (t) {
     var i = $('#setAppSecret'); if (!i) return;
     var show = i.type === 'password'; i.type = show ? 'text' : 'password'; t.textContent = show ? '숨기기' : '보기';
@@ -2033,7 +2059,9 @@ function boot() {
   setInterval(function () {
     if (document.hidden) return;
     if (autoLinkEnabled()) fetchAutoTrader(false);
+    if (VIEW.screen === 'detail') updateMarketBadge();
   }, 60000);
+  setInterval(function () { if (!document.hidden) updateMarketBadge(); }, 15000);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();

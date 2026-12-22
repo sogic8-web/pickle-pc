@@ -60,14 +60,38 @@ function shiftYmd(ymdStr, days) {
   d.setUTCDate(d.getUTCDate() + days);
   return ymdUTC(d);
 }
+/* 장 운영 상태 — 넥스트레이드(NXT) 프리마켓·애프터마켓 포함 (KST 기준)
+   08:00~08:50 프리마켓 · 08:50~09:00 장전 예상 · 09:00~15:30 정규장 · 15:30~15:40 장 마감·정리 · 15:40~20:00 애프터마켓 */
 function marketState() {
   var k = kstNow(), dow = k.getUTCDay(), hm = k.getUTCHours() * 60 + k.getUTCMinutes();
   if (dow === 0 || dow === 6) return { code: 'closed', label: '휴장' };
-  if (hm >= 9 * 60 && hm < 15 * 60 + 30) return { code: 'open', label: '장중' };
-  if (hm >= 8 * 60 + 30 && hm < 9 * 60) return { code: 'pre', label: '장전' };
-  if (hm >= 15 * 60 + 30 && hm < 18 * 60) return { code: 'after', label: '시간외' };
+  if (hm >= 8 * 60 && hm < 8 * 60 + 50) return { code: 'pre', label: '프리마켓' };
+  if (hm >= 8 * 60 + 50 && hm < 9 * 60) return { code: 'preopen', label: '장전 예상' };
+  if (hm >= 9 * 60 && hm < 15 * 60 + 30) return { code: 'open', label: '정규장' };
+  if (hm >= 15 * 60 + 30 && hm < 15 * 60 + 40) return { code: 'close', label: '장 마감·정리' };
+  if (hm >= 15 * 60 + 40 && hm < 20 * 60) return { code: 'after', label: '애프터마켓' };
   return { code: 'closed', label: '장 마감' };
 }
+
+/* ---------------- 시장 구분 — 통합(KRX+NXT) · KRX 전용 · NXT 전용 ----------------
+   실전(live)은 기본 통합(UN). 모의(mock/paper)는 NXT·통합 실시간이 지원되지 않아 KRX(J)로 고정한다.
+   통합·NXT에서 시세가 없는 종목(0/빈 값/오류)은 KRX(J)로 자동 폴백하고 10분간 기억한다. */
+var MKT_FB = {};
+var MKT_FB_TTL = 600000;
+function kisMarketSetting() {
+  var m = String((SET && SET.kis && SET.kis.mkt) || 'UN');
+  return ['UN', 'J', 'NX'].indexOf(m) >= 0 ? m : 'UN';
+}
+function kisMarketCode() { return (SET && SET.kis && SET.kis.mode === 'live') ? kisMarketSetting() : 'J'; }
+function kisMarketLabel(code) { code = code || kisMarketCode(); return code === 'UN' ? '통합(KRX+NXT)' : (code === 'NX' ? 'NXT 전용' : 'KRX 전용'); }
+function kisMarketShort(code) { code = code || kisMarketCode(); return code === 'UN' ? '통합' : (code === 'NX' ? 'NXT' : 'KRX'); }
+function wsTradeTrId() { var m = kisMarketCode(); return m === 'UN' ? 'H0UNCNT0' : (m === 'NX' ? 'H0NXCNT0' : 'H0STCNT0'); }
+function wsAskTrId() { var m = kisMarketCode(); return m === 'UN' ? 'H0UNASP0' : (m === 'NX' ? 'H0NXASP0' : 'H0STASP0'); }
+function mktFallback(code) { var f = MKT_FB[code]; return !!(f && Date.now() - f < MKT_FB_TTL); }
+function mktRememberFallback(code) { MKT_FB[code] = Date.now(); }
+function mktClearFallback(code) { if (code) delete MKT_FB[code]; else MKT_FB = {}; }
+/* 이번 조회에 쓸 시장 코드 — 폴백이 기억된 종목은 곧바로 J */
+function kisMktQuery(code) { var m = kisMarketCode(); return (m !== 'J' && mktFallback(code)) ? 'J' : m; }
 
 /* ---------------- 해시·난수(샘플 시세 결정적 생성) ---------------- */
 function hashStr(s) {
@@ -147,15 +171,17 @@ function defaultState() {
 }
 
 /* ---------------- 자동매매 연동 목록 (3번=🤖 안전형 보유 · 4번=⚡ 위험형 보유) ----------------
-   GitHub 비공개 저장소의 auto-trader/state.json (paper.safe / paper.aggressive positions)을
-   읽어 종목·수량·매입단가를 실시간 반영한다. 사용자가 1·2번 목록에서 입력한 trades는 건드리지 않는다. */
+   GitHub 비공개 저장소의 auto-trader/state.json 중 실전 계좌(live.positions.safe / aggressive)를
+   읽어 종목·수량·매입단가를 실시간 반영한다. 사용자가 1·2번 목록에서 입력한 trades는 건드리지 않는다.
+   live.positions 필드가 아직 없으면(자동매매가 한 번도 실전 잔고를 올리지 않은 상태) 오류 대신 대기 안내를 보여 준다. */
 var AUTO = {
   loaded: false, loading: false, error: '', at: 0, sha: '',
+  livePos: 'unknown',   /* 'unknown' | 'ready'(live.positions 있음) | 'missing'(아직 없음) */
   byStrategy: { safe: { list: [], byCode: {} }, risk: { list: [], byCode: {} } }
 };
 function autoLinkEnabled() { return !!syncToken(); }
 function linkedListName(strategy) { return strategy === 'safe' ? '🤖 안전형 보유' : '⚡ 위험형 보유'; }
-function linkedStrategyLabel(strategy) { return strategy === 'safe' ? '안전형' : '위험형'; }
+function linkedStrategyLabel(strategy) { return strategy === 'safe' ? '실전 안전형' : '실전 위험형'; }
 function makeLinkedList(strategy) {
   return { id: 'auto-' + strategy, name: linkedListName(strategy), items: [], linkedStrategy: strategy };
 }
@@ -244,7 +270,7 @@ function sanitizeState(s) {
 }
 function defaultSet() {
   return {
-    kis: { mode: 'paper', relay: DEFAULT_RELAY, appKey: '', appSecret: '' },
+    kis: { mode: 'paper', mkt: 'UN', relay: DEFAULT_RELAY, appKey: '', appSecret: '' },
     sync: { owner: 'sogic8-web', repo: 'pickle-workspace', path: 'stock-watch/state.json', token: '' }
   };
 }
@@ -272,11 +298,16 @@ function loadSettings() {
   SET = defaultSet();
   var raw = readJSON(LS_SET);
   if (raw && typeof raw === 'object') {
+    var needSave = false;
     if (raw.kis) {
       if (raw.kis.mode === 'live' || raw.kis.mode === 'paper') SET.kis.mode = raw.kis.mode;
       if (typeof raw.kis.relay === 'string' && raw.kis.relay.trim()) SET.kis.relay = raw.kis.relay.trim();
       if (typeof raw.kis.appKey === 'string') SET.kis.appKey = raw.kis.appKey;
       if (typeof raw.kis.appSecret === 'string') SET.kis.appSecret = raw.kis.appSecret;
+      if (raw.kis.mkt === 'UN' || raw.kis.mkt === 'J' || raw.kis.mkt === 'NX') SET.kis.mkt = raw.kis.mkt;
+      else { SET.kis.mkt = 'UN'; needSave = true; }   /* 기존 저장 상태에도 통합(UN) 기본값을 1회 자동 반영 */
+    } else {
+      SET.kis.mkt = 'UN'; needSave = true;
     }
     if (raw.sync) {
       if (raw.sync.owner) SET.sync.owner = String(raw.sync.owner);
@@ -284,6 +315,7 @@ function loadSettings() {
       if (raw.sync.path) SET.sync.path = String(raw.sync.path);
       if (typeof raw.sync.token === 'string') SET.sync.token = raw.sync.token;
     }
+    if (needSave) saveSettings();
   } else {
     /* 첫 실행: auto-trader의 KIS 설정이 있으면 자동으로 이어받는다(이 기기 안에서만) */
     if (importAutoTraderSettings(true)) saveSettings();
@@ -705,7 +737,9 @@ function fetchRelayHealth(relay) {
 /* =========================================================================
    KIS WebSocket 실시간 체결·호가 (Cloudflare Worker v4 /ws 경유)
    · POST /oauth2/Approval → approval_key → wss://<중계기>/ws[?env=mock] → KIS ops.koreainvestment.com:21000/31000
-   · H0STCNT0 실시간 체결(46필드) · H0STASP0 실시간 호가(59필드)
+   · 실전 통합(UN): H0UNCNT0 실시간 체결(46필드) · H0UNASP0 실시간 호가(65필드, KRX 59 + 중간가 6) — 기본값
+   · KRX 전용: H0STCNT0 체결(46) · H0STASP0 호가(59) / NXT 전용: H0NXCNT0 · H0NXASP0
+   · 모의(mock/paper)는 KRX( H0STCNT0 · H0STASP0 )로 고정
    · 현재 관심목록(최대 35종목)을 체결 구독, 종목 상세를 열면 해당 종목 호가를 추가 구독
    · PINGPONG JSON은 받은 원문을 그대로 되돌려 보낸다(세션 유지)
    · 연결 실패·끊김·무데이터(장 마감 등) 시 기존 REST 폴링으로 자동 폴백
@@ -798,19 +832,20 @@ function wsSyncSubscriptions() {
   if (WS.state !== 'on' || !WS.sock || WS.sock.readyState !== 1) return;
   var want = wsDesired();
   var wt = {}, wa = {};
+  var trTrade = wsTradeTrId(), trAsk = wsAskTrId();   /* 실전 통합(UN)=H0UNCNT0/H0UNASP0 · 모의=H0STCNT0/H0STASP0 */
   want.trade.forEach(function (c) { wt[c] = 1; });
   want.ask.forEach(function (c) { wa[c] = 1; });
   Object.keys(WS.subTrade).forEach(function (c) {
-    if (!wt[c]) { wsSendSub('H0STCNT0', c, '2'); delete WS.subTrade[c]; }
+    if (!wt[c]) { wsSendSub(trTrade, c, '2'); delete WS.subTrade[c]; }
   });
   Object.keys(WS.subAsk).forEach(function (c) {
-    if (!wa[c]) { wsSendSub('H0STASP0', c, '2'); delete WS.subAsk[c]; }
+    if (!wa[c]) { wsSendSub(trAsk, c, '2'); delete WS.subAsk[c]; }
   });
   want.trade.forEach(function (c) {
-    if (!WS.subTrade[c]) { if (wsSendSub('H0STCNT0', c, '1')) WS.subTrade[c] = 1; }
+    if (!WS.subTrade[c]) { if (wsSendSub(trTrade, c, '1')) WS.subTrade[c] = 1; }
   });
   want.ask.forEach(function (c) {
-    if (!WS.subAsk[c]) { if (wsSendSub('H0STASP0', c, '1')) WS.subAsk[c] = 1; }
+    if (!WS.subAsk[c]) { if (wsSendSub(trAsk, c, '1')) WS.subAsk[c] = 1; }
   });
   WS.limitNoted = want.trade.length >= WS_TRADE_LIMIT && itemsCountActive() > WS_TRADE_LIMIT;
   if (typeof updateWsUI === 'function') updateWsUI();
@@ -925,9 +960,10 @@ function wsHandleMessage(raw) {
   var body = j.body || {};
   if (body.rt_cd != null && String(body.rt_cd) !== '0') {
     WS.lastError = String(body.msg_cd || '') + ' ' + String(body.msg1 || '');
-    var k = j.header.tr_key, tr = j.header.tr_id;
-    if (tr === 'H0STCNT0') delete WS.subTrade[k];
-    else if (tr === 'H0STASP0') delete WS.subAsk[k];
+    var k = j.header.tr_key, tr = String(j.header.tr_id || '');
+    /* 구독 TR: KRX H0STCNT0 · NXT H0NXCNT0 · 통합 H0UNCNT0 (호가 …ASP0) — 접미사로 구분 */
+    if (/CNT0$/.test(tr)) delete WS.subTrade[k];
+    else if (/ASP0$/.test(tr)) delete WS.subAsk[k];
     if (/approval|APPROVAL|OPSP0001/i.test(raw)) {
       WS.approval = ''; WS.approvalExp = 0;
       try { if (WS.sock) WS.sock.close(); } catch (e) { /* ignore */ }
@@ -942,19 +978,25 @@ function wsParseRealtime(raw) {
   var trId = p[1];
   var cnt = Number(p[2]) || 1;
   var v = p.slice(3).join('|').split('^');
-  if (trId === 'H0STCNT0') {
+  /* 실시간 체결: KRX H0STCNT0 · NXT H0NXCNT0 · 통합 H0UNCNT0 — 46필드(22번째만 CCLD_DVSN ↔ CNTG_CLS_CODE,
+     위치는 같다). 공식 예제 columns는 47개(MARKET_CLS_CODE 포함)까지 있으므로 레코드 폭은 건수로 나눠 자동 판별한다. */
+  if (/^(H0ST|H0NX|H0UN)CNT0$/.test(trId)) {
     var w = 46;
-    if (v.length < w) return;
-    if (v.length !== w * cnt && v.length % cnt === 0 && v.length / cnt >= w) w = v.length / cnt;
+    if (v.length % cnt === 0 && v.length / cnt >= 46) w = v.length / cnt;
+    if (v.length < w * cnt) return;
     for (var i = 0; i < cnt; i++) {
       var off = i * w;
       if (off + w > v.length) break;
       wsApplyTrade(v, off);
     }
-  } else if (trId === 'H0STASP0') {
-    var w2 = 59;
+  } else if (/^(H0ST|H0NX|H0UN)ASP0$/.test(trId)) {
+    /* 실시간 호가: KRX H0STASP0 59필드 · NXT/통합 65필드(뒤에 KMID_PRC·KMID_TOTAL_RSQN·KMID_CLS_CODE·
+       NMID_PRC·NMID_TOTAL_RSQN·NMID_CLS_CODE 6필드 추가, 0~58 인덱스는 KRX와 동일). 공식 예제는 66개(ANTC_EXCH_CLS_CODE)까지
+       있으므로 레코드 폭을 자동 판별해 59/65/66 모두 같은 인덱스로 읽는다. */
+    var w2 = (trId === 'H0STASP0') ? 59 : 65;
     if (v.length < 45) return;
-    if (v.length !== w2 * cnt && v.length % cnt === 0 && v.length / cnt >= 45) w2 = v.length / cnt;
+    if (v.length % cnt === 0 && v.length / cnt >= 45) w2 = v.length / cnt;
+    if (v.length < w2 * cnt) return;
     for (var k = 0; k < cnt; k++) {
       var off2 = k * w2;
       if (off2 + w2 > v.length) break;
@@ -1068,51 +1110,87 @@ function kisMarketOf(o, code) {
   if (/KOSDAQ/i.test(nm)) return 'KOSDAQ';
   return 'KOSPI';
 }
-function fetchQuoteKis(code) {
+function kisQuoteMarket(code) { return kisMktQuery(code); }
+function mapQuoteKis(o, code, mkt) {
+  var price = num(o.stck_prpr);
+  var prev = num(o.stck_sdpr) || price;
+  var sign = String(o.prdy_vrss_sign || '');
+  var absvr = Math.abs(num(o.prdy_vrss));
+  var change = (sign === '1' || sign === '2') ? absvr : ((sign === '4' || sign === '5') ? -absvr : (price - prev));
+  var pct = prev ? change / prev * 100 : 0;
+  if (o.hts_kor_isnm) NAME_OVERRIDE[code] = String(o.hts_kor_isnm);
+  return {
+    code: code, name: (o.hts_kor_isnm && String(o.hts_kor_isnm)) || stockName(code), market: kisMarketOf(o, code),
+    price: price, prevClose: prev, change: change, changePct: pct, open: num(o.stck_oprc), high: num(o.stck_hgpr), low: num(o.stck_lwpr),
+    vol: num(o.acml_vol), trValue: num(o.acml_tr_pbmn), marketCapEok: num(o.hts_avls),
+    w52High: num(o.w52_hgpr), w52Low: num(o.w52_lwpr), strength: num(o.tday_rltv) || null,
+    per: num(o.per) || null, pbr: num(o.pbr) || null, src: 'kis', at: Date.now(), mkt: mkt || 'J'
+  };
+}
+function fetchQuoteKisAt(code, mkt) {
   return kisApi('/uapi/domestic-stock/v1/quotations/inquire-price', {
-    tr_id: 'FHKST01010100', query: { fid_cond_mrkt_div_code: 'J', fid_input_iscd: code }
-  }).then(function (j) {
-    var o = (j && j.output) || {};
-    var price = num(o.stck_prpr);
-    var prev = num(o.stck_sdpr) || price;
-    var sign = String(o.prdy_vrss_sign || '');
-    var absvr = Math.abs(num(o.prdy_vrss));
-    var change = (sign === '1' || sign === '2') ? absvr : ((sign === '4' || sign === '5') ? -absvr : (price - prev));
-    var pct = prev ? change / prev * 100 : 0;
-    if (o.hts_kor_isnm) NAME_OVERRIDE[code] = String(o.hts_kor_isnm);
-    return {
-      code: code, name: (o.hts_kor_isnm && String(o.hts_kor_isnm)) || stockName(code), market: kisMarketOf(o, code),
-      price: price, prevClose: prev, change: change, changePct: pct, open: num(o.stck_oprc), high: num(o.stck_hgpr), low: num(o.stck_lwpr),
-      vol: num(o.acml_vol), trValue: num(o.acml_tr_pbmn), marketCapEok: num(o.hts_avls),
-      w52High: num(o.w52_hgpr), w52Low: num(o.w52_lwpr), strength: num(o.tday_rltv) || null,
-      per: num(o.per) || null, pbr: num(o.pbr) || null, src: 'kis', at: Date.now()
-    };
+    tr_id: 'FHKST01010100', query: { fid_cond_mrkt_div_code: mkt, fid_input_iscd: code }
+  }).then(function (j) { return mapQuoteKis((j && j.output) || {}, code, mkt); });
+}
+/* 현재가 — 실전 통합(UN) 우선. NXT 미거래·응답 없음(가격 0·오류)이면 KRX(J)로 자동 폴백 */
+function fetchQuoteKis(code) {
+  var mkt = kisQuoteMarket(code);
+  return fetchQuoteKisAt(code, mkt).then(function (q) {
+    if (!(q.price > 0) && mkt !== 'J') {
+      mktRememberFallback(code);
+      return fetchQuoteKisAt(code, 'J');
+    }
+    return q;
+  }, function (err) {
+    if (mkt !== 'J') {
+      mktRememberFallback(code);
+      return fetchQuoteKisAt(code, 'J');
+    }
+    throw err;
   });
 }
-function fetchOrderbookKis(code) {
+function mapOrderbookKis(j) {
+  var o1 = Array.isArray(j.output1) ? (j.output1[0] || {}) : (j.output1 || {});
+  var o2 = Array.isArray(j.output2) ? (j.output2[0] || {}) : (j.output2 || {});
+  var asks = [], bids = [], ta = 0, tb = 0;
+  for (var i = 1; i <= 10; i++) {
+    var ap = num(o1['askp' + i]);
+    if (ap > 0) { var aq = num(o1['askp_rsqn' + i]); asks.push({ p: ap, q: aq }); ta += aq; }
+  }
+  for (var k = 1; k <= 10; k++) {
+    var bp = num(o1['bidp' + k]);
+    if (bp > 0) { var bq = num(o1['bidp_rsqn' + k]); bids.push({ p: bp, q: bq }); tb += bq; }
+  }
+  return {
+    asks: asks, bids: bids,
+    totalAsk: num(o1.total_askp_rsqn) || ta, totalBid: num(o1.total_bidp_rsqn) || tb,
+    askIcdc: num(o1.total_askp_rsqn_icdc), bidIcdc: num(o1.total_bidp_rsqn_icdc),
+    hour: String(o1.aspr_acpt_hour || ''),
+    expected: num(o2.antc_cnpr), expectedVol: num(o2.antc_vol), vi: String(o2.vi_cls_code || ''),
+    o2: { prpr: num(o2.stck_prpr), oprc: num(o2.stck_oprc), hgpr: num(o2.stck_hgpr), lwpr: num(o2.stck_lwpr), sdpr: num(o2.stck_sdpr) },
+    src: 'kis', at: Date.now()
+  };
+}
+function fetchOrderbookKisAt(code, mkt) {
   return kisApi('/uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn', {
-    tr_id: 'FHKST01010200', query: { fid_cond_mrkt_div_code: 'J', fid_input_iscd: code }
-  }).then(function (j) {
-    var o1 = Array.isArray(j.output1) ? (j.output1[0] || {}) : (j.output1 || {});
-    var o2 = Array.isArray(j.output2) ? (j.output2[0] || {}) : (j.output2 || {});
-    var asks = [], bids = [], ta = 0, tb = 0;
-    for (var i = 1; i <= 10; i++) {
-      var ap = num(o1['askp' + i]);
-      if (ap > 0) { var aq = num(o1['askp_rsqn' + i]); asks.push({ p: ap, q: aq }); ta += aq; }
+    tr_id: 'FHKST01010200', query: { fid_cond_mrkt_div_code: mkt, fid_input_iscd: code }
+  }).then(function (j) { return mapOrderbookKis(j); });
+}
+/* 호가 — 실전 통합(UN) 우선. 호가가 비거나 오류면 KRX(J)로 자동 폴백 */
+function fetchOrderbookKis(code) {
+  var mkt = kisMktQuery(code);
+  return fetchOrderbookKisAt(code, mkt).then(function (d) {
+    if (!d.asks.length && !d.bids.length && mkt !== 'J') {
+      mktRememberFallback(code);
+      return fetchOrderbookKisAt(code, 'J');
     }
-    for (var k = 1; k <= 10; k++) {
-      var bp = num(o1['bidp' + k]);
-      if (bp > 0) { var bq = num(o1['bidp_rsqn' + k]); bids.push({ p: bp, q: bq }); tb += bq; }
+    return d;
+  }, function (err) {
+    if (mkt !== 'J') {
+      mktRememberFallback(code);
+      return fetchOrderbookKisAt(code, 'J');
     }
-    return {
-      asks: asks, bids: bids,
-      totalAsk: num(o1.total_askp_rsqn) || ta, totalBid: num(o1.total_bidp_rsqn) || tb,
-      askIcdc: num(o1.total_askp_rsqn_icdc), bidIcdc: num(o1.total_bidp_rsqn_icdc),
-      hour: String(o1.aspr_acpt_hour || ''),
-      expected: num(o2.antc_cnpr), expectedVol: num(o2.antc_vol), vi: String(o2.vi_cls_code || ''),
-      o2: { prpr: num(o2.stck_prpr), oprc: num(o2.stck_oprc), hgpr: num(o2.stck_hgpr), lwpr: num(o2.stck_lwpr), sdpr: num(o2.stck_sdpr) },
-      src: 'kis', at: Date.now()
-    };
+    throw err;
   });
 }
 function kisSigned(sign, vr) {
@@ -1132,7 +1210,7 @@ function mapDailyRow(r) {
     c: num(r.stck_clpr), v: num(r.acml_vol), diff: diff, pct: pct
   };
 }
-function fetchDailyKis(code) {
+function fetchDailyKisAt(code, mkt) {
   var today = ymdUTC(kstNow());
   var ranges = [[shiftYmd(today, -260), today], [shiftYmd(today, -520), shiftYmd(today, -261)]];
   var seen = {}, all = [];
@@ -1141,7 +1219,7 @@ function fetchDailyKis(code) {
       return kisApi('/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice', {
         tr_id: 'FHKST03010100',
         query: {
-          fid_cond_mrkt_div_code: 'J', fid_input_iscd: code,
+          fid_cond_mrkt_div_code: mkt, fid_input_iscd: code,
           fid_input_date_1: rg[0], fid_input_date_2: rg[1],
           fid_period_div_code: 'D', fid_org_adj_prc: '0'
         }
@@ -1161,9 +1239,26 @@ function fetchDailyKis(code) {
     return { bars: all };
   });
 }
-function fetchCcnlKis(code) {
+/* 일별 시세 — 통합(UN) 시도 후 비거나 오류면 KRX(J)로 폴백 */
+function fetchDailyKis(code) {
+  var mkt = kisMktQuery(code);
+  return fetchDailyKisAt(code, mkt).then(function (d) {
+    if (!d.bars.length && mkt !== 'J') {
+      mktRememberFallback(code);
+      return fetchDailyKisAt(code, 'J');
+    }
+    return d;
+  }, function (err) {
+    if (mkt !== 'J') {
+      mktRememberFallback(code);
+      return fetchDailyKisAt(code, 'J');
+    }
+    throw err;
+  });
+}
+function fetchCcnlKisAt(code, mkt) {
   return kisApi('/uapi/domestic-stock/v1/quotations/inquire-ccnl', {
-    tr_id: 'FHKST01010300', query: { fid_cond_mrkt_div_code: 'J', fid_input_iscd: code }
+    tr_id: 'FHKST01010300', query: { fid_cond_mrkt_div_code: mkt, fid_input_iscd: code }
   }).then(function (j) {
     var rows = ((j && j.output) || []).map(function (r) {
       var sign = String(r.prdy_vrss_sign || '');
@@ -1176,6 +1271,23 @@ function fetchCcnlKis(code) {
       };
     });
     return { rows: rows };
+  });
+}
+/* 체결 — 통합(UN) 시도 후 비거나 오류면 KRX(J)로 폴백 */
+function fetchCcnlKis(code) {
+  var mkt = kisMktQuery(code);
+  return fetchCcnlKisAt(code, mkt).then(function (d) {
+    if (!d.rows.length && mkt !== 'J') {
+      mktRememberFallback(code);
+      return fetchCcnlKisAt(code, 'J');
+    }
+    return d;
+  }, function (err) {
+    if (mkt !== 'J') {
+      mktRememberFallback(code);
+      return fetchCcnlKisAt(code, 'J');
+    }
+    throw err;
   });
 }
 function fetchInvestorKis(code) {
@@ -1392,7 +1504,7 @@ function autoSignature() {
   var ls = (STATE && STATE.lists) ? STATE.lists.map(function (l) {
     return l.id + ':' + (l.linkedStrategy || '') + ':' + l.items.map(function (i) { return i.code; }).join(',');
   }).join(';') : '';
-  return [AUTO.loaded ? 1 : 0, AUTO.error || '', part('safe'), part('risk'), ls].join('|');
+  return [AUTO.loaded ? 1 : 0, AUTO.error || '', AUTO.livePos || '', part('safe'), part('risk'), ls].join('|');
 }
 function fetchAutoTrader(manual) {
   if (!autoLinkEnabled()) {
@@ -1407,9 +1519,11 @@ function fetchAutoTrader(manual) {
     return res.json().catch(function () { return null; }).then(function (json) {
       AUTO.loading = false;
       if (res.status === 404) {
+        AUTO.livePos = 'missing';
         setAutoHoldings(null, null, true);
         AUTO.loaded = true; AUTO.at = Date.now(); AUTO.error = ''; AUTO.sha = '';
         if (typeof onAutoHoldingsUpdated === 'function') onAutoHoldingsUpdated(manual);
+        if (manual && typeof showToast === 'function') showToast('실전 보유 데이터 대기 중 — 자동매매(auto-trader)를 한 번 열어 잔고를 불러오면 자동 반영됩니다');
         return true;
       }
       if (!res.ok || !json || !json.content) {
@@ -1420,14 +1534,21 @@ function fetchAutoTrader(manual) {
       }
       var data = null;
       try { data = JSON.parse(b64dec(json.content)); } catch (e) { data = null; }
-      var paper = (data && data.paper) || {};
-      var safePos = (paper.safe && Array.isArray(paper.safe.positions)) ? paper.safe.positions : [];
-      var riskPos = (paper.aggressive && Array.isArray(paper.aggressive.positions)) ? paper.aggressive.positions : [];
+      /* 3·4번 연동 대상 = 실전(live) 계좌 보유 종목 (live.positions.safe / aggressive) */
+      var live = (data && data.live && typeof data.live === 'object') ? data.live : {};
+      var lp = (live.positions && typeof live.positions === 'object') ? live.positions : null;
+      var liveReady = !!(lp && (Array.isArray(lp.safe) || Array.isArray(lp.aggressive)));
+      var safePos = (liveReady && Array.isArray(lp.safe)) ? lp.safe : [];
+      var riskPos = (liveReady && Array.isArray(lp.aggressive)) ? lp.aggressive : [];
       AUTO.sha = String(json.sha || '');
+      AUTO.livePos = liveReady ? 'ready' : 'missing';
       setAutoHoldings(safePos, riskPos, true);
       AUTO.loaded = true; AUTO.at = Date.now(); AUTO.error = '';
       if (typeof onAutoHoldingsUpdated === 'function') onAutoHoldingsUpdated(manual);
-      if (manual && typeof showToast === 'function') showToast('자동매매 보유 종목을 불러왔습니다 (안전형 ' + AUTO.byStrategy.safe.list.length + ' · 위험형 ' + AUTO.byStrategy.risk.list.length + ')');
+      if (manual && typeof showToast === 'function') {
+        if (liveReady) showToast('자동매매 실전 보유 종목을 불러왔습니다 (안전형 ' + AUTO.byStrategy.safe.list.length + ' · 위험형 ' + AUTO.byStrategy.risk.list.length + ')');
+        else showToast('실전 보유 데이터 대기 중 — 자동매매(auto-trader)를 한 번 열어 잔고를 불러오면 자동 반영됩니다');
+      }
       return true;
     });
   }, function () {
