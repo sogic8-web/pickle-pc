@@ -98,3 +98,14 @@ sogic8-web/pickle-workspace (비공개) ← 프롬프트, 첨부파일, 결과�
 - 종목 상세 5탭: **호가**(매도·매수 10호가, 잔량 막대, 현재가 강조, 고가/저가/거래량/거래대금/체결강도/최근 체결 틱, 매도·매수 잔량 비율), **일별**(일별시세 / 투자자 개인·외국인·기관), **차트**(일봉 캔들+거래량+MA5·20·60, 1M/3M/6M), **체결**, **매매**(매수·매도·보유현황·매매내역·실현손익 — 가중평균 매수단가, 매도 시 실현손익 자동 계산, 내역 삭제·초기화).
 - 시세: 한국투자증권 KIS Open API를 Cloudflare 중계기(`https://kis-relay.sogic8.workers.dev`, `/live`·`/paper` REST + `/ws` WebSocket v4)로 조회합니다 — 현재가 `FHKST01010100` · 호가 `FHKST01010200` · 일별 `FHKST03010100` · 체결 `FHKST01010300` · 투자자 `FHKST01010900`(KRX `J` 고정) · 실시간 체결 `H0UNCNT0`(통합 기본)/`H0STCNT0` · 실시간 호가 `H0UNASP0`(통합 기본)/`H0STASP0`. 설정의 `auto-trader 설정 불러오기`로 자동매매 앱에 저장된 앱키·중계기 주소를 가져오며(첫 실행 시 자동 이어받기), 키가 없으면 내장 **샘플 시세**로 같은 기능을 체험합니다(상태 배지: `⚡ WS 실시간` / `● 실시간 KIS (5초)` / `샘플 시세`).
 - 보안: KIS App Key·Secret과 GitHub 토큰은 그 기기 `localStorage`에만 두고 공개 저장소에 넣지 않습니다. 관심목록·매매기록만 비공개 저장소 `pickle-workspace/stock-watch/state.json` 으로 동기화하며 `picklePc.token.v1` 공유 토큰을 그대로 씁니다. **시세 조회만 하며 주문 기능은 없습니다.**
+
+## 명함첩 (`business-cards/`)
+
+- 주소: <https://sogic8-web.github.io/pickle-pc/business-cards/>
+- 리멤버 스타일 **명함 촬영·관리** 앱(PWA · `manifest.webmanifest` · `sw.js` 캐시 `business-cards-v1`). 화이트 & 딥 네이비 톤, 하단 탭바 `명함첩 · 스캔 · 그룹 · 설정`.
+- **명함첩**: 실시간 검색(이름·**한글 초성** `ㅇㄱㅈ` → 윤기준·회사·부서·직책·전화·이메일·메모), 그룹 필터 칩(`전체 · 업무 · 학회·행사 · 지인 · 기타` + 사용자 그룹), 정렬(최근 등록순·이름순·회사순), 리멤버 스타일 카드(명함 썸네일/이니셜 아바타 + 원터치 전화·문자), `+ 직접 입력`.
+- **스캔(다단계 OCR 자동 폴백)**: ① **Gemini Vision**(기본 `gemini-4-hydrogen` 계열 · `thinkingBudget: 0` · `maxOutputTokens: 1200` · 45초, 400이면 `thinkingConfig`만 빼고 재시도, 404/429/5xx면 `/v1beta/models`에서 Flash 모델 자동 탐색) → ② **Groq Vision / OCR 텍스트 정리**(`/openai/v1/models` 자동 탐색 · `max_tokens 1500` · 204 빈 응답이면 비추론 모델 폴백) → ③ **로컬 Tesseract.js(`kor+eng`)** + 정규식 파서. 카메라 촬영(`capture=environment`)·갤러리 여러 장, OCR용 1400px/0.85·저장용 960px/0.78 JPEG 압축, 뒷면 사진 추가, 인식 결과를 원본 사진과 함께 확인·수정 폼에 채움, 중복 전화번호·이메일 경고, 일괄 스캔 1.5초 간격·부분 실패 보존·순차 확인.
+- **상세**: 앞/뒷면 사진 전환·탭 확대, 전화(`tel:`)·문자(`sms:`)·이메일(`mailto:`)·지도(네이버 검색)·웹사이트·주소 복사·**연락처 저장(.vcf vCard 3.0)**, 그룹 변경, 만난 날짜·장소·메모, 수정·삭제(확인).
+- **그룹/내보내기**: 그룹별 명함 수, 새 그룹 추가·이름 변경·삭제(기본 그룹은 삭제 불가), **CSV(Excel 호환 UTF-8 BOM)**, **전체 vCard(.vcf)**.
+- **설정**: GitHub 토큰(`ghp_`)·Gemini 키(`AIza`)·Groq 키(`gsk_`) 칸 분리 및 잘못된 접두사 안내, 각각 `연결 테스트`(10초 · 256 토큰 · 401/404/429/204/네트워크 문구), OCR 우선 엔진 상태, 수동 `지금 동기화` + 자동 저장 토글.
+- **저장**: 실제 명함은 공개 저장소에 넣지 않고 기기 `localStorage`와 비공개 저장소 `pickle-workspace/business-cards/state.json`(+ `business-cards/images/{id}.jpg`)에만 둡니다. `picklePc.token.v1` 공유 토큰을 그대로 쓰고, 공용 API 키는 `shared/api-keys.json`을 읽어 쓰며 저장할 때는 기존 키를 유지한 채 해당 키만 병합 저장합니다. 토큰 미연결 상태에서도 로컬로 사용하며 상단에 `비공개 저장소 미연결 (이 기기 임시 저장)` 안내를 표시합니다.

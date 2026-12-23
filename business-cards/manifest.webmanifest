@@ -1,0 +1,17 @@
+{
+  "name": "명함첩 — 명함 촬영·AI 정리",
+  "short_name": "명함첩",
+  "description": "리멤버 스타일 명함 관리 — 명함을 촬영하면 AI가 이름·회사·전화·이메일을 읽어 정리하고, 초성 검색·그룹·연락처 저장까지 지원합니다.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5fa",
+  "theme_color": "#0b2350",
+  "lang": "ko",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "../hub/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../hub/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
