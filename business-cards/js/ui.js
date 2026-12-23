@@ -41,12 +41,7 @@ function icon(name, cls) {
   return '<svg class="' + (cls || 'ic') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + g + '</svg>';
 }
 
-var AVATAR_COLORS = ['#1e40af', '#0f766e', '#6d28d9', '#b45309', '#be123c', '#0369a1', '#15803d', '#4338ca'];
-function avatarBg(name) {
-  var s = String(name || '?'), h = 0;
-  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
-  return AVATAR_COLORS[h % AVATAR_COLORS.length];
-}
+/* v6: 명함 사진 자리는 원색 아바타 대신 흰/연회색 종이 톤의 미니 명함으로 표시한다 */
 function initials(name) {
   var s = String(name || '').trim();
   if (!s) return '?';
@@ -165,16 +160,18 @@ function cardRowHtml(c) {
   var cached = path ? imgGet(path) : '';
   var thumb = cached
     ? '<img src="' + esc(cached) + '" alt="">'
-    : '<div class="avatar" style="background:' + avatarBg(c.name || c.company) + '">' + esc(initials(c.name || c.company)) + '</div>';
+    : '<div class="avatar">' + esc(initials(c.name || c.company)) + '</div>';
   var meta = [c.dept, groupName(c.groupId)].filter(Boolean).join(' · ');
+  /* v6: 정보(왼쪽) → 명함 사진(오른쪽, 9:5 명함 비율) 순서 */
   return '<article class="bcard" data-id="' + esc(c.id) + '" data-open="' + esc(c.id) + '" role="button" tabindex="0" aria-label="' + esc((c.name || '명함') + ' 상세 보기') + '">' +
-    '<div class="bc-thumb"' + (path && !cached ? ' data-img="' + esc(path) + '"' : '') + '>' + thumb + '</div>' +
     '<div class="bc-main">' +
     '<div class="bc-name-row"><span class="bc-name">' + esc(c.name || '(이름 없음)') + '</span>' +
     (c.title ? '<span class="bc-title">' + esc(c.title) + '</span>' : '') + '</div>' +
     (c.company ? '<div class="bc-company">' + esc(c.company) + '</div>' : '') +
     '<div class="bc-meta">' + esc(meta) + '</div>' +
-    '</div></article>';
+    '</div>' +
+    '<div class="bc-thumb ' + (cached ? 'has-img' : 'is-empty') + '"' + (path && !cached ? ' data-img="' + esc(path) + '"' : '') + '>' + thumb + '</div>' +
+    '</article>';
 }
 function hydrateThumbs() {
   $$('.bc-thumb[data-img]').forEach(function (el) {
@@ -183,6 +180,7 @@ function hydrateThumbs() {
     ensureImage(path).then(function (url) {
       if (!url || !el.isConnected) return;
       el.removeAttribute('data-img');
+      el.classList.remove('is-empty'); el.classList.add('has-img');
       el.innerHTML = '<img src="' + esc(url) + '" alt="">';
     });
   });
@@ -717,17 +715,18 @@ function renderDetail() {
   var hasBoth = !!(c.front && c.back);
   var photoHtml;
   var busyHere = !!(PHOTO_BUSY && PHOTO_BUSY.cardId === c.id);
+  var isEmptyPhoto = !busyHere && !dataUrl;
   if (busyHere) {
     photoHtml = '<div class="photo-loading"><span class="spinner"></span><span class="photo-loading-txt">' + esc(PHOTO_BUSY.step || '명함 인식 중…') + '</span></div>';
   } else if (dataUrl) {
     photoHtml = '<img id="detailImg" src="' + esc(dataUrl) + '" alt="명함 사진">' +
       '<button type="button" class="photo-change" id="detailPhotoChange" aria-label="명함 사진 변경">' + icon('camera', 'ic-sm') + '사진 변경</button>';
   } else if (path) {
-    photoHtml = '<div class="ph-avatar" style="background:' + avatarBg(c.name) + '">' + esc(initials(c.name || c.company)) + '</div>';
+    photoHtml = '<span class="card-face"><span class="ph-avatar">' + esc(initials(c.name || c.company)) + '</span></span>';
   } else {
     /* 사진이 없는 명함 — 빈 자리를 탭하면 카메라 촬영 / 사진첩 선택으로 명함을 새로 올려 최신 정보로 갱신 */
     photoHtml = '<button type="button" class="photo-drop" id="detailPhotoAdd" aria-label="명함 사진 찍기 또는 올리기">' +
-      '<span class="ph-avatar" style="background:' + avatarBg(c.name) + '">' + esc(initials(c.name || c.company)) + '</span>' +
+      '<span class="ph-avatar">' + esc(initials(c.name || c.company)) + '</span>' +
       '<span class="photo-add-pill">' + icon('camera', 'ic-sm') + '명함 사진 찍기 · 올리기</span>' +
       '</button>';
   }
@@ -753,7 +752,7 @@ function renderDetail() {
     '<button class="icon-btn" id="detailEditTop" type="button" aria-label="수정">' + icon('edit') + '</button>' +
     '</div>' +
     '<div class="sheet-body">' +
-    '<div class="detail-photo" id="detailPhoto">' + photoHtml + '</div>' +
+    '<div class="detail-photo' + (isEmptyPhoto ? ' is-empty' : '') + '" id="detailPhoto">' + photoHtml + '</div>' +
     '<div class="photo-bar">' +
     (hasBoth ? '<div class="ph-tabs"><button type="button" class="ph-tab' + (side === 'front' ? ' active' : '') + '" data-side="front">앞면</button><button type="button" class="ph-tab' + (side === 'back' ? ' active' : '') + '" data-side="back">뒷면</button></div>'
       : '<span class="pb-label">' + (path ? ((path && hasToken() && !dataUrl) ? '사진 불러오는 중…' : '명함 사진') : '사진 없음') + '</span>') +

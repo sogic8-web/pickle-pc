@@ -1,7 +1,7 @@
 /* 명함첩 Service Worker — 네트워크 우선(항상 최신), 오프라인일 때만 캐시 폴백
    외부 요청(GitHub API · Gemini · Groq · Tesseract CDN)은 가로채지 않는다. */
-var CACHE = 'business-cards-v5';
-var CORE = ['./', './index.html', './js/core.js?v=5', './js/ocr.js?v=5', './vendor/qrcode.js?v=5', './js/ui.js?v=5', './manifest.webmanifest', './icon.svg'];
+var CACHE = 'business-cards-v6';
+var CORE = ['./', './index.html', './js/core.js?v=6', './js/ocr.js?v=6', './vendor/qrcode.js?v=6', './js/ui.js?v=6', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', function (e) {
   self.skipWaiting();
