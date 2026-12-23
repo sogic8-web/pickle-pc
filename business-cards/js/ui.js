@@ -6,6 +6,9 @@
 
 var UI = { view: 'cards', q: '', group: 'all', sort: 'recent', detailId: null, detailSide: 'front' };
 var EDIT = null;        /* 편집/확인 중인 명함 {mode, cardId, queueId, fields, front, back, ocrFront, ocrBack, engine, label, errors, groupId, metDate, metPlace, busy} */
+var MYED = null;        /* 내 명함 등록/수정 시트 상태 {fields, front, back, ocrFront, ocrBack, engine, label, errors, ocrRunning, busy} */
+var PHOTO_PICK = null;  /* 사진 선택 대상 { context:'detail'|'my', cardId, side:'front'|'back' } */
+var PHOTO_BUSY = null;  /* 상세 시트 사진 업로드·OCR 진행 상태 { cardId, side, step } */
 var SCAN = { queue: [], busy: false, lastApiAt: 0 };
 var PICK_TARGET = 'back';
 var TOAST_TIMER = null;
@@ -26,7 +29,12 @@ var ICONS = {
   sync: '<path d="M19.4 12a7.4 7.4 0 0 1-12.6 5.2"/><path d="M4.6 12a7.4 7.4 0 0 1 12.6-5.2"/><path d="M17.2 3.8v3.4h-3.4"/><path d="M6.8 20.2v-3.4h3.4"/>',
   card: '<rect x="2.8" y="5.2" width="18.4" height="13.6" rx="2.8"/><circle cx="8" cy="11" r="1.9"/><path d="M4.9 16.1c.5-1.5 1.7-2.3 3.1-2.3s2.6.8 3.1 2.3"/><path d="M14.2 9.6h4.4"/><path d="M14.2 12.6h4.4"/>',
   check: '<path d="m5 12.6 4.4 4.4L19 7.4"/>',
-  user: '<circle cx="12" cy="8.4" r="3.4"/><path d="M5.4 19.2c.8-3 3.2-4.8 6.6-4.8s5.8 1.8 6.6 4.8"/>'
+  user: '<circle cx="12" cy="8.4" r="3.4"/><path d="M5.4 19.2c.8-3 3.2-4.8 6.6-4.8s5.8 1.8 6.6 4.8"/>',
+  qr: '<rect x="3.4" y="3.4" width="6.4" height="6.4" rx="1"/><rect x="14.2" y="3.4" width="6.4" height="6.4" rx="1"/><rect x="3.4" y="14.2" width="6.4" height="6.4" rx="1"/><path d="M14.2 14.2h2.8v2.8h-2.8z"/><path d="M17.8 17.8h2.8v2.8h-2.8z"/><path d="M14.2 20.6h.01"/><path d="M20.6 14.2v.01"/><rect x="6.2" y="6.2" width="1" height="1" rx=".2"/><rect x="17" y="6.2" width="1" height="1" rx=".2"/><rect x="6.2" y="17" width="1" height="1" rx=".2"/>',
+  share: '<circle cx="18" cy="5.4" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.6" r="2.5"/><path d="m8.2 10.8 7.6-4.2"/><path d="m8.2 13.2 7.6 4.2"/>',
+  camera: '<path d="M4 8.6h2.6l1.3-2.2h8.2l1.3 2.2H20a1.6 1.6 0 0 1 1.6 1.6v7.6A1.6 1.6 0 0 1 20 19.4H4a1.6 1.6 0 0 1-1.6-1.6v-7.6A1.6 1.6 0 0 1 4 8.6Z"/><circle cx="12" cy="13.4" r="3.4"/>',
+  image: '<rect x="3" y="4.4" width="18" height="15.2" rx="2.4"/><circle cx="8.4" cy="9.6" r="1.6"/><path d="m3.6 17 5-4.6 3.6 3.2 3-2.6 5.2 4.4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.4"/><path d="M12 7.6h.01"/>'
 };
 function icon(name, cls) {
   var g = ICONS[name] || ICONS.card;
@@ -91,6 +99,7 @@ function updateSyncUI() {
 
 /* ------------------------------ 명함첩 ------------------------------ */
 function renderCards() {
+  renderMyCard();
   var chips = [{ id: 'all', name: '전체', count: STATE.cards.length }].concat(STATE.groups.map(function (g) {
     return { id: g.id, name: g.name, count: groupCount(g.id) };
   }));
@@ -275,12 +284,33 @@ function openEditor(opts) {
   var draft = opts.draft || null;
   var fields = emptyFields();
   var front = '', back = '', ocrFront = '', ocrBack = '', engine = '', label = '', errors = [];
+  var notice = '', noticeWarn = false;
   var groupId = 'etc', metDate = '', metPlace = '';
   if (mode === 'edit') {
     fields = pickFields(card);
     front = card.front ? (imgGet(card.front) || '') : '';
     back = card.back ? (imgGet(card.back) || '') : '';
     engine = 'edit'; groupId = card.groupId || 'etc'; metDate = card.metDate || ''; metPlace = card.metPlace || '';
+    /* 상세 시트에서 새 사진을 올려 OCR한 경우 — 새 사진과 최신 인식값을 채우되 기존 값은 보존 */
+    if (opts.photoUpdate) {
+      var pu = opts.photoUpdate;
+      if (pu.side === 'back') { back = pu.save; ocrBack = pu.ocr || ''; }
+      else { front = pu.save; ocrFront = pu.ocr || ''; }
+      if (opts.recognizedFields) {
+        ['name', 'company', 'dept', 'title', 'mobile', 'tel', 'fax', 'email', 'website', 'address'].forEach(function (k) {
+          var nv = String((opts.recognizedFields && opts.recognizedFields[k]) || '').trim();
+          if (nv) fields[k] = nv;
+        });
+        if (opts.engine) { engine = opts.engine; label = opts.label || ''; }
+        errors = opts.errors || [];
+        notice = opts.notice || '';
+        noticeWarn = !!opts.noticeWarn;
+      } else {
+        errors = opts.errors || [];
+        notice = opts.notice || '';
+        noticeWarn = true;
+      }
+    }
     if (card.front && !front && hasToken()) {
       ensureImage(card.front).then(function (u) { if (u && EDIT && EDIT.cardId === card.id && !EDIT.front) { EDIT.front = u; renderEditor(); } });
     }
@@ -297,7 +327,8 @@ function openEditor(opts) {
     mode: mode, cardId: card ? card.id : null, queueId: draft ? draft.id : null,
     fields: fields, front: front, back: back, ocrFront: ocrFront, ocrBack: ocrBack,
     engine: engine, label: label, errors: errors, groupId: normalizeGroupId(groupId),
-    metDate: metDate, metPlace: metPlace, busy: false, ocrRunning: false
+    metDate: metDate, metPlace: metPlace, busy: false, ocrRunning: false,
+    notice: notice, noticeWarn: noticeWarn
   };
   renderEditor();
   $('#editor').hidden = false;
@@ -360,6 +391,7 @@ function renderEditor() {
   else if (e.mode === 'manual') engineChip = '<span class="chip-engine" style="background:var(--panel2);color:var(--muted);border-color:var(--line)">직접 입력</span>';
   var errHtml = '';
   if (e.errors && e.errors.length) errHtml = '<span class="chip-engine err">AI 대체: ' + esc(e.errors[e.errors.length - 1]) + '</span>';
+  var noticeHtml = e.notice ? '<div class="ed-notice' + (e.noticeWarn ? ' warn' : '') + '">' + icon(e.noticeWarn ? 'info' : 'check', 'ic-sm') + '<span>' + esc(e.notice) + '</span></div>' : '';
 
   var f = e.fields;
   var formHtml =
@@ -386,6 +418,7 @@ function renderEditor() {
     '</div>' +
     '<div class="sheet-body">' +
     queueLine +
+    noticeHtml +
     '<div class="ed-photos">' +
     '<div class="ed-photo">' + frontHtml + '</div>' +
     '<div class="ed-photo">' + backHtml + '</div>' +
@@ -630,6 +663,33 @@ function actHtml(cls, href, ic, label, enabled) {
   if (href) return '<a class="act' + dis + '" href="' + (enabled ? esc(href) : '#') + '" target="_blank" rel="noopener">' + '<span class="aic">' + icon(ic) + '</span>' + label + '</a>';
   return '<button class="act' + dis + '" type="button"' + (enabled ? '' : ' disabled') + ' data-act="' + cls + '">' + '<span class="aic">' + icon(ic) + '</span>' + label + '</button>';
 }
+/* 상세 시트 상단 큰 원형 버튼(전화·문자·메일) — 흰색 선형 아이콘(stroke-width 2) */
+var QA_ICONS = {
+  phone: ICONS.phone,
+  sms: '<path d="M4 5.6h16a1.6 1.6 0 0 1 1.6 1.6v8.2a1.6 1.6 0 0 1-1.6 1.6H10l-4.4 3.4V17H4a1.6 1.6 0 0 1-1.6-1.6V7.2A1.6 1.6 0 0 1 4 5.6Z"/><path d="M7.8 9.4h8.4"/><path d="M7.8 12.6h5.4"/>',
+  mail: ICONS.mail
+};
+function qaCircle(name) {
+  var g = QA_ICONS[name] || '';
+  return '<span class="qa-circle"><svg class="qa-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + g + '</svg></span>';
+}
+function quickActionsHtml(c) {
+  var telNum = digitsOnly(c.mobile || c.tel);
+  var smsNum = digitsOnly(c.mobile);
+  var telOnlyNoMobile = !smsNum && !!digitsOnly(c.tel);
+  var email = String(c.email || '').trim();
+  var telBtn = telNum
+    ? '<a class="qa" href="tel:' + telNum + '" aria-label="전화 걸기">' + qaCircle('phone') + '<span class="qa-label">전화</span></a>'
+    : '<button class="qa is-off" type="button" aria-disabled="true" aria-label="전화 (번호 없음)">' + qaCircle('phone') + '<span class="qa-label">전화</span></button>';
+  var smsBtn;
+  if (smsNum) smsBtn = '<a class="qa" href="sms:' + smsNum + '" aria-label="문자 보내기">' + qaCircle('sms') + '<span class="qa-label">문자</span></a>';
+  else if (telOnlyNoMobile) smsBtn = '<button class="qa is-off is-hint" type="button" data-quick="sms-nomobile" aria-disabled="true" aria-label="문자 (휴대폰 번호 없음)">' + qaCircle('sms') + '<span class="qa-label">문자</span></button>';
+  else smsBtn = '<button class="qa is-off" type="button" aria-disabled="true" aria-label="문자 (번호 없음)">' + qaCircle('sms') + '<span class="qa-label">문자</span></button>';
+  var mailBtn = email
+    ? '<a class="qa" href="mailto:' + esc(email) + '" aria-label="메일 보내기">' + qaCircle('mail') + '<span class="qa-label">메일</span></a>'
+    : '<button class="qa is-off" type="button" aria-disabled="true" aria-label="메일 (주소 없음)">' + qaCircle('mail') + '<span class="qa-label">메일</span></button>';
+  return '<div class="detail-quick-actions" role="group" aria-label="빠른 연락">' + telBtn + smsBtn + mailBtn + '</div>';
+}
 function renderDetail() {
   var c = getCard(UI.detailId);
   if (!c) { closeDetail(); return; }
@@ -641,12 +701,21 @@ function renderDetail() {
   var dataUrl = path ? imgGet(path) : '';
   var hasBoth = !!(c.front && c.back);
   var photoHtml;
-  if (dataUrl) photoHtml = '<img id="detailImg" src="' + esc(dataUrl) + '" alt="명함 사진">';
-  else if (path && hasToken()) photoHtml = '<div class="ph-avatar" style="background:' + avatarBg(c.name) + '">' + esc(initials(c.name || c.company)) + '</div>';
-  else photoHtml = '<div class="ph-avatar" style="background:' + avatarBg(c.name) + '">' + esc(initials(c.name || c.company)) + '</div>';
-  var phone = c.mobile || c.tel || '';
-  var telHref = digitsOnly(phone) ? 'tel:' + digitsOnly(phone) : '';
-  var smsHref = digitsOnly(phone) ? 'sms:' + digitsOnly(phone) : '';
+  var busyHere = !!(PHOTO_BUSY && PHOTO_BUSY.cardId === c.id);
+  if (busyHere) {
+    photoHtml = '<div class="photo-loading"><span class="spinner"></span><span class="photo-loading-txt">' + esc(PHOTO_BUSY.step || '명함 인식 중…') + '</span></div>';
+  } else if (dataUrl) {
+    photoHtml = '<img id="detailImg" src="' + esc(dataUrl) + '" alt="명함 사진">' +
+      '<button type="button" class="photo-change" id="detailPhotoChange" aria-label="명함 사진 변경">' + icon('camera', 'ic-sm') + '사진 변경</button>';
+  } else if (path) {
+    photoHtml = '<div class="ph-avatar" style="background:' + avatarBg(c.name) + '">' + esc(initials(c.name || c.company)) + '</div>';
+  } else {
+    /* 사진이 없는 명함 — 빈 자리를 탭하면 카메라 촬영 / 사진첩 선택으로 명함을 새로 올려 최신 정보로 갱신 */
+    photoHtml = '<button type="button" class="photo-drop" id="detailPhotoAdd" aria-label="명함 사진 찍기 또는 올리기">' +
+      '<span class="ph-avatar" style="background:' + avatarBg(c.name) + '">' + esc(initials(c.name || c.company)) + '</span>' +
+      '<span class="photo-add-pill">' + icon('camera', 'ic-sm') + '명함 사진 찍기 · 올리기</span>' +
+      '</button>';
+  }
   var web = webHref(c.website);
 
   var rows = [];
@@ -678,14 +747,12 @@ function renderDetail() {
     '<div class="detail-top">' +
     '<div class="nm-row"><h3>' + esc(c.name || '(이름 없음)') + '</h3>' + (c.title ? '<span class="tt">' + esc(c.title) + '</span>' : '') + '</div>' +
     ((c.company || c.dept) ? '<div class="co">' + esc([c.company, c.dept].filter(Boolean).join(' · ')) + '</div>' : '') +
+    quickActionsHtml(c) +
     '<div class="badges"><span class="dbadge">' + esc(groupName(c.groupId)) + '</span>' +
     (c.metDate ? '<span class="dbadge gray">만남 ' + esc(c.metDate) + '</span>' : '') +
     (c.metPlace ? '<span class="dbadge gray">' + esc(c.metPlace) + '</span>' : '') + '</div>' +
     '</div>' +
     '<div class="action-grid">' +
-    '<a class="act' + (telHref ? '' : ' disabled') + '" href="' + (telHref || '#') + '"><span class="aic">' + icon('phone') + '</span>전화</a>' +
-    '<a class="act' + (smsHref ? '' : ' disabled') + '" href="' + (smsHref || '#') + '"><span class="aic">' + icon('message') + '</span>문자</a>' +
-    '<a class="act' + (c.email ? '' : ' disabled') + '" href="' + (c.email ? 'mailto:' + esc(c.email) : '#') + '"><span class="aic">' + icon('mail') + '</span>이메일</a>' +
     '<a class="act' + (c.address ? '' : ' disabled') + '" href="' + (c.address ? esc(mapHref(c.address)) : '#') + '" target="_blank" rel="noopener"><span class="aic">' + icon('mapPin') + '</span>지도</a>' +
     '<a class="act' + (web ? '' : ' disabled') + '" href="' + (web ? esc(web) : '#') + '" target="_blank" rel="noopener"><span class="aic">' + icon('globe') + '</span>웹사이트</a>' +
     '<button class="act' + (c.address ? '' : ' disabled') + '" type="button" data-act="copyaddr"' + (c.address ? '' : ' disabled') + '><span class="aic">' + icon('copy') + '</span>주소 복사</button>' +
@@ -719,7 +786,17 @@ function renderDetail() {
   });
   var img = $('#detailImg');
   if (img) img.onclick = function () { openZoom(img.src); };
+  var pAdd = $('#detailPhotoAdd');
+  if (pAdd) pAdd.onclick = function () { openPhotoPicker({ context: 'detail', cardId: c.id, side: side }); };
+  var pChg = $('#detailPhotoChange');
+  if (pChg) pChg.onclick = function (ev) { ev.stopPropagation(); openPhotoPicker({ context: 'detail', cardId: c.id, side: side }); };
   $$('[data-act="copyaddr"]', panel).forEach(function (b) { b.onclick = function () { copyText(c.address); }; });
+  $$('.qa.is-hint', panel).forEach(function (b) {
+    b.onclick = function () { toast('휴대폰 번호가 없어 문자를 보낼 수 없습니다'); };
+  });
+  $$('.qa.is-off:not(.is-hint)', panel).forEach(function (b) {
+    b.onclick = function (ev) { ev.preventDefault(); };
+  });
   $$('[data-act="savevcf"]', panel).forEach(function (b) {
     b.onclick = function () {
       downloadFile((c.name || '명함').replace(/[\\/:*?"<>|]/g, '_') + '.vcf', vCardOf(c), 'text/vcard;charset=utf-8');
@@ -1013,6 +1090,480 @@ function onKeysUpdated() {
 }
 
 /* =========================================================================
+   명함 사진 촬영·업로드 (상세 시트 빈 사진 자리 / 내 명함 공통)
+   ========================================================================= */
+function openPhotoPicker(ctx) {
+  PHOTO_PICK = ctx || null;
+  var el = $('#photoPicker');
+  if (el) el.hidden = false;
+}
+function closePhotoPicker() {
+  var el = $('#photoPicker');
+  if (el) el.hidden = true;
+}
+function pickPhotoFrom(kind) {
+  if (!PHOTO_PICK) return;
+  closePhotoPicker();
+  /* 사용자 제스처를 유지한 채 숨김 input 을 직접 클릭 */
+  var inp = kind === 'camera' ? $('#filePickCam') : $('#filePickGal');
+  if (!inp) return;
+  inp.value = '';
+  inp.click();
+}
+function onPickedPhotoFile(file) {
+  var pick = PHOTO_PICK;
+  if (!pick || !file) return;
+  PHOTO_PICK = null;
+  if (pick.context === 'my') { onPickedMyPhoto(file, pick.side || 'front'); return; }
+  onPickedDetailPhoto(file, pick);
+}
+function onPickedDetailPhoto(file, pick) {
+  var c = getCard(pick.cardId);
+  if (!c) return;
+  var side = pick.side === 'back' ? 'back' : 'front';
+  PHOTO_BUSY = { cardId: c.id, side: side, step: '명함 사진 준비 중…' };
+  if (UI.detailId === c.id) renderDetail();
+  preparePhoto(file).then(function (ph) {
+    if (!PHOTO_BUSY) return null;
+    PHOTO_BUSY.step = '명함 인식 중…';
+    if (UI.detailId === c.id) renderDetail();
+    var backOcrP = Promise.resolve('');
+    if (side === 'front' && c.back) {
+      var bimg = imgGet(c.back);
+      if (bimg) backOcrP = prepareSavedPhoto(bimg).then(function (p) { return p.ocr; }).catch(function () { return ''; });
+    }
+    return backOcrP.then(function (backOcr) {
+      return recognizeCard(ph.ocr, backOcr, function () {
+        /* 로딩 문구는 「명함 인식 중…」로 유지 */
+        if (!PHOTO_BUSY) return;
+        PHOTO_BUSY.step = '명함 인식 중…';
+      }).then(function (res) { return { ok: true, res: res, ph: ph }; },
+        function (err) { return { ok: false, err: err, ph: ph }; });
+    });
+  }).then(function (out) {
+    PHOTO_BUSY = null;
+    if (!out) return;
+    var cur = getCard(c.id);
+    if (!cur) { if (UI.detailId === c.id) renderDetail(); return; }
+    if ($('#sheet').hidden) return;   /* 처리 중 상세를 닫았으면 열지 않음 */
+    var photoUpdate = { side: side, save: out.ph.save, ocr: side === 'back' ? out.ph.ocr : out.ph.ocr };
+    if (out.ok) {
+      var res = out.res;
+      openEditor({
+        mode: 'edit', cardId: c.id, photoUpdate: photoUpdate,
+        recognizedFields: res.fields, engine: res.engine, label: res.label, errors: res.errors || [],
+        notice: '명함에서 읽은 최신 정보로 채웠습니다 (' + (res.label || res.engine) + '). 확인 후 저장해 주세요.'
+      });
+    } else {
+      var msg = (out.err && out.err.message) ? out.err.message : '인식 실패';
+      openEditor({
+        mode: 'edit', cardId: c.id, photoUpdate: photoUpdate,
+        recognizedFields: null, errors: [msg],
+        notice: '사진에서 명함 정보를 읽지 못했습니다. 사진은 새로 올렸으니 직접 확인·수정해 주세요.'
+      });
+      toast('명함 정보를 읽지 못했습니다 — 사진은 유지했으니 직접 수정해 주세요', true);
+    }
+    if (UI.detailId === c.id) renderDetail();
+  }).catch(function () {
+    PHOTO_BUSY = null;
+    if (UI.detailId === c.id) renderDetail();
+    toast('사진을 불러오지 못했습니다', true);
+  });
+}
+
+/* =========================================================================
+   내 명함(본인) — 홈 카드 · 등록/수정 시트 · QR 교환 · 전달
+   ========================================================================= */
+function renderMyCard() {
+  var box = $('#myCardBox');
+  if (!box) return;
+  var c = STATE.myCard;
+  if (!c) {
+    box.innerHTML =
+      '<section class="my-card is-empty" aria-label="내 명함">' +
+      '<div class="mc-head"><span class="mc-kicker">' + icon('card', 'ic-sm') + '내 명함</span></div>' +
+      '<div class="mc-empty">' +
+      '<div class="mc-empty-ic">' + icon('card') + '</div>' +
+      '<div class="mc-empty-txt"><b>아직 내 명함이 없어요</b><p>내 명함을 등록하면 QR·공유로 바로 전달할 수 있어요</p></div>' +
+      '</div>' +
+      '<div class="mc-actions single"><button class="mc-btn black" type="button" data-mc="new">' + icon('plus') + '내 명함 등록</button></div>' +
+      '</section>';
+    return;
+  }
+  var role = [c.title, c.dept].filter(Boolean).join(' / ');
+  var cached = c.front ? imgGet(c.front) : '';
+  var thumb = cached
+    ? '<img src="' + esc(cached) + '" alt="내 명함 사진">'
+    : (c.front ? icon('card') : icon('camera', 'ic-sm') + '<span>사진 추가</span>');
+  box.innerHTML =
+    '<section class="my-card" aria-label="내 명함">' +
+    '<div class="mc-head"><span class="mc-kicker">' + icon('card', 'ic-sm') + '내 명함</span>' +
+    '<button class="mc-edit" type="button" data-mc="edit">수정</button></div>' +
+    '<div class="mc-body" data-mc="edit" role="button" tabindex="0" aria-label="내 명함 수정">' +
+    '<div class="mc-info">' +
+    '<div class="mc-name-row"><span class="mc-name">' + esc(c.name || '(이름 없음)') + '</span><span class="mc-me">본인</span></div>' +
+    (role ? '<div class="mc-role">' + esc(role) + '</div>' : '') +
+    (c.company ? '<div class="mc-co">' + esc(c.company) + '</div>' : '') +
+    '</div>' +
+    '<div class="mc-thumb' + (!c.front ? ' is-empty' : '') + '"' +
+    (!c.front ? ' data-mc="photo" role="button" tabindex="0" aria-label="내 명함 사진 추가"' : '') +
+    (c.front && !cached ? ' data-mcimg="' + esc(c.front) + '"' : '') + '>' + thumb + '</div>' +
+    '</div>' +
+    '<div class="mc-actions">' +
+    '<button class="mc-btn black" type="button" data-mc="qr">' + icon('qr') + 'QR로 교환</button>' +
+    '<button class="mc-btn line" type="button" data-mc="share">' + icon('share') + '내 명함 전달</button>' +
+    '</div>' +
+    '</section>';
+  var th = box.querySelector('[data-mcimg]');
+  if (th && hasToken()) {
+    var path = th.getAttribute('data-mcimg');
+    ensureImage(path).then(function (url) {
+      if (url && document.body.contains(th)) {
+        th.removeAttribute('data-mcimg');
+        th.innerHTML = '<img src="' + esc(url) + '" alt="내 명함 사진">';
+      }
+    });
+  }
+}
+
+/* ---- 내 명함 등록/수정 시트 ---- */
+function openMyEditor() {
+  var c = STATE.myCard;
+  var fields = c ? pickFields(c) : emptyFields();
+  var front = c && c.front ? (imgGet(c.front) || '') : '';
+  var back = c && c.back ? (imgGet(c.back) || '') : '';
+  MYED = {
+    fields: fields, front: front, back: back, ocrFront: '', ocrBack: '',
+    engine: c ? 'edit' : '', label: '', errors: [], ocrRunning: false, busy: false
+  };
+  if (c && c.front && !front && hasToken()) {
+    ensureImage(c.front).then(function (u) {
+      if (u && MYED && STATE.myCard && STATE.myCard.front === c.front && !MYED.front) { MYED.front = u; renderMyEditor(); }
+    });
+  }
+  if (c && c.back && !back && hasToken()) {
+    ensureImage(c.back).then(function (u) {
+      if (u && MYED && STATE.myCard && STATE.myCard.back === c.back && !MYED.back) { MYED.back = u; renderMyEditor(); }
+    });
+  }
+  renderMyEditor();
+  $('#myEditor').hidden = false;
+}
+function closeMyEditor() {
+  var el = $('#myEditor'); if (el) el.hidden = true;
+  MYED = null;
+}
+function myFieldHtml(key, label, val, opt) {
+  opt = opt || {};
+  var cls = 'fld' + (opt.full ? ' full' : '');
+  var input;
+  if (key === 'memo') {
+    input = '<textarea id="my_' + key + '" placeholder="' + esc(opt.placeholder || '') + '" maxlength="1000">' + esc(val) + '</textarea>';
+  } else {
+    input = '<input id="my_' + key + '" type="' + (opt.type || 'text') + '" value="' + esc(val) + '" placeholder="' + esc(opt.placeholder || '') + '"' +
+      (opt.inputmode ? ' inputmode="' + opt.inputmode + '"' : '') +
+      (opt.maxlength ? ' maxlength="' + opt.maxlength + '"' : '') + ' autocomplete="off" autocapitalize="off">';
+  }
+  return '<div class="' + cls + '"><label for="my_' + key + '">' + label + (opt.req ? ' <span class="req">*</span>' : '') + '</label>' + input + '</div>';
+}
+function myEngineChip(e) {
+  if (e.ocrRunning) return '<span class="chip-engine warn"><span class="spinner" style="width:12px;height:12px;border-width:1.8px"></span>사진에서 읽는 중…</span>';
+  if (e.engine === 'gemini' || e.engine === 'groq-vision' || e.engine === 'groq-text' || e.engine === 'tesseract') {
+    return '<span class="chip-engine">' + icon('check', 'ic-sm') + esc(e.label || '사진에서 읽음') + '</span>';
+  }
+  if (e.engine === 'edit') return '<span class="chip-engine" style="background:var(--panel2);color:var(--muted);border-color:var(--line)">등록된 내 명함</span>';
+  return '<span class="chip-engine" style="background:var(--panel2);color:var(--muted);border-color:var(--line)">직접 입력</span>';
+}
+function renderMyEditor() {
+  if (!MYED) return;
+  var e = MYED;
+  var panel = $('#myEditorPanel');
+  if (!panel) return;
+  var frontHtml, backHtml;
+  if (e.front) {
+    frontHtml = '<img src="' + esc(e.front) + '" alt="앞면" data-myzoom="front"><button class="photo-x" id="myFrontRemove" type="button" aria-label="앞면 사진 빼기">✕</button><span class="photo-tag">앞면</span>';
+  } else {
+    frontHtml = '<button class="add-back" id="myAddFront" type="button">' + icon('plus', 'ic-sm') + '앞면 사진 추가</button>';
+  }
+  if (e.back) {
+    backHtml = '<img src="' + esc(e.back) + '" alt="뒷면" data-myzoom="back"><button class="photo-x" id="myBackRemove" type="button" aria-label="뒷면 사진 빼기">✕</button><span class="photo-tag">뒷면</span>';
+  } else {
+    backHtml = '<button class="add-back" id="myAddBack" type="button">' + icon('plus', 'ic-sm') + '뒷면 사진 추가</button>';
+  }
+  var errHtml = (e.errors && e.errors.length) ? '<span class="chip-engine err">AI 대체: ' + esc(e.errors[e.errors.length - 1]) + '</span>' : '';
+  var noticeHtml = e.notice ? '<div class="ed-notice' + (e.noticeWarn ? ' warn' : '') + '">' + icon(e.noticeWarn ? 'info' : 'check', 'ic-sm') + '<span>' + esc(e.notice) + '</span></div>' : '';
+  var f = e.fields;
+  var formHtml =
+    myFieldHtml('name', '이름', f.name, { req: true, placeholder: '홍길동', maxlength: 60 }) +
+    myFieldHtml('title', '직함', f.title, { placeholder: '주무관', maxlength: 60 }) +
+    myFieldHtml('company', '회사', f.company, { full: true, placeholder: '회사·기관명', maxlength: 120 }) +
+    myFieldHtml('dept', '부서', f.dept, { placeholder: '부서·팀', maxlength: 80 }) +
+    myFieldHtml('mobile', '휴대폰', f.mobile, { placeholder: '010-0000-0000', inputmode: 'tel', maxlength: 40 }) +
+    myFieldHtml('tel', '유선전화', f.tel, { placeholder: '02-000-0000', inputmode: 'tel', maxlength: 40 }) +
+    myFieldHtml('fax', '팩스', f.fax, { placeholder: '', inputmode: 'tel', maxlength: 40 }) +
+    myFieldHtml('email', '이메일', f.email, { full: true, type: 'email', placeholder: 'name@company.com', inputmode: 'email', maxlength: 120 }) +
+    myFieldHtml('website', '웹사이트', f.website, { placeholder: 'https://', inputmode: 'url', maxlength: 200 }) +
+    myFieldHtml('address', '주소', f.address, { full: true, placeholder: '도로명 주소', maxlength: 240 }) +
+    myFieldHtml('memo', '메모', f.memo, { full: true, placeholder: '함께 전달할 메모 (선택)', maxlength: 1000 });
+  var hasCard = !!STATE.myCard;
+  panel.innerHTML =
+    '<div class="sheet-head">' +
+    '<button class="icon-btn" id="myClose" type="button" aria-label="닫기">' + icon('close') + '</button>' +
+    '<h2>내 명함 ' + (hasCard ? '수정' : '등록') + '</h2>' +
+    '<button class="btn-primary" id="mySaveTop" type="button" style="height:38px;padding:0 15px;font-size:13.5px;border-radius:11px">저장</button>' +
+    '</div>' +
+    '<div class="sheet-body">' +
+    noticeHtml +
+    '<div class="ed-photos">' +
+    '<div class="ed-photo">' + frontHtml + '</div>' +
+    '<div class="ed-photo">' + backHtml + '</div>' +
+    '</div>' +
+    '<div class="ed-meta">' + myEngineChip(e) + errHtml + (e.front ? '<button class="btn-sm" id="myRetry" type="button" style="margin-left:auto">' + icon('sync', 'ic-sm') + ' 다시 인식</button>' : '') + '</div>' +
+    '<form class="ed-form" id="myForm" autocomplete="off" onsubmit="return false">' + formHtml + '</form>' +
+    '<p class="small" style="padding:0 16px">내 명함 정보는 이 기기와 비공개 저장소(pickle-workspace)에만 저장되며, 공개 사이트에는 올라가지 않습니다.</p>' +
+    '<div style="height:14px"></div>' +
+    '</div>' +
+    '<div class="sheet-foot">' +
+    '<button class="btn-primary" id="mySave" type="button">' + (hasCard ? '수정 저장' : '내 명함 등록') + '</button>' +
+    '</div>';
+  $('#myClose').onclick = closeMyEditor;
+  $('#mySave').onclick = saveMyEditor;
+  $('#mySaveTop').onclick = saveMyEditor;
+  var retry = $('#myRetry'); if (retry) retry.onclick = rerunMyOcr;
+  var addFront = $('#myAddFront');
+  if (addFront) addFront.onclick = function () { openPhotoPicker({ context: 'my', side: 'front' }); };
+  var addBack = $('#myAddBack');
+  if (addBack) addBack.onclick = function () { openPhotoPicker({ context: 'my', side: 'back' }); };
+  var frontRemove = $('#myFrontRemove');
+  if (frontRemove) frontRemove.onclick = function () { if (!MYED) return; MYED.front = ''; MYED.ocrFront = ''; renderMyEditor(); };
+  var backRemove = $('#myBackRemove');
+  if (backRemove) backRemove.onclick = function () { if (!MYED) return; MYED.back = ''; MYED.ocrBack = ''; renderMyEditor(); };
+  $$('[data-myzoom]', panel).forEach(function (im) { im.onclick = function () { openZoom(im.src); }; });
+}
+function readMyEditorForm() {
+  if (!MYED) return;
+  var f = MYED.fields;
+  ['name', 'company', 'dept', 'title', 'mobile', 'tel', 'fax', 'email', 'website', 'address', 'memo'].forEach(function (k) {
+    var el = $('#my_' + k);
+    if (el) f[k] = String(el.value || '').trim();
+  });
+}
+function onPickedMyPhoto(file, side) {
+  if (!file) return;
+  var target = side || 'front';
+  if (!MYED) {
+    /* 홈의 내 명함 빈 사진 자리에서 바로 촬영·업로드한 경우 */
+    openMyEditor();
+    if (!MYED) return;
+  }
+  preparePhoto(file).then(function (ph) {
+    if (!MYED) return;
+    if (target === 'back') { MYED.back = ph.save; MYED.ocrBack = ph.ocr; renderMyEditor(); return; }
+    MYED.front = ph.save; MYED.ocrFront = ph.ocr;
+    rerunMyOcr();
+  }).catch(function () { toast('사진을 불러오지 못했습니다', true); });
+}
+function rerunMyOcr() {
+  if (!MYED || MYED.ocrRunning) return;
+  var e = MYED;
+  readMyEditorForm();
+  e.ocrRunning = true; e.notice = ''; e.noticeWarn = false; renderMyEditor();
+  var prep;
+  if (e.ocrFront) prep = Promise.resolve();
+  else if (e.front) prep = prepareSavedPhoto(e.front).then(function (p) { e.ocrFront = p.ocr; e.front = p.save; });
+  else prep = Promise.reject(new Error('사진이 없습니다'));
+  prep.then(function () {
+    return recognizeCard(e.ocrFront, e.ocrBack || '', function (text) {
+      var chip = document.querySelector('#myEditorPanel .chip-engine');
+      if (chip) chip.innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:1.8px"></span>' + esc(text);
+    });
+  }).then(function (res) {
+    if (MYED !== e) return;
+    /* 인식된 비어 있지 않은 필드만 최신값으로 덮어쓰고, 빈 값은 기존 값 유지 */
+    var merged = Object.assign({}, e.fields);
+    var rec = res.fields || {};
+    ['name', 'company', 'dept', 'title', 'mobile', 'tel', 'fax', 'email', 'website', 'address'].forEach(function (k) {
+      var nv = String(rec[k] || '').trim();
+      if (nv) merged[k] = nv;
+    });
+    e.fields = merged;
+    e.engine = res.engine; e.label = res.label; e.errors = res.errors || [];
+    e.ocrRunning = false;
+    e.notice = '명함에서 읽은 최신 정보로 채웠습니다 (' + (res.label || res.engine) + '). 확인 후 저장해 주세요.';
+    e.noticeWarn = false;
+    renderMyEditor();
+    toast('명함 사진에서 정보를 읽었습니다 (' + (res.label || res.engine) + ')');
+  }).catch(function (err) {
+    if (MYED !== e) return;
+    e.ocrRunning = false;
+    e.errors = [err && err.message ? err.message : '인식 실패'];
+    e.notice = '사진에서 명함 정보를 읽지 못했습니다. 사진은 새로 올렸으니 직접 확인·수정해 주세요.';
+    e.noticeWarn = true;
+    renderMyEditor();
+    toast('인식하지 못했습니다 — 사진은 유지했으니 직접 수정해 주세요', true);
+  });
+}
+function applyMyCardImageField(side) {
+  var path = imagePathFor(MYCARD_ID, side);
+  var cur = MYED[side] || '';
+  var prev = (STATE.myCard && STATE.myCard[side]) || '';
+  if (cur) {
+    var changed = imgGet(path) !== cur;
+    if (changed && !imgPut(path, cur)) return prev || '';
+    if (changed || prev !== path) queueAdd(path);
+    if (prev && prev !== path) {
+      /* 기존 경로가 다르면 옛 이미지 정리 */
+      imgDel(prev);
+      IMG_QUEUE = IMG_QUEUE.filter(function (p) { return p !== prev; });
+      queueSave();
+      if (hasToken()) { try { ghDeleteContents(GH.dir + prev, 'business-cards: 명함 이미지 삭제').catch(function () { }); } catch (err) { } }
+    }
+    return path;
+  }
+  if (prev) {
+    imgDel(prev);
+    IMG_QUEUE = IMG_QUEUE.filter(function (p) { return p !== prev; });
+    queueSave();
+    if (hasToken()) { try { ghDeleteContents(GH.dir + prev, 'business-cards: 명함 이미지 삭제').catch(function () { }); } catch (err) { } }
+  }
+  return '';
+}
+function saveMyEditor() {
+  if (!MYED || MYED.busy) return;
+  readMyEditorForm();
+  var f = MYED.fields;
+  if (!f.name) {
+    toast('이름을 입력해 주세요', true);
+    var nel = $('#my_name'); if (nel) nel.focus();
+    return;
+  }
+  MYED.busy = true;
+  var front = applyMyCardImageField('front');
+  var back = applyMyCardImageField('back');
+  var m = Object.assign({ name: '', company: '', dept: '', title: '', mobile: '', tel: '', fax: '', email: '', website: '', address: '', memo: '' },
+    pickFields(f), { front: front, back: back, updatedAt: Date.now() });
+  STATE.myCard = sanitizeMyCard(m);
+  saveState();
+  scheduleSync();
+  MYED.busy = false;
+  closeMyEditor();
+  renderAll();
+  toast(STATE.myCard ? '내 명함을 저장했습니다' : '내 명함을 삭제했습니다');
+}
+
+/* ---- QR로 교환 (로컬에서 QR 생성 · 외부 전송 없음) ---- */
+function buildMyQrSvg(text) {
+  if (typeof qrcode !== 'function' || !text) return '';
+  try {
+    if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+    var qr = qrcode(0, 'M');
+    qr.addData(text, 'Byte');
+    qr.make();
+    return qr.createSvgTag({ cellSize: 8, margin: 32, alt: '내 명함 연락처 QR 코드', title: '내 명함 QR' });
+  } catch (e) { return ''; }
+}
+function openMyQr() {
+  if (!STATE.myCard) { openMyEditor(); return; }
+  renderMyQr();
+  var modal = $('#qrModal'); if (modal) modal.hidden = false;
+}
+function closeMyQr() {
+  var modal = $('#qrModal'); if (modal) modal.hidden = true;
+}
+function renderMyQr() {
+  var c = STATE.myCard;
+  if (!c) return;
+  var panel = $('#qrPanel'); if (!panel) return;
+  var svg = buildMyQrSvg(myCardQrText());
+  var role = [c.title, c.dept].filter(Boolean).join(' / ');
+  var line = [role, c.company].filter(Boolean).join(' · ');
+  panel.innerHTML =
+    '<button class="icon-btn qr-close" id="qrClose" type="button" aria-label="닫기">' + icon('close') + '</button>' +
+    '<h2 class="qr-title">내 명함 QR</h2>' +
+    '<p class="qr-sub">상대방이 휴대폰 카메라로 스캔하면 연락처가 바로 저장됩니다</p>' +
+    '<div class="qr-who"><div class="nm">' + esc(c.name || '') + '</div>' +
+    (line ? '<div class="ln">' + esc(line) + '</div>' : '') + '</div>' +
+    '<div class="qr-box" id="qrBox">' + (svg || '<p class="qr-fail">QR을 만들지 못했습니다</p>') + '</div>' +
+    '<p class="qr-hint">QR은 이 기기 안에서만 만들어요 — 연락처 정보가 외부로 전송되지 않습니다.</p>' +
+    '<div class="qr-btns">' +
+    '<button class="btn-primary" id="qrSaveVcf" type="button">' + icon('download') + '연락처 파일(.vcf) 저장</button>' +
+    '<button class="btn-ghost" id="qrEdit" type="button">' + icon('edit') + '정보 수정</button>' +
+    '</div>';
+  $('#qrClose').onclick = closeMyQr;
+  $('#qrSaveVcf').onclick = function () {
+    downloadFile(myCardVcfFileName(c), vCardOf(c), 'text/vcard;charset=utf-8');
+    toast('내 명함 연락처 파일(.vcf)을 저장했습니다');
+  };
+  $('#qrEdit').onclick = function () { closeMyQr(); openMyEditor(); };
+}
+
+/* ---- 내 명함 전달 (Web Share API → 파일/텍스트, 미지원 시 공유 시트) ---- */
+function copyPlainText(t) {
+  return new Promise(function (resolve) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () { resolve(true); }, function () { resolve(fallbackCopyPlain(t)); });
+    } else resolve(fallbackCopyPlain(t));
+  });
+}
+function fallbackCopyPlain(t) {
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = document.execCommand('copy');
+    ta.remove();
+    return !!ok;
+  } catch (e) { return false; }
+}
+function openShareSheet() {
+  var c = STATE.myCard; if (!c) return;
+  var panel = $('#sharePanel'); if (!panel) return;
+  var text = myCardSummaryText(c);
+  panel.innerHTML =
+    '<button class="icon-btn qr-close" id="shareClose" type="button" aria-label="닫기">' + icon('close') + '</button>' +
+    '<h2 class="qr-title">내 명함 전달</h2>' +
+    '<p class="qr-sub">이 기기에서는 공유 창을 바로 열 수 없어요. 아래 내용을 복사하거나 연락처 파일로 저장해 전달하세요.</p>' +
+    '<div class="share-text" id="shareText">' + esc(text) + '</div>' +
+    '<div class="qr-btns">' +
+    '<button class="btn-primary" id="shareCopy" type="button">' + icon('copy') + '텍스트 복사</button>' +
+    '<button class="btn-ghost" id="shareVcf" type="button">' + icon('download') + '연락처 파일(.vcf) 저장</button>' +
+    '</div>';
+  $('#shareClose').onclick = closeShareSheet;
+  $('#shareCopy').onclick = function () {
+    copyPlainText(text).then(function (ok) { toast(ok ? '내 명함 정보를 복사했습니다' : '복사하지 못했습니다', !ok); });
+  };
+  $('#shareVcf').onclick = function () {
+    downloadFile(myCardVcfFileName(c), vCardOf(c), 'text/vcard;charset=utf-8');
+    toast('내 명함 연락처 파일(.vcf)을 저장했습니다');
+  };
+  var modal = $('#shareModal'); if (modal) modal.hidden = false;
+}
+function closeShareSheet() {
+  var modal = $('#shareModal'); if (modal) modal.hidden = true;
+}
+function shareMyCard() {
+  var c = STATE.myCard;
+  if (!c) { openMyEditor(); return; }
+  var text = myCardSummaryText(c);
+  var file = null;
+  try { file = new File([vCardOf(c)], myCardVcfFileName(c), { type: 'text/vcard' }); } catch (e) { file = null; }
+  if (navigator.share) {
+    var fail = function (err) { if (err && err.name === 'AbortError') return; openShareSheet(); };
+    if (file && navigator.canShare) {
+      var can = false;
+      try { can = navigator.canShare({ files: [file] }); } catch (e) { can = false; }
+      if (can) {
+        navigator.share({ files: [file], title: '내 명함', text: text }).then(function () { toast('내 명함을 공유했습니다'); }, fail);
+        return;
+      }
+    }
+    navigator.share({ title: '내 명함', text: text }).then(function () { toast('내 명함을 공유했습니다'); }, fail);
+    return;
+  }
+  openShareSheet();
+}
+
+/* =========================================================================
    전체 렌더 · 이벤트 · 부팅
    ========================================================================= */
 function renderAll() {
@@ -1067,6 +1618,36 @@ function bindEvents() {
       if (open) { ev.preventDefault(); openDetail(open.getAttribute('data-open')); }
     });
   }
+
+  /* 내 명함 카드 */
+  var mcBox = $('#myCardBox');
+  if (mcBox) {
+    mcBox.addEventListener('click', function (ev) {
+      var el = ev.target.closest('[data-mc]');
+      if (!el) return;
+      var act = el.getAttribute('data-mc');
+      if (act === 'new' || act === 'edit') openMyEditor();
+      else if (act === 'photo') openPhotoPicker({ context: 'my', side: 'front' });
+      else if (act === 'qr') openMyQr();
+      else if (act === 'share') shareMyCard();
+    });
+    mcBox.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      var el = ev.target.closest('.mc-body[data-mc]');
+      if (!el) return;
+      ev.preventDefault(); openMyEditor();
+    });
+  }
+  /* 명함 사진 촬영 · 업로드 선택 시트 */
+  var pkCam = $('#pickCamera'); if (pkCam) pkCam.addEventListener('click', function () { pickPhotoFrom('camera'); });
+  var pkGal = $('#pickGallery'); if (pkGal) pkGal.addEventListener('click', function () { pickPhotoFrom('gallery'); });
+  var pkClose = $('#pickerClose'); if (pkClose) pkClose.addEventListener('click', closePhotoPicker);
+  var pk = $('#photoPicker');
+  if (pk) pk.addEventListener('click', function (ev) { if (ev.target === pk) closePhotoPicker(); });
+  var fPickCam = $('#filePickCam');
+  if (fPickCam) fPickCam.addEventListener('change', function () { var fs = fPickCam.files; if (fs && fs[0]) onPickedPhotoFile(fs[0]); fPickCam.value = ''; });
+  var fPickGal = $('#filePickGal');
+  if (fPickGal) fPickGal.addEventListener('change', function () { var fs = fPickGal.files; if (fs && fs[0]) onPickedPhotoFile(fs[0]); fPickGal.value = ''; });
 
   /* 스캔 */
   var cam = $('#btnCamera'), gal = $('#btnGallery'), fCam = $('#fileCam'), fGal = $('#fileGal'), fBack = $('#fileBack');
@@ -1150,12 +1731,22 @@ function bindEvents() {
   if (sheet) sheet.addEventListener('click', function (ev) { if (ev.target === sheet) closeDetail(); });
   var editor = $('#editor');
   if (editor) editor.addEventListener('click', function (ev) { if (ev.target === editor) closeEditor(); });
+  var myEditor = $('#myEditor');
+  if (myEditor) myEditor.addEventListener('click', function (ev) { if (ev.target === myEditor) closeMyEditor(); });
+  var qrModal = $('#qrModal');
+  if (qrModal) qrModal.addEventListener('click', function (ev) { if (ev.target === qrModal) closeMyQr(); });
+  var shareModal = $('#shareModal');
+  if (shareModal) shareModal.addEventListener('click', function (ev) { if (ev.target === shareModal) closeShareSheet(); });
   var zc = $('#zoomClose'); if (zc) zc.addEventListener('click', closeZoom);
   var zi = $('#zoomImg'); if (zi) zi.addEventListener('click', function () { zi.classList.toggle('zoomed'); });
   var zm = $('#zoom'); if (zm) zm.addEventListener('click', function (ev) { if (ev.target === zm) closeZoom(); });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
     if (!$('#zoom').hidden) { closeZoom(); return; }
+    if (!$('#photoPicker').hidden) { closePhotoPicker(); return; }
+    if (!$('#qrModal').hidden) { closeMyQr(); return; }
+    if (!$('#shareModal').hidden) { closeShareSheet(); return; }
+    if (!$('#myEditor').hidden) { closeMyEditor(); return; }
     if (!$('#editor').hidden) { closeEditor(); return; }
     if (!$('#sheet').hidden) closeDetail();
   });

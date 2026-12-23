@@ -63,6 +63,7 @@ function defaultState() {
     updatedAt: 0, seq: 1,
     groups: BUILTIN_GROUPS.map(function (g) { return clone(g); }),
     cards: [],
+    myCard: null,
     ui: { sort: 'recent' }
   };
 }
@@ -84,6 +85,22 @@ function sanitizeCard(c) {
     front: str(c.front, 120), back: str(c.back, 120),
     createdAt: Number(c.createdAt) || Date.now(), updatedAt: Number(c.updatedAt) || Date.now()
   };
+}
+/* 내 명함(본인) — 목록 cards 와 별도로 STATE.myCard 한 건만 보관 */
+var MYCARD_ID = 'mycard';
+function sanitizeMyCard(c) {
+  if (!c || typeof c !== 'object') return null;
+  var m = {
+    name: str(c.name, 60), company: str(c.company, 120), dept: str(c.dept, 80), title: str(c.title, 60),
+    mobile: str(c.mobile, 40), tel: str(c.tel, 40), fax: str(c.fax, 40),
+    email: str(c.email, 120), website: str(c.website, 200), address: str(c.address, 240),
+    memo: str(c.memo, 1000),
+    front: str(c.front, 120), back: str(c.back, 120),
+    updatedAt: Number(c.updatedAt) || Date.now()
+  };
+  var hasAny = ['name', 'company', 'dept', 'title', 'mobile', 'tel', 'fax', 'email', 'website', 'address', 'memo', 'front', 'back']
+    .some(function (k) { return !!m[k]; });
+  return hasAny ? m : null;
 }
 function sanitizeState(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -115,6 +132,7 @@ function sanitizeState(raw) {
     }
   });
   s.cards = cards;
+  s.myCard = sanitizeMyCard(raw.myCard);
   if (raw.ui && typeof raw.ui === 'object') {
     s.ui.sort = ['recent', 'name', 'company'].indexOf(raw.ui.sort) >= 0 ? raw.ui.sort : 'recent';
   }
@@ -307,11 +325,52 @@ function vCardOf(c) {
   if (c.metDate) noteParts.push('만난 날짜: ' + c.metDate);
   if (c.metPlace) noteParts.push('만난 장소: ' + c.metPlace);
   if (c.memo) noteParts.push(c.memo);
-  noteParts.push('그룹: ' + groupName(c.groupId));
-  lines.push('NOTE:' + vEsc(noteParts.join('\n')));
+  if (c.groupId) noteParts.push('그룹: ' + groupName(c.groupId));
+  if (noteParts.length) lines.push('NOTE:' + vEsc(noteParts.join('\n')));
   lines.push('REV:' + new Date(c.updatedAt || Date.now()).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'));
   lines.push('END:VCARD');
   return lines.join('\r\n');
+}
+function utf8ByteLen(str) {
+  try { return new TextEncoder().encode(String(str || '')).length; }
+  catch (e) { return unescape(encodeURIComponent(String(str || ''))).length; }
+}
+/* 내 명함 QR용 vCard — 길면 memo·팩스·웹사이트를 빼고, 더 길면 주소도 빼서 스캔 안정성 확보 */
+function myCardQrText() {
+  var c = STATE && STATE.myCard;
+  if (!c) return '';
+  var full = vCardOf(c);
+  if (utf8ByteLen(full) <= 500) return full;
+  var core = {
+    name: c.name, company: c.company, dept: c.dept, title: c.title,
+    mobile: c.mobile, tel: c.tel, email: c.email, address: c.address, updatedAt: c.updatedAt
+  };
+  var compact = vCardOf(core);
+  if (utf8ByteLen(compact) <= 700) return compact;
+  core.address = '';
+  return vCardOf(core);
+}
+function myCardSummaryText(c) {
+  c = c || (STATE && STATE.myCard);
+  if (!c) return '';
+  var out = [];
+  var who = [c.name, c.title].filter(Boolean).join(' ');
+  if (who) out.push(who);
+  var org = [c.dept, c.company].filter(Boolean).join(' · ');
+  if (org) out.push(org);
+  if (c.mobile) out.push('휴대폰: ' + c.mobile);
+  if (c.tel) out.push('유선전화: ' + c.tel);
+  if (c.fax) out.push('팩스: ' + c.fax);
+  if (c.email) out.push('이메일: ' + c.email);
+  if (c.website) out.push('웹사이트: ' + c.website);
+  if (c.address) out.push('주소: ' + c.address);
+  if (c.memo) out.push('메모: ' + c.memo);
+  return out.join('\n');
+}
+function myCardVcfFileName(c) {
+  c = c || (STATE && STATE.myCard) || {};
+  var base = ('내명함_' + (c.name || '연락처')).replace(/[\\/:*?"<>|]/g, '_').trim();
+  return base + '.vcf';
 }
 function allVCard(list) {
   var arr = list && list.length ? list : STATE.cards;
@@ -485,7 +544,7 @@ function statePayload() {
   return {
     schema: 'business-cards/state', version: 1, app: 'business-cards',
     updatedAt: STATE.updatedAt || Date.now(), savedAt: nowIso(), seq: STATE.seq || 1,
-    groups: STATE.groups, cards: STATE.cards, ui: STATE.ui
+    groups: STATE.groups, cards: STATE.cards, myCard: STATE.myCard || null, ui: STATE.ui
   };
 }
 

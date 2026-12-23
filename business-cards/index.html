@@ -144,8 +144,8 @@ svg{display:block}
 .bc-thumb .avatar{font-size:19px;font-weight:800;color:#fff;width:100%;height:100%;display:flex;align-items:center;justify-content:center;letter-spacing:-.02em}
 .bc-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;cursor:pointer}
 .bc-name-row{display:flex;align-items:baseline;gap:6px;min-width:0}
-.bc-name{font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bc-title{font-size:12px;font-weight:600;color:var(--blue-d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-name{flex:0 0 auto;max-width:100%;font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-title{flex:1 1 auto;min-width:0;font-size:12px;font-weight:600;color:var(--blue-d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bc-company{font-size:12.5px;font-weight:600;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bc-meta{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bc-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
@@ -350,6 +350,102 @@ svg{display:block}
 .detail-manage{display:flex;gap:8px;padding:14px 12px 4px;align-items:center}
 .detail-manage select{flex:1 1 auto;height:42px;border-radius:11px;border:1.5px solid var(--line);background:var(--panel);padding:0 9px;font-size:13px;font-weight:600;outline:none}
 
+/* 상세 사진 자리: 빈 사진 탭해서 올리기 / 사진 변경 / 인식 중 */
+.photo-drop{position:relative;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;text-align:center}
+.photo-add-pill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.95);color:#0f172a;font-size:12px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.photo-add-pill .ic-sm{width:14px;height:14px}
+.photo-drop:active .photo-add-pill{transform:translateX(-50%) scale(.96)}
+.photo-change{position:absolute;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.94);color:#0f172a;font-size:11px;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,.28)}
+.photo-change .ic-sm{width:13px;height:13px}
+.photo-change:active{transform:scale(.95)}
+.photo-loading{width:100%;height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:linear-gradient(145deg,#16336f,#0b2350);color:#fff}
+.photo-loading .spinner{width:24px;height:24px;border-color:rgba(255,255,255,.3);border-top-color:#fff}
+.photo-loading-txt{font-size:12.5px;font-weight:700}
+
+/* 편집 시트 안내 배너 (사진 OCR로 최신 정보 채움) */
+.ed-notice{display:flex;align-items:flex-start;gap:6px;margin:10px 14px 0;padding:9px 11px;border-radius:11px;background:var(--green-soft);border:1px solid #cdeee0;color:#0a7a55;font-size:12px;font-weight:700;line-height:1.5}
+.ed-notice.warn{background:var(--amber-soft);border-color:#f5e2c0;color:#8a4b08}
+.ed-notice .ic-sm{flex:0 0 auto;margin-top:2px}
+
+/* 명함 사진 촬영·업로드 선택 시트 */
+.picker-panel{width:100%;max-width:680px;background:var(--panel);border-radius:24px 24px 0 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow-lg);animation:up .2s cubic-bezier(.2,.8,.25,1)}
+.picker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.picker-head h3{margin:0;font-size:16px;font-weight:800;color:var(--navy);letter-spacing:-.02em}
+.picker-opt{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:15px;border:1px solid var(--line);background:var(--panel);text-align:left;margin-top:8px}
+.picker-opt:active{transform:scale(.99);background:var(--panel2)}
+.picker-ic{flex:0 0 auto;width:46px;height:46px;border-radius:13px;background:#111827;color:#fff;display:flex;align-items:center;justify-content:center}
+.picker-ic.gal{background:var(--blue-soft);color:var(--blue-d)}
+.picker-ic .ic{width:23px;height:23px}
+.picker-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.picker-txt b{font-size:14.5px;font-weight:800;color:var(--text);letter-spacing:-.01em}
+.picker-txt small{font-size:11.5px;font-weight:600;color:var(--muted)}
+@media (min-width:720px){ .picker-panel{max-width:420px;border-radius:24px} }
+
+/* 상세 상단 큰 원형 버튼 (전화·문자·메일) */
+.detail-quick-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 6px}
+.qa{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:52px;padding:0;background:none;border:0;text-decoration:none;color:var(--muted);cursor:pointer;font-family:inherit}
+.qa-circle{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#111827;color:#fff;box-shadow:0 8px 18px rgba(15,23,42,.2);transition:transform .12s,background .12s}
+.qa-circle .qa-ic{width:24px;height:24px}
+.qa-label{font-size:11.5px;font-weight:700;color:#64748b;line-height:1.2;letter-spacing:-.01em}
+.qa:active .qa-circle{transform:scale(.94)}
+.qa.is-off{cursor:default}
+.qa.is-off .qa-circle{background:#e8edf5;color:#9aa7b8;box-shadow:none}
+.qa.is-off .qa-label{color:#a3aebe}
+.qa.is-hint{cursor:pointer}
+.qa.is-hint:active .qa-circle{transform:scale(.94)}
+
+/* 내 명함(본인) 카드 */
+.my-card{margin:0 0 12px;padding:13px 14px 12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.mc-head{display:flex;align-items:center;justify-content:space-between;min-height:26px;margin-bottom:6px}
+.mc-kicker{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:-.01em}
+.mc-kicker .ic-sm{width:14px;height:14px;color:var(--blue-d)}
+.mc-edit{height:26px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:11.5px;font-weight:700;color:var(--navy2)}
+.mc-edit:active{transform:scale(.96)}
+.mc-body{display:flex;align-items:center;gap:12px;cursor:pointer;border-radius:12px}
+.mc-info{flex:1 1 auto;min-width:0}
+.mc-name-row{display:flex;align-items:center;gap:6px;min-width:0}
+.mc-name{font-size:21px;font-weight:800;letter-spacing:-.03em;color:var(--text);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-me{flex:0 0 auto;font-size:11px;font-weight:800;line-height:1;padding:4px 7px 3px;border:1.5px solid #111827;border-radius:6px;color:#111827;letter-spacing:-.02em}
+.mc-role{font-size:14.5px;font-weight:700;color:#334155;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-co{font-size:13.5px;font-weight:600;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-thumb{flex:0 0 auto;width:108px;height:68px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(145deg,#f1f5fb,#e4ecf8);display:flex;align-items:center;justify-content:center;color:#9fb0c7}
+.mc-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.mc-thumb .ic{width:26px;height:26px}
+.mc-thumb.is-empty{flex-direction:column;gap:3px;cursor:pointer;border-style:dashed;border-color:#b9c7dc;background:linear-gradient(145deg,#eef3fb,#dfe8f5);color:#5b7bb0}
+.mc-thumb.is-empty .ic{width:18px;height:18px}
+.mc-thumb.is-empty span{font-size:10.5px;font-weight:800;letter-spacing:-.01em}
+.mc-thumb.is-empty:active{transform:scale(.97)}
+.mc-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.mc-actions.single{grid-template-columns:1fr}
+.mc-btn{display:flex;align-items:center;justify-content:center;gap:7px;height:48px;border-radius:13px;font-size:15px;font-weight:800;letter-spacing:-.02em;text-decoration:none}
+.mc-btn .ic{width:20px;height:20px}
+.mc-btn.black{background:#111827;color:#fff;box-shadow:0 8px 18px rgba(15,23,42,.18)}
+.mc-btn.line{background:#fff;border:1.5px solid #cbd5e1;color:#0f172a}
+.mc-btn:active{transform:scale(.98)}
+.mc-empty{display:flex;align-items:center;gap:12px}
+.mc-empty-ic{width:52px;height:52px;border-radius:14px;background:var(--blue-soft);color:var(--blue-d);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.mc-empty-ic .ic{width:26px;height:26px}
+.mc-empty-txt b{display:block;font-size:14.5px;font-weight:800;color:var(--navy)}
+.mc-empty-txt p{margin:3px 0 0;font-size:12px;color:var(--muted);line-height:1.45}
+
+/* QR 교환 · 내 명함 전달 모달 */
+.qr-backdrop{align-items:center;justify-content:center;padding:18px}
+.qr-panel{position:relative;width:100%;max-width:360px;max-height:94dvh;overflow-y:auto;background:#fff;border-radius:24px;box-shadow:var(--shadow-lg);padding:20px 18px 16px;text-align:center;animation:up .22s cubic-bezier(.2,.8,.25,1)}
+.qr-close{position:absolute;right:10px;top:10px}
+.qr-title{margin:0;font-size:17px;font-weight:800;color:var(--navy);letter-spacing:-.02em}
+.qr-sub{margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
+.qr-who{margin:12px 0 10px}
+.qr-who .nm{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--text)}
+.qr-who .ln{font-size:12.5px;font-weight:600;color:var(--muted);margin-top:2px}
+.qr-box{width:100%;max-width:256px;margin:0 auto;padding:6px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.qr-box svg{width:100%;height:auto;display:block}
+.qr-fail{margin:0;padding:30px 10px;font-size:12.5px;color:var(--muted)}
+.qr-hint{margin:9px 0 12px;font-size:11.5px;color:var(--muted);line-height:1.5}
+.qr-btns{display:flex;flex-direction:column;gap:8px}
+.qr-btns .btn-primary{height:46px;font-size:14px}
+.qr-btns .btn-ghost{height:44px;font-size:13.5px}
+.share-text{margin:12px 0;padding:12px 13px;background:var(--panel2);border:1px solid var(--line);border-radius:13px;text-align:left;font-size:13px;font-weight:600;color:var(--text);line-height:1.6;white-space:pre-wrap;word-break:break-word}
+
 /* 편집 폼 */
 .ed-photos{display:flex;gap:8px;padding:12px 14px 0}
 .ed-photo{position:relative;flex:1 1 0;min-width:0;border-radius:13px;overflow:hidden;background:#e9eef7;border:1px solid var(--line);aspect-ratio:16/9.6;display:flex;align-items:center;justify-content:center}
@@ -435,6 +531,7 @@ svg{display:block}
   <main>
     <!-- ================= 명함첩 ================= -->
     <section class="view" id="view-cards">
+      <div id="myCardBox"></div>
       <div class="search-box">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="q" type="search" placeholder="이름·회사·전화·초성(ㅇㄱㅈ) 검색" autocomplete="off" enterkeyhint="search">
@@ -634,6 +731,39 @@ svg{display:block}
   <div class="sheet-panel" id="editorPanel" role="dialog" aria-modal="true" aria-label="명함 편집"></div>
 </div>
 
+<!-- 내 명함 등록/수정 시트 -->
+<div class="sheet-backdrop" id="myEditor" hidden>
+  <div class="sheet-panel" id="myEditorPanel" role="dialog" aria-modal="true" aria-label="내 명함 등록·수정"></div>
+</div>
+
+<!-- 내 명함 QR 교환 모달 -->
+<div class="sheet-backdrop qr-backdrop" id="qrModal" hidden>
+  <div class="qr-panel" id="qrPanel" role="dialog" aria-modal="true" aria-label="내 명함 QR"></div>
+</div>
+
+<!-- 내 명함 전달(공유) 시트 -->
+<div class="sheet-backdrop qr-backdrop" id="shareModal" hidden>
+  <div class="qr-panel" id="sharePanel" role="dialog" aria-modal="true" aria-label="내 명함 전달"></div>
+</div>
+
+<!-- 명함 사진 촬영 · 업로드 선택 시트 -->
+<div class="sheet-backdrop" id="photoPicker" hidden>
+  <div class="picker-panel" id="pickerPanel" role="dialog" aria-modal="true" aria-label="명함 사진 올리기">
+    <div class="picker-head">
+      <h3>명함 사진 올리기</h3>
+      <button class="icon-btn" id="pickerClose" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <button class="picker-opt" id="pickCamera" type="button">
+      <span class="picker-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.6h2.6l1.3-2.2h8.2l1.3 2.2H20a1.6 1.6 0 0 1 1.6 1.6v7.6A1.6 1.6 0 0 1 20 19.4H4a1.6 1.6 0 0 1-1.6-1.6v-7.6A1.6 1.6 0 0 1 4 8.6Z"/><circle cx="12" cy="13.4" r="3.4"/></svg></span>
+      <span class="picker-txt"><b>카메라로 촬영</b><small>지금 명함을 찍어서 올려요</small></span>
+    </button>
+    <button class="picker-opt" id="pickGallery" type="button">
+      <span class="picker-ic gal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.4" width="18" height="15.2" rx="2.4"/><circle cx="8.4" cy="9.6" r="1.6"/><path d="m3.6 17 5-4.6 3.6 3.2 3-2.6 5.2 4.4"/></svg></span>
+      <span class="picker-txt"><b>사진첩에서 선택</b><small>앨범에 저장된 명함 사진을 골라요</small></span>
+    </button>
+  </div>
+</div>
+
 <!-- 이미지 확대 -->
 <div class="zoom" id="zoom" hidden>
   <button class="z-close" id="zoomClose" type="button" aria-label="닫기"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -647,9 +777,12 @@ svg{display:block}
 <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="fileGal" accept="image/*" multiple hidden>
 <input type="file" id="fileBack" accept="image/*" hidden>
+<input type="file" id="filePickCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="filePickGal" accept="image/*" hidden>
 
-<script src="./js/core.js"></script>
-<script src="./js/ocr.js"></script>
-<script src="./js/ui.js"></script>
+<script src="./js/core.js?v=2"></script>
+<script src="./js/ocr.js?v=2"></script>
+<script src="./vendor/qrcode.js?v=2"></script>
+<script src="./js/ui.js?v=2"></script>
 </body>
 </html>
