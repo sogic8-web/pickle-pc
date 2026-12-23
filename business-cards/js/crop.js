@@ -1,10 +1,17 @@
 /* =========================================================================
-   명함첩 · crop.js (v7)
+   명함첩 · crop.js (v8)
    명함 사진 → 명함 영역(4꼭짓점) 자동 감지 → 원근 보정(호모그래피) → 9:5 JPEG
    외부 라이브러리(OpenCV.js 등) 없이 순수 Canvas + JavaScript 로만 동작한다.
-   · detectCardQuad(src) : 배경(책상) 대비 밝기·채도 차이로 종이 명함 후보를 찾고
-     가장 큰 연결 요소의 볼록 껍질에서 4꼭짓점을 추정 + 경계선 직선 피팅으로 보정.
-     비정상(면적 너무 작음/큼, 비볼록 등)이면 중앙 9:5 기본 박스로 폴백.
+   · detectCardQuad(src) : v8 — 밝기 단독이 아니라 '종이 색(색차·채도·R-B) + 질감(고주파)'으로
+     종이 영역을 분리한다. 나무 책상 위 조명 반사광(glare)은 밝아도 색감(따뜻함/R-B)과
+     나뭇결·스크래치 질감이 종이와 달라 마스크에서 배제된다.
+     · paperRef  : 밝고 매끈한(질감 낮은) 픽셀들의 R-B 히스토그램 최빈값으로 종이 기준색 추정
+     · 종이 점수 : 기준색과의 색차(|R-B - pRB|, |채도 - pS|) + 질감(tex) 배제 + 책상 대비 밝기
+     · 사각형 제약(v8): 내각 70°~110°(직사각형일 때; 원근 수렴 k가 클수록 소폭 완화),
+       마주보는 변 길이비 ≥ 0.72, 가로세로 1.35~2.35(명함 9:5=1.8 근방)
+     · 찌그러진 껍질(반사광이 합쳐진 사각형)은 자동 기각 → 경계선 허프 + 색 에지(Sobel)
+       허프 직선으로 다시 찾고, 내부가 종이색인지까지 점수로 검증한다.
+     · 실패 시 중앙 9:5 기본 박스 폴백.
    · warpCardQuad(src, quad) : 3×3 투영 변환(DLT 8원 연립방정식) 역매핑 +
      쌍선형 보간으로 반듯한 9:5(1080×600 또는 세로 600×1080) JPEG 를 만든다.
    ========================================================================= */
@@ -13,11 +20,19 @@
 var CropCard = (function () {
   'use strict';
 
-  var DETECT_MAX = 300;   /* 자동 감지용 축소 이미지 긴 변(px) */
+  var DETECT_MAX = 320;   /* 자동 감지용 축소 이미지 긴 변(px) — v8: 300→320 (꼭짓점 정밀도↑) */
   var WARP_MAX = 1600;    /* 원근 보정용 원본 작업 해상도 상한 */
   var OUT_LONG = 1080;    /* 결과 명함 긴 변(px) — 최대 1200 */
   var RATIO = 9 / 5;      /* 명함 규격 90×50mm = 9:5 */
   var JPEG_Q = 0.88;
+
+  /* 종이 색·질감 분리 파라미터 (0~255 스케일) */
+  var PAPER_MIN_CAND = 0.02;   /* 종이 기준색 추정에 필요한 '밝고 매끈한' 후보 비율 */
+  var PAPER_TEX_SMOOTH = 14;   /* 매끈(질감 낮음) 판정 임계 — 종이 내부는 대개 0~6 */
+  var PAPER_DRB = 11;          /* 기준색과의 R-B 색차 허용 */
+  var PAPER_DSAT = 22;         /* 기준색과의 채도차 허용 */
+  var PAPER_TEX_REJECT = 16;   /* 질감 높은 픽셀 배제 임계 (색차가 아주 작을 때만 예외) */
+  var PAPER_BRIGHT_PAD = 16;   /* 책상(테두리)보다 최소 이만큼 밝아야 종이 */
 
   /* ------------------------------ 기본 도우미 ------------------------------ */
   function isEl(x) {
@@ -141,6 +156,24 @@ var CropCard = (function () {
     return Math.acos(cos) * 180 / Math.PI;
   }
 
+  /* 사각형 계측: 변 길이·내각·마주보는 변 비·가로세로 비·원근 수렴도 k */
+  function quadMetrics(q) {
+    var s = [dist(q[0], q[1]), dist(q[1], q[2]), dist(q[2], q[3]), dist(q[3], q[0])];
+    var angles = [angleAt(q[0], q[1], q[3]), angleAt(q[1], q[2], q[0]), angleAt(q[2], q[3], q[1]), angleAt(q[3], q[0], q[2])];
+    var r1 = Math.min(s[0], s[2]) / Math.max(s[0], s[2]);
+    var r2 = Math.min(s[1], s[3]) / Math.max(s[1], s[3]);
+    var avgW = (s[0] + s[2]) / 2, avgH = (s[1] + s[3]) / 2;
+    var aspect = Math.max(avgW, avgH) / Math.min(avgW, avgH);
+    var k = Math.max(1 / r1, 1 / r2);
+    return { sides: s, angles: angles, r1: r1, r2: r2, aspect: aspect, k: k, avgW: avgW, avgH: avgH };
+  }
+
+  /* v8 사각형 제약 — 반사광이 합쳐진 찌그러진 껍질·삼각형은 자동 기각
+     · 볼록·시계 방향, 면적 3.5%~92%
+     · 마주보는 변 길이비 min/max ≥ 0.72 (두 쌍 모두)
+     · 가로세로 비 1.35 ~ 2.35 (명함 9:5 = 1.8 근방, 세로형은 역수라 같은 식)
+     · 내각 70°~110° (직사각형 k=1). 기울여 찍은 원근 왜곡(마주보는 변 길이비 k)이 클수록
+       허용각을 k에 비례해 조금씩 넓힌다(최대 ±34°) — 실제 사다리꼴 명함은 통과 */
   function validQuad(q, W, H) {
     if (!q || q.length !== 4) return false;
     var i, sign = 0;
@@ -153,15 +186,15 @@ var CropCard = (function () {
     var area = Math.abs(shoelace(q));
     var frac = area / (W * H);
     if (frac < 0.035 || frac > 0.92) return false;
-    var sides = [dist(q[0], q[1]), dist(q[1], q[2]), dist(q[2], q[3]), dist(q[3], q[0])];
-    var mn = Math.min.apply(null, sides), mx = Math.max.apply(null, sides);
+    var m = quadMetrics(q);
+    var mn = Math.min(m.sides[0], m.sides[1], m.sides[2], m.sides[3]);
+    var mx = Math.max(m.sides[0], m.sides[1], m.sides[2], m.sides[3]);
     if (mn < Math.min(W, H) * 0.04 || mx / mn > 3.6) return false;
-    var avgW = (sides[0] + sides[2]) / 2, avgH = (sides[1] + sides[3]) / 2;
-    var ar = Math.max(avgW, avgH) / Math.min(avgW, avgH);
-    if (ar < 1.08 || ar > 2.9) return false;
+    if (m.r1 < 0.72 || m.r2 < 0.72) return false;
+    if (m.aspect < 1.35 || m.aspect > 2.35) return false;
+    var slack = 20 + 14 * Math.max(0, Math.min(1, m.k - 1));   /* 직사각형 20° → 원근 시 최대 34° */
     for (i = 0; i < 4; i++) {
-      var ang = angleAt(q[i], q[(i + 1) % 4], q[(i + 3) % 4]);
-      if (ang < 38 || ang > 142) return false;
+      if (Math.abs(m.angles[i] - 90) > slack) return false;
     }
     return true;
   }
@@ -253,8 +286,124 @@ var CropCard = (function () {
     return (a.length % 2) ? a[m] : (a[m - 1] + a[m]) / 2;
   }
 
+  /* ------------------------------ v8 색·질감 특징 ------------------------------ */
+  /* lum: 밝기 · sat: 채도(max-min) · rb: R-B(따뜻함) · tex: 고주파 질감(좌우+상하 밝기차) */
+  function buildFeatures(data, W, H) {
+    var N = W * H;
+    var lum = new Float32Array(N), sat = new Float32Array(N), rb = new Float32Array(N), tex = new Float32Array(N);
+    var i, x, y;
+    for (i = 0; i < N; i++) {
+      var o = i * 4, r = data[o], g = data[o + 1], b = data[o + 2];
+      lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      var mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      var mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      sat[i] = mx - mn; rb[i] = r - b;
+    }
+    for (y = 0; y < H; y++) {
+      for (x = 0; x < W; x++) {
+        i = y * W + x;
+        var xl = x > 0 ? i - 1 : i, xr = x < W - 1 ? i + 1 : i;
+        var yu = y > 0 ? i - W : i, yd = y < H - 1 ? i + W : i;
+        tex[i] = Math.abs(lum[xr] - lum[xl]) + Math.abs(lum[yd] - lum[yu]);
+      }
+    }
+    return { lum: lum, sat: sat, rb: rb, tex: tex };
+  }
+
+  /* 테두리 띠의 '중앙값' RGB — 반사광 한쪽에 치우쳐도 책상(배경)색을 안정적으로 추정 */
+  function borderColor(data, W, H) {
+    var band = Math.max(2, Math.round(Math.min(W, H) * 0.025));
+    var rr = [], gg = [], bb = [], x, y, o;
+    for (y = 0; y < H; y++) {
+      var edgeRow = (y < band || y >= H - band);
+      for (x = 0; x < W; x++) {
+        if (!edgeRow && x >= band && x < W - band) continue;
+        o = (y * W + x) * 4;
+        rr.push(data[o]); gg.push(data[o + 1]); bb.push(data[o + 2]);
+      }
+    }
+    var r = median(rr), g = median(gg), b = median(bb);
+    return {
+      r: r, g: g, b: b,
+      lum: 0.299 * r + 0.587 * g + 0.114 * b,
+      sat: Math.max(r, g, b) - Math.min(r, g, b),
+      rb: r - b
+    };
+  }
+
+  /* 종이 기준색 추정 — '배경보다 밝고 질감이 낮은(매끈한)' 픽셀들의 R-B 히스토그램 최빈값.
+     조명 반사광(질감 높음·따뜻함)과 글자·그림자는 후보에서 빠지므로 종이 자체 색이 잡힌다.
+     allowed: 사진 영역만 고려할 때 쓰는 0/1 배열(없으면 전체). 후보가 너무 적으면 null. */
+  function estimatePaperRef(data, feats, W, H, bgLum, allowed) {
+    var N = W * H, lum = feats.lum, sat = feats.sat, rb = feats.rb, tex = feats.tex;
+    var cand = new Uint8Array(N), candN = 0, i;
+    for (i = 0; i < N; i++) {
+      if (allowed && !allowed[i]) continue;
+      if (lum[i] <= bgLum + 20) continue;
+      if (tex[i] >= PAPER_TEX_SMOOTH) continue;
+      cand[i] = 1; candN++;
+    }
+    if (candN < N * PAPER_MIN_CAND) return null;
+    /* R-B 히스토그램(폭 4) → 이웃 가중 최빈 구간 */
+    var BINS = 128, hist = new Int32Array(BINS), b;
+    for (i = 0; i < N; i++) {
+      if (!cand[i]) continue;
+      b = Math.floor((rb[i] + 256) / 4);
+      if (b < 0) b = 0; else if (b >= BINS) b = BINS - 1;
+      hist[b]++;
+    }
+    var bestK = 0, bestV = -1;
+    for (var k = 0; k < BINS; k++) {
+      var v = hist[k] * 2 + (k > 0 ? hist[k - 1] : 0) + (k < BINS - 1 ? hist[k + 1] : 0);
+      if (v > bestV) { bestV = v; bestK = k; }
+    }
+    var center = bestK * 4 - 256 + 2;
+    var rr = [], gg = [], bb = [], selN = 0;
+    for (i = 0; i < N; i++) {
+      if (!cand[i]) continue;
+      if (Math.abs(rb[i] - center) > 6) continue;
+      var o = i * 4;
+      rr.push(data[o]); gg.push(data[o + 1]); bb.push(data[o + 2]); selN++;
+    }
+    if (selN < candN * 0.08 || selN < 24) {
+      rr = []; gg = []; bb = [];
+      for (i = 0; i < N; i++) {
+        if (!cand[i]) continue;
+        var o2 = i * 4;
+        rr.push(data[o2]); gg.push(data[o2 + 1]); bb.push(data[o2 + 2]);
+      }
+    }
+    var r = median(rr), g = median(gg), bl = median(bb);
+    var pLum = 0.299 * r + 0.587 * g + 0.114 * bl;
+    if (pLum - bgLum < 16) return null;
+    return {
+      r: r, g: g, b: bl, lum: pLum,
+      sat: Math.max(r, g, bl) - Math.min(r, g, bl),
+      rb: r - bl
+    };
+  }
+
+  /* 종이 마스크 — 기준색과의 색차(R-B·채도) + 책상 대비 밝기 + 질감 배제.
+     반사광은 색이 종이와 다르거나(따뜻함/R-B·채도) 질감이 높아 배제된다.
+     완전히 하얗게 포화돼 색차가 거의 없는 픽셀(dRB≤4)만 질감 예외. */
+  function buildPaperMask(feats, W, H, bgLum, pref, allowed) {
+    var N = W * H, lum = feats.lum, sat = feats.sat, rb = feats.rb, tex = feats.tex;
+    var mask = new Uint8Array(N), i;
+    for (i = 0; i < N; i++) {
+      if (allowed && !allowed[i]) continue;
+      if (lum[i] <= bgLum + PAPER_BRIGHT_PAD) continue;
+      if (lum[i] < pref.lum - 70) continue;
+      var drb = Math.abs(rb[i] - pref.rb);
+      if (drb > PAPER_DRB) continue;
+      if (Math.abs(sat[i] - pref.sat) > PAPER_DSAT) continue;
+      if (tex[i] > PAPER_TEX_REJECT && drb > 4) continue;
+      mask[i] = 1;
+    }
+    return mask;
+  }
+
   /* ------------------------------ 경계선 피트 점수 · 허프 직선 검색 ------------------------------ */
-  /* 바깥 경계점 중 사각형 네 변에 가까운 점의 비율 — 꼭치점이 명함인지(배경·그림자·반사광이 섞였는지) 판단 */
+  /* 경계점이 사각형 네 변에 가까운 비율 — 꼭짓점이 명함인지(배경·그림자·반사광이 섞였는지) 판단 */
   function quadCoverage(quad, bpts, tol) {
     if (!bpts || !bpts.length) return 0;
     var hit = 0, i, s;
@@ -267,6 +416,29 @@ var CropCard = (function () {
       if (best <= tol) hit++;
     }
     return hit / bpts.length;
+  }
+  /* 사각형 내부(u,v 0.14~0.86 격자)가 종이색인 비율 — 반사광·나뭇결이 섞인 후보를 거른다 */
+  function interiorPaperFrac(q, feats, pref, bgLum) {
+    var lum = feats.lum, rb = feats.rb, sat = feats.sat, W = feats.W, hit = 0, tot = 0;
+    var K = 6, u, v;
+    for (v = 0; v < K; v++) {
+      var tv = 0.14 + (0.72 * v) / (K - 1);
+      for (u = 0; u < K; u++) {
+        var tu = 0.14 + (0.72 * u) / (K - 1);
+        var top = { x: q[0].x + (q[1].x - q[0].x) * tu, y: q[0].y + (q[1].y - q[0].y) * tu };
+        var bot = { x: q[3].x + (q[2].x - q[3].x) * tu, y: q[3].y + (q[2].y - q[3].y) * tu };
+        var px = top.x + (bot.x - top.x) * tv, py = top.y + (bot.y - top.y) * tv;
+        var xi = Math.max(0, Math.min(feats.W - 1, px | 0)), yi = Math.max(0, Math.min(feats.H - 1, py | 0));
+        var idx = yi * W + xi, i4 = idx * 4;
+        tot++;
+        var r = feats.data[i4], g = feats.data[i4 + 1], b = feats.data[i4 + 2];
+        if (feats.lum[idx] <= bgLum + PAPER_BRIGHT_PAD) continue;
+        if (Math.abs(rb[idx] - pref.rb) > PAPER_DRB + 4) continue;
+        if (Math.abs(sat[idx] - pref.sat) > PAPER_DSAT + 6) continue;
+        hit++;
+      }
+    }
+    return tot ? hit / tot : 0;
   }
   function lineFromThetaRho(thetaDeg, rho) {
     var th = thetaDeg * Math.PI / 180;
@@ -281,23 +453,28 @@ var CropCard = (function () {
     var y = (l2.a * l1.c - l1.a * l2.c) / det;
     return { x: x, y: y };
   }
-  /* 경계선 허프 변환으로 뚜렷한 직선 후보를 찾고, 그 중 4개로 가장 잘 맞는 사각형을 고른다.
-     (반사광·그림자·UI 배지 등으로 마스크에 돌출부가 생겨 볼록 껍질이 틀어졌을 때의 보강 경로) */
-  function houghQuad(bpts, compArea, W, H) {
-    if (!bpts || bpts.length < 60) return null;
+  /* 직선 후보(허프)로 가장 잘 맞는 사각형 4개를 고른다.
+     bpts: 점 구름(경계점 또는 색 에지점), compArea: 마스크 구성요소 면적.
+     opt.checkPaper=true 이면 내부가 종이색인 비율까지 점수에 반영한다. */
+  function houghQuad(bpts, compArea, W, H, opt) {
+    opt = opt || {};
+    if (!bpts || bpts.length < 40) return null;
     var thetaN = 180, diag = Math.sqrt(W * W + H * H);
     var rhoMax = Math.ceil(diag), nRho = rhoMax * 2 + 1;
     var acc = new Int32Array(thetaN * nRho);
     var cosT = new Float32Array(thetaN), sinT = new Float32Array(thetaN), t, i;
     for (t = 0; t < thetaN; t++) { var th = t * Math.PI / 180; cosT[t] = Math.cos(th); sinT[t] = Math.sin(th); }
-    for (i = 0; i < bpts.length; i++) {
+    var stride = bpts.length > 5000 ? Math.ceil(bpts.length / 5000) : 1;
+    for (i = 0; i < bpts.length; i += stride) {
       var p = bpts[i];
       for (t = 0; t < thetaN; t++) {
         var ri = Math.round(p.x * cosT[t] + p.y * sinT[t]) + rhoMax;
         if (ri >= 0 && ri < nRho) acc[t * nRho + ri]++;
       }
     }
-    var minVotes = Math.max(12, Math.round(Math.min(W, H) * 0.055));
+    var votes = Math.ceil(bpts.length / stride);
+    var minVotes = Math.max(10, Math.round(Math.min(W, H) * 0.055 * Math.min(1, votes / Math.max(1, bpts.length))));
+    if (opt.edgeMode) minVotes = Math.max(9, Math.round(Math.min(W, H) * 0.045));
     var peaks = [];
     for (t = 0; t < thetaN; t++) {
       var base = t * nRho;
@@ -308,13 +485,14 @@ var CropCard = (function () {
     }
     if (peaks.length < 4) return null;
     peaks.sort(function (a, b) { return b.v - a.v; });
+    var maxLines = opt.edgeMode ? 18 : 16;
     var lines = [];
-    for (i = 0; i < peaks.length && lines.length < 16; i++) {
+    for (i = 0; i < peaks.length && lines.length < maxLines; i++) {
       var L = lineFromThetaRho(peaks[i].theta, peaks[i].rho);
       var dup = false;
       for (var k = 0; k < lines.length; k++) {
         var M = lines[k];
-        if ((L.a * M.a + L.b * M.b) > 0.97 && Math.abs(L.c - M.c) < 6) { dup = true; break; }
+        if ((L.a * M.a + L.b * M.b) > 0.975 && Math.abs(L.c - M.c) < 5) { dup = true; break; }
       }
       if (!dup) lines.push(L);
     }
@@ -323,6 +501,7 @@ var CropCard = (function () {
     var tol = Math.max(2.2, diag * 0.009);
     var best = null, bestScore = -1;
     var pairings = [[0, 1, 2, 3], [0, 2, 1, 3], [0, 3, 1, 2]];
+    var areaLo = compArea * (opt.edgeMode ? 0.45 : 0.55), areaHi = compArea * (opt.edgeMode ? 1.65 : 1.50);
     for (i = 0; i < n; i++) for (var j = i + 1; j < n; j++) for (var k2 = j + 1; k2 < n; k2++) for (var l = k2 + 1; l < n; l++) {
       var set = [lines[i], lines[j], lines[k2], lines[l]];
       for (var pi = 0; pi < 3; pi++) {
@@ -334,18 +513,153 @@ var CropCard = (function () {
         if (!q) continue;
         if (!validQuad(q, W, H)) continue;
         var area = Math.abs(shoelace(q));
-        if (area < compArea * 0.55 || area > compArea * 1.12) continue;
+        if (area < areaLo || area > areaHi) continue;
         var oob = false;
         for (var c = 0; c < 4; c++) {
           if (q[c].x < -W * 0.02 || q[c].x > W * 1.02 || q[c].y < -H * 0.02 || q[c].y > H * 1.02) { oob = true; break; }
         }
         if (oob) continue;
         var cov = quadCoverage(q, bpts, tol);
-        var sc = cov - 0.25 * Math.abs(Math.log(area / compArea));
+        if (opt.edgeMode) cov = sideSupport(q, bpts, tol);
+        var sc = cov - 0.22 * Math.abs(Math.log(area / compArea));
+        if (opt.edgeMode && opt.scorePaper) sc += 0.55 * opt.scorePaper(q);
+        if (!opt.edgeMode) {
+          /* 내각·변 비가 70~110°/0.72 에 더 가까울수록 약하게 가점 */
+          var m = quadMetrics(q), pen = 0;
+          for (c = 0; c < 4; c++) pen += Math.max(0, Math.abs(m.angles[c] - 90) - 20) / 150;
+          sc -= pen;
+        }
         if (sc > bestScore) { bestScore = sc; best = q; }
       }
     }
     return best;
+  }
+
+  /* 사각형 네 변을 따라 샘플점을 찍어 근처(±tol)에 에지점이 있는 비율 — 에지 허프 후보 점수 */
+  function sideSupport(q, epts, tol) {
+    if (!epts || !epts.length) return 0;
+    var tol2 = tol * tol, hit = 0, tot = 0, s, i, j;
+    var SAMP = 20;
+    for (s = 0; s < 4; s++) {
+      var a = q[s], b = q[(s + 1) % 4];
+      for (var k = 1; k < SAMP; k++) {
+        var t = k / SAMP;
+        var x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+        tot++;
+        for (j = 0; j < epts.length; j++) {
+          var dx = epts[j].x - x, dy = epts[j].y - y;
+          if (dx * dx + dy * dy <= tol2) { hit++; break; }
+        }
+      }
+    }
+    return tot ? hit / tot : 0;
+  }
+
+  /* 색 에지 강도 지도(Sobel 유사): 밝기 + 0.9·(R-B) 그래디언트. 종이↔반사광 경계처럼
+     밝기차가 작아도 색차가 큰 경계를 잡는다. */
+  function buildEdgeMap(feats, W, H) {
+    var N = W * H, lum = feats.lum, rb = feats.rb;
+    var E = new Float32Array(N), i, x, y;
+    for (y = 1; y < H - 1; y++) {
+      for (x = 1; x < W - 1; x++) {
+        i = y * W + x;
+        var gxL = lum[i + 1] - lum[i - 1], gyL = lum[i + W] - lum[i - W];
+        var gxR = rb[i + 1] - rb[i - 1], gyR = rb[i + W] - rb[i - W];
+        E[i] = Math.sqrt(gxL * gxL + gyL * gyL) + 0.9 * Math.sqrt(gxR * gxR + gyR * gyR);
+      }
+    }
+    return E;
+  }
+  function edgePoints(E, W, H) {
+    var pts = [], i, x, y, thr = 26;
+    for (y = 1; y < H - 1; y++) {
+      for (x = 1; x < W - 1; x++) {
+        i = y * W + x;
+        var g = E[i];
+        if (g < thr) continue;
+        if (g < E[i - 1] || g < E[i + 1] || g < E[i - W] || g < E[i + W]) continue;
+        pts.push({ x: x + 0.5, y: y + 0.5, g: g });
+      }
+    }
+    if (pts.length > 4500) {
+      pts.sort(function (a, b) { return b.g - a.g; });
+      pts = pts.slice(0, 4500);
+    }
+    return pts;
+  }
+
+  /* v8 꼭짓점 에지 스냅 — 마스크 경계는 가장자리 안티앨리어스·질감 배제 때문에 실제 종이
+     테두리보다 1~2px 안쪽에 생긴다. 사각형 네 변의 수직 방향으로 색 에지 최대점을 찾아
+     직선을 다시 피팅(서브픽셀 포물선 보정)해 꼭짓점을 실제 명함 테두리에 붙인다. */
+  function snapQuadToEdges(quad, E, W, H) {
+    if (!quad || !E) return quad;
+    var diag = Math.sqrt(W * W + H * H);
+    var R = Math.max(2, Math.round(diag * 0.014));
+    var maxMove = diag * 0.03;
+    function sampleE(x, y) {
+      /* E[i] 는 픽셀 중심(i+0.5, j+0.5) 기준 → 반픽셀 보정 후 쌍선형 보간 */
+      var ux = x - 0.5, uy = y - 0.5;
+      var x0 = Math.floor(ux), y0 = Math.floor(uy);
+      if (x0 < 1 || y0 < 1 || x0 >= W - 2 || y0 >= H - 2) return 0;
+      var fx = ux - x0, fy = uy - y0;
+      var k = y0 * W + x0;
+      return E[k] * (1 - fx) * (1 - fy) + E[k + 1] * fx * (1 - fy) + E[k + W] * (1 - fx) * fy + E[k + W + 1] * fx * fy;
+    }
+    var lines = [], s, k;
+    var cc = centroidOf(quad);
+    /* 에지 선을 안쪽으로 살짝(0.5px) 들여 놓는다 — 워프 가장자리 픽셀이 배경과 섞인
+       안티앨리어스 경계를 물지 않고 종이 내부를 샘플링하도록 */
+    var inset = Math.max(0.45, diag * 0.0015);
+    for (s = 0; s < 4; s++) {
+      var a = quad[s], b = quad[(s + 1) % 4];
+      var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy);
+      if (len < 6) return quad;
+      var ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+      var pts = [], Ns = 26;
+      for (k = 0; k < Ns; k++) {
+        var t = 0.10 + 0.80 * (k + 0.5) / Ns;
+        var sx = a.x + dx * t, sy = a.y + dy * t;
+        var bestO = 0, bestV = -1, vals = [];
+        for (var o = -R; o <= R; o++) {
+          var v = sampleE(sx + nx * o, sy + ny * o);
+          vals.push(v);
+          if (v > bestV) { bestV = v; bestO = o; }
+        }
+        if (bestV < 18) continue;
+        var off = bestO, ii = bestO + R;
+        if (ii > 0 && ii < vals.length - 1) {
+          var v0 = vals[ii - 1], v1 = vals[ii], v2 = vals[ii + 1], den = v0 - 2 * v1 + v2;
+          if (Math.abs(den) > 1e-6) off += 0.5 * (v0 - v2) / den;
+        }
+        pts.push({ x: sx + nx * off, y: sy + ny * off });
+      }
+      if (pts.length < 8) return quad;
+      var mx = 0, my = 0;
+      for (k = 0; k < pts.length; k++) { mx += pts[k].x; my += pts[k].y; }
+      mx /= pts.length; my /= pts.length;
+      var cxx = 0, cxy = 0, cyy = 0;
+      for (k = 0; k < pts.length; k++) {
+        var ex = pts[k].x - mx, ey = pts[k].y - my;
+        cxx += ex * ex; cxy += ex * ey; cyy += ey * ey;
+      }
+      var theta = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+      var ldx = Math.cos(theta), ldy = Math.sin(theta);
+      var lnx = -ldy, lny = ldx;
+      if ((cc.x - mx) * lnx + (cc.y - my) * lny < 0) { lnx = -lnx; lny = -lny; }
+      lines.push({ x: mx + lnx * inset, y: my + lny * inset, dx: ldx, dy: ldy });
+    }
+    var out = [];
+    for (k = 0; k < 4; k++) {
+      var inter = lineIntersect(lines[(k + 3) % 4], lines[k]);
+      if (!inter) return quad;
+      if (Math.hypot(inter.x - quad[k].x, inter.y - quad[k].y) > maxMove) return quad;
+      out.push(inter);
+    }
+    out = orderQuad(out);
+    if (!out) return quad;
+    var a0 = Math.abs(shoelace(quad)), a1 = Math.abs(shoelace(out));
+    if (a1 < a0 * 0.82 || a1 > a0 * 1.25) return quad;
+    return out;
   }
 
   /* ------------------------------ 자동 감지 ------------------------------ */
@@ -359,35 +673,29 @@ var CropCard = (function () {
     ctx.drawImage(img, 0, 0, W, H);
     var data = ctx.getImageData(0, 0, W, H).data;
     var N = W * H, x, y, i;
-
-    /* 1) 배경색 추정 — 가장자리 띠의 평균 (나무 책상 등) */
-    var band = Math.max(2, Math.round(Math.min(W, H) * 0.025));
-    var sr = 0, sg = 0, sb = 0, sn = 0;
-    for (y = 0; y < H; y++) {
-      for (x = 0; x < W; x++) {
-        if (x >= band && x < W - band && y >= band && y < H - band) continue;
-        var o = (y * W + x) * 4;
-        sr += data[o]; sg += data[o + 1]; sb += data[o + 2]; sn++;
-      }
-    }
-    var bgR = sr / sn, bgG = sg / sn, bgB = sb / sn;
-    var bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
-    var bgSat = Math.max(bgR, bgG, bgB) - Math.min(bgR, bgG, bgB);
     var fallback = centeredFallback(W, H);
 
-    /* 2) 후보 마스크
-       - 기본: 테두리(책상)보다 밝고 채도가 낮은 종이 영역
+    /* 1) 공통 특징: 밝기·채도·R-B·질감 */
+    var feats = buildFeatures(data, W, H);
+    feats.data = data; feats.W = W; feats.H = H;
+
+    /* 2) 배경색 추정 — 가장자리 띠의 중앙값 (나무 책상 등) */
+    var bg = borderColor(data, W, H);
+    var bgLum = bg.lum, bgSat = bg.sat;
+
+    /* 3) 종이 마스크 (v8)
+       - 기본: 테두리(책상)보다 밝고, '밝고 매끈한 픽셀의 최빈 색'인 종이 기준색과
+         색차(R-B·채도)가 작고 질감이 낮은 픽셀. → 조명 반사광(따뜻·질감) 배제.
        - 예외: 테두리가 흰 UI 여백/흰 바탕이면(밝고 저채도) 그 안의 사진(책상) 영역을 먼저 찾고,
-         그 사진 영역 안에서 책상 색과 다른 종이 영역을 찾는다(앱 화면 캡처 포함 대응) */
-    var mask = null, label = null, bestId = 0, bestSize = 0;
-    var thr = Math.max(24, Math.min(60, (250 - bgLum) * 0.25 + 12));
-    var refLum = bgLum, refSat = bgSat;
+         사진 영역 테두리에서 책상색을 추정한 뒤 사진 영역 안에서 같은 방식으로 종이를 찾는다. */
+    var mask = null, label = null, bestId = 0, bestSize = 0, pref = null;
+    var refLum = bgLum;
     var paperBorder = (bgLum > 205 && bgSat < 22);
     if (paperBorder) {
       var diffMask = new Uint8Array(N);
       for (i = 0; i < N; i++) {
         var pi = i * 4;
-        var dr = data[pi] - bgR, dg = data[pi + 1] - bgG, db = data[pi + 2] - bgB;
+        var dr = data[pi] - bg.r, dg = data[pi + 1] - bg.g, db = data[pi + 2] - bg.b;
         if (Math.sqrt(dr * dr + dg * dg + db * db) > 46) diffMask[i] = 1;
       }
       var photoComp = largestComponent(diffMask, W, H);
@@ -408,51 +716,41 @@ var CropCard = (function () {
           var px1 = i % W, py1 = (i / W) | 0;
           var inRing = (px1 < pMinX + ringW || px1 > pMaxX - ringW || py1 < pMinY + ringW || py1 > pMaxY - ringW);
           if (!inRing) continue;
-          var qi = i * 4;
-          var r0 = data[qi], g0 = data[qi + 1], b0 = data[qi + 2];
-          var sat0 = Math.max(r0, g0, b0) - Math.min(r0, g0, b0);
-          var lum0 = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
-          if (lum0 < 238 && sat0 >= 14) { rr.push(r0); gg.push(g0); bb.push(b0); }
+          var lum0 = feats.lum[i], sat0 = feats.sat[i];
+          if (lum0 < 238 && sat0 >= 14) {
+            var qi = i * 4;
+            rr.push(data[qi]); gg.push(data[qi + 1]); bb.push(data[qi + 2]);
+          }
         }
         if (rr.length >= 30) {
           var dR = median(rr), dG = median(gg), dB = median(bb);
           var deskLum = 0.299 * dR + 0.587 * dG + 0.114 * dB;
           var deskSat = Math.max(dR, dG, dB) - Math.min(dR, dG, dB);
           if (deskLum < 226 && deskSat >= 24) {
-            var pm = new Uint8Array(N);
-            var thrB = Math.max(24, Math.min(60, (250 - deskLum) * 0.25 + 12));
-            var satMaxB = deskSat * 0.45 + 8;
-            for (i = 0; i < N; i++) {
-              if (photoComp.labels[i] !== photoComp.id) continue;
-              var pj = i * 4;
-              var r1 = data[pj], g1 = data[pj + 1], b1 = data[pj + 2];
-              var lum1 = 0.299 * r1 + 0.587 * g1 + 0.114 * b1;
-              var sat1 = Math.max(r1, g1, b1) - Math.min(r1, g1, b1);
-              var scB = (lum1 - deskLum) * 0.9 + (deskSat - sat1) * 0.6;
-              if (scB > thrB && sat1 < satMaxB) pm[i] = 1;
-            }
-            var pc = largestComponent(pm, W, H);
-            if (pc.id && pc.size / N >= 0.035) {
-              mask = pm; label = pc.labels; bestId = pc.id; bestSize = pc.size;
-              refLum = deskLum; refSat = deskSat; thr = thrB;
+            var allowed = new Uint8Array(N);
+            for (i = 0; i < N; i++) if (photoComp.labels[i] === photoComp.id) allowed[i] = 1;
+            var prefB = estimatePaperRef(data, feats, W, H, deskLum, allowed);
+            if (prefB) {
+              var pm = buildPaperMask(feats, W, H, deskLum, prefB, allowed);
+              var pc = largestComponent(pm, W, H);
+              if (pc.id && pc.size / N >= 0.035) {
+                mask = pm; label = pc.labels; bestId = pc.id; bestSize = pc.size;
+                refLum = deskLum; pref = prefB;
+              }
             }
           }
         }
       }
     }
     if (!mask) {
-      mask = new Uint8Array(N);
-      var satMaxA = bgSat * 0.45 + 8;
-      for (i = 0; i < N; i++) {
-        var p = i * 4;
-        var r = data[p], g = data[p + 1], b = data[p + 2];
-        var lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        var sat = Math.max(r, g, b) - Math.min(r, g, b);
-        var score = (lum - bgLum) * 0.9 + (bgSat - sat) * 0.6;
-        if (score > thr && sat < satMaxA) mask[i] = 1;
+      pref = estimatePaperRef(data, feats, W, H, bgLum, null);
+      if (!pref) {
+        return { found: false, quad: fallback, width: nw, height: nh, area: 0, reason: 'paper' };
       }
+      mask = buildPaperMask(feats, W, H, bgLum, pref, null);
       var cc = largestComponent(mask, W, H);
       bestId = cc.id; bestSize = cc.size; label = cc.labels;
+      refLum = bgLum;
     }
 
     var frac = bestSize / N;
@@ -463,11 +761,7 @@ var CropCard = (function () {
     /* 4) 밝기 대비 확인 + 경계점 수집 */
     var sumLum = 0, cnt = 0;
     for (i = 0; i < N; i++) {
-      if (label[i] === bestId) {
-        var q = i * 4;
-        sumLum += 0.299 * data[q] + 0.587 * data[q + 1] + 0.114 * data[q + 2];
-        cnt++;
-      }
+      if (label[i] === bestId) { sumLum += feats.lum[i]; cnt++; }
     }
     if (cnt === 0 || (sumLum / cnt) - refLum < 20) {
       return { found: false, quad: fallback, width: nw, height: nh, area: frac, reason: 'contrast' };
@@ -498,34 +792,74 @@ var CropCard = (function () {
       }
     }
 
-    /* 5) 꼭짓점 추정 + 미세 보정 + 타당성 검사.
-       볼록 껍질 방식이 경계에 잘 맞지(돌출부·반사광) 않으면 허프 직선 4개로 사각형을 다시 찾는다. */
+    /* 5) 꼭짓점 추정 + 미세 보정 + v8 타당성 검사.
+       · 볼록 껍질 사각형이 v8 제약(각도·변 비·가로세로)에 맞고 경계를 잘 덮으면 채택
+       · 아니면(찌그러진 껍질) 경계 허프 직선 → 색 에지(Sobel) 허프 직선 순으로 다시 찾는다 */
+    var diag = Math.sqrt(W * W + H * H);
+    var covTol = Math.max(2.4, diag * 0.010);
+    var metric = function (q, bpts, tol, useEdge) {
+      if (!q) return -1;
+      var cov = useEdge ? sideSupport(q, bpts, tol) : quadCoverage(q, bpts, tol);
+      var area = Math.abs(shoelace(q));
+      var paperF = interiorPaperFrac(q, feats, pref, refLum);
+      return cov * 0.62 + paperF * 0.38 - 0.20 * Math.abs(Math.log(area / bestSize + 1e-9));
+    };
     var hull = convexHull(boundary);
     var quad = quadFromHull(hull);
     if (quad) {
       var rq = refineQuad(quad, boundary, W, H);
       if (rq) quad = rq;
     }
-    var diag = Math.sqrt(W * W + H * H);
     var okHull = !!(quad && validQuad(quad, W, H));
-    var covHull = okHull ? quadCoverage(quad, boundary, Math.max(2.4, diag * 0.010)) : 0;
-    var scoreHull = okHull ? (covHull - 0.25 * Math.abs(Math.log(Math.abs(shoelace(quad)) / bestSize))) : -1;
+    var covHull = okHull ? quadCoverage(quad, boundary, covTol) : 0;
+    var scoreHull = okHull ? metric(quad, boundary, covTol, false) : -1;
     var method = okHull ? 'hull' : 'none';
-    var covFinal = covHull;
-    if (!okHull || scoreHull < 0.90) {
-      var hq = houghQuad(boundary, bestSize, W, H);
+    var covFinal = covHull, scoreFinal = scoreHull;
+
+    if (!okHull || covHull < 0.92) {
+      var hq = houghQuad(boundary, bestSize, W, H, { edgeMode: false });
       if (hq) {
         var rhq = refineQuad(hq, boundary, W, H);
         var hqUse = (rhq && validQuad(rhq, W, H)) ? rhq : hq;
-        var covHq = quadCoverage(hqUse, boundary, Math.max(2.4, diag * 0.010));
-        var scoreHq = covHq - 0.25 * Math.abs(Math.log(Math.abs(shoelace(hqUse)) / bestSize));
-        if (!okHull || scoreHq > scoreHull + 0.02) {
-          quad = hqUse; okHull = true; method = 'hough'; covFinal = covHq;
+        var scHq = metric(hqUse, boundary, covTol, false);
+        if (scHq > scoreFinal + (okHull ? 0.02 : -1)) {
+          quad = hqUse; okHull = true; method = 'houghBoundary'; scoreFinal = scHq;
+          covFinal = quadCoverage(hqUse, boundary, covTol);
         }
       }
     }
-    if (!quad || !validQuad(quad, W, H)) {
-      return { found: false, quad: fallback, width: nw, height: nh, area: frac, reason: 'shape' };
+    /* 색 에지 허프 — 마스크가 반사광을 완전히 못 떼어낸 경우에도 실제 명함 4변을 찾는다 */
+    var E = null;
+    if (!okHull || covFinal < 0.86) {
+      E = buildEdgeMap(feats, W, H);
+      var epts = edgePoints(E, W, H);
+      var eArea = bestSize;
+      var ehq = houghQuad(epts, eArea, W, H, {
+        edgeMode: true,
+        scorePaper: function (q) { return interiorPaperFrac(q, feats, pref, refLum); }
+      });
+      if (ehq) {
+        var rehq = refineQuad(ehq, boundary, W, H);
+        var ehqUse = (rehq && validQuad(rehq, W, H) && quadCoverage(rehq, boundary, covTol) > quadCoverage(ehq, boundary, covTol)) ? rehq : ehq;
+        var scEhq = metric(ehqUse, boundary, covTol, false) * 0.5 + sideSupport(ehqUse, epts, covTol * 1.3) * 0.5;
+        if (!okHull || scEhq > scoreFinal + 0.02) {
+          quad = ehqUse; okHull = true; method = 'houghEdge'; scoreFinal = scEhq;
+          covFinal = quadCoverage(ehqUse, boundary, covTol);
+        }
+      }
+    }
+    /* v8 꼭짓점 에지 스냅: 마스크 경계의 안쪽 치우침(1~2px)을 실제 색 에지에 맞춘다 */
+    if (okHull && quad && validQuad(quad, W, H)) {
+      if (!E) E = buildEdgeMap(feats, W, H);
+      var snapped = snapQuadToEdges(quad, E, W, H);
+      if (snapped && validQuad(snapped, W, H)) {
+        var covS = quadCoverage(snapped, boundary, covTol);
+        var covB = quadCoverage(quad, boundary, covTol);
+        if (covS >= covB - 0.06) quad = snapped;
+      }
+      if (!quad || !validQuad(quad, W, H)) {
+        return { found: false, quad: fallback, width: nw, height: nh, area: frac, reason: 'shape' };
+      }
     }
     var norm = quad.map(function (pt) { return { x: pt.x / W, y: pt.y / H }; });
     return { found: true, quad: norm, width: nw, height: nh, area: frac, quadArea: Math.abs(shoelace(norm)), method: method, coverage: covFinal, reason: 'ok' };
