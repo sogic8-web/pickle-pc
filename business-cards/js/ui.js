@@ -79,6 +79,25 @@ function switchView(name) {
   try { window.scrollTo(0, 0); } catch (e) { }
 }
 
+/* 하단 '명함첩' 탭 · 상단 '명함첩' 로고를 누르면 그룹 필터·검색어를 비우고
+   열려 있는 시트를 닫아 처음 화면(전체 N)으로 되돌린다.
+   (그룹 탭에서 특정 그룹을 눌러 들어오는 goToGroup 경로는 이 함수를 쓰지 않는다) */
+function goCardsHome() {
+  UI.group = 'all';
+  UI.q = '';
+  var q = $('#q'); if (q) q.value = '';
+  var qClear = $('#qClear'); if (qClear) qClear.hidden = true;
+  var sheet = $('#sheet'); if (sheet && !sheet.hidden) closeDetail();
+  var editor = $('#editor'); if (editor && !editor.hidden) closeEditor();
+  var myEditor = $('#myEditor'); if (myEditor && !myEditor.hidden) closeMyEditor();
+  var picker = $('#photoPicker'); if (picker && !picker.hidden) closePhotoPicker();
+  var qr = $('#qrModal'); if (qr && !qr.hidden) closeMyQr();
+  var share = $('#shareModal'); if (share && !share.hidden) closeShareSheet();
+  switchView('cards');
+  try { window.scrollTo(0, 0); } catch (e) { }
+  renderCards();
+}
+
 /* ------------------------------ 동기화 상태 UI ------------------------------ */
 function updateSyncUI() {
   var tok = hasToken();
@@ -1592,10 +1611,23 @@ function renderAll() {
 }
 
 function bindEvents() {
-  /* 탭 */
+  /* 탭 — 하단 '명함첩' 탭은 초기 화면(전체 N)으로 되돌린다 */
   $$('.tab').forEach(function (t) {
-    t.addEventListener('click', function () { switchView(t.getAttribute('data-view')); });
+    t.addEventListener('click', function () {
+      var v = t.getAttribute('data-view');
+      if (v === 'cards') goCardsHome();
+      else switchView(v);
+    });
   });
+  /* 상단 헤더 '명함첩' 로고·타이틀 — 눌러도 초기 화면으로 */
+  var brand = $('#brandHome');
+  if (brand) {
+    brand.addEventListener('click', goCardsHome);
+    brand.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault(); goCardsHome();
+    });
+  }
   var top = $('#topStatus'); if (top) top.addEventListener('click', function () { switchView('settings'); });
   var go = $('#btnGoSettings'); if (go) go.addEventListener('click', function () { switchView('settings'); });
 
