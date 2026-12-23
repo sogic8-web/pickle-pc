@@ -470,12 +470,13 @@ svg{display:block}
 
 /* 편집 폼 */
 .ed-photos{display:flex;gap:8px;padding:12px 14px 0}
-.ed-photo{position:relative;flex:1 1 0;min-width:0;border-radius:13px;overflow:hidden;background:#e9eef7;border:1px solid var(--line);aspect-ratio:16/9.6;display:flex;align-items:center;justify-content:center}
-.ed-photo img{width:100%;height:100%;object-fit:cover;display:block}
+/* v7: 앞면/뒷면 라벨 배지를 사진 위에 겹치지 않고 사진 아래 캡션 줄로 분리 — 명함 좌하단 전화번호를 가리지 않는다 */
+.ed-photo{position:relative;flex:1 1 0;min-width:0;border-radius:13px;overflow:hidden;background:#e9eef7;border:1px solid var(--line);aspect-ratio:16/10.8;display:flex;flex-direction:column;align-items:stretch}
+.ed-photo img{flex:1 1 auto;width:100%;min-height:0;height:1px;object-fit:cover;display:block}
 .ed-photo .ph-empty{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;line-height:1.4}
-.ed-photo .photo-tag{position:absolute;left:6px;bottom:6px;font-size:10px;font-weight:700;color:#fff;background:rgba(10,25,55,.62);padding:2px 7px;border-radius:6px}
-.ed-photo .photo-x{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:rgba(10,25,55,.62);color:#fff;display:flex;align-items:center;justify-content:center}
-.ed-photo .add-back{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--blue-d);font-size:11.5px;font-weight:700}
+.ed-photo .photo-tag{position:static;flex:0 0 auto;height:21px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;letter-spacing:-.01em;color:#475569;background:#f1f5f9;border-top:1px solid var(--line);border-radius:0;padding:0}
+.ed-photo .photo-x{position:absolute;right:6px;top:6px;z-index:2;width:24px;height:24px;border-radius:50%;background:rgba(10,25,55,.62);color:#fff;display:flex;align-items:center;justify-content:center}
+.ed-photo .add-back{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--blue-d);font-size:11.5px;font-weight:700}
 .ed-meta{display:flex;align-items:center;gap:7px;padding:9px 16px 0;flex-wrap:wrap}
 .chip-engine{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--green-soft);color:#0a7a55;border:1px solid #cdeee0}
 .chip-engine.warn{background:var(--amber-soft);color:#8a4b08;border-color:#f5e2c0}
@@ -493,6 +494,28 @@ svg{display:block}
 .ed-form input:focus,.ed-form select:focus,.ed-form textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,107,255,.12)}
 .ed-form input::placeholder,.ed-form textarea::placeholder{color:var(--muted2);font-weight:400}
 .ed-queue-line{padding:8px 16px 0;font-size:11.5px;font-weight:700;color:var(--blue-d)}
+
+/* v7: 명함 영역 자르기 모달 — 다크 배경 위 자동 감지 사각형·큼직한 꼭짓점 핸들 */
+.crop-modal{position:fixed;inset:0;z-index:260;background:#0b1220;color:#fff;display:flex;flex-direction:column;padding:0 0 env(safe-area-inset-bottom,0px)}
+.crop-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 8px 16px;min-height:54px}
+.crop-head h2{margin:0;flex:1 1 auto;font-size:17px;font-weight:800;letter-spacing:-.02em;color:#fff}
+.crop-close{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.crop-close:active{background:rgba(255,255,255,.24)}
+.crop-stage{position:relative;flex:1 1 auto;min-height:0;margin:0 4px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.crop-stage canvas{display:block;touch-action:none;border-radius:12px;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.crop-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:13px;font-weight:700;color:#cbd5e1;background:#0b1220}
+.crop-loading .spinner{width:24px;height:24px;border-color:rgba(255,255,255,.22);border-top-color:#4d8dff}
+.crop-status{flex:0 0 auto;text-align:center;font-size:12px;font-weight:600;color:#94a3b8;padding:8px 16px 2px;min-height:24px;letter-spacing:-.01em}
+.crop-tools{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 12px 10px}
+.crop-tool{height:44px;border-radius:12px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#e2e8f0;font-size:13.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:5px;letter-spacing:-.01em}
+.crop-tool:active{background:rgba(255,255,255,.22);transform:scale(.98)}
+.crop-tool .ic-sm{width:15px;height:15px}
+.crop-tool .rot90{display:inline-block;font-size:14px;line-height:1;font-weight:900;color:#8ab4ff}
+.crop-foot{flex:0 0 auto;padding:0 12px calc(12px + env(safe-area-inset-bottom,0px))}
+.crop-primary{width:100%;height:54px;border-radius:16px;background:linear-gradient(180deg,#3f7cff,#2f6bff);color:#fff;font-size:16.5px;font-weight:800;letter-spacing:-.02em;box-shadow:0 10px 24px rgba(47,107,255,.35);display:flex;align-items:center;justify-content:center;gap:7px}
+.crop-primary:active{transform:scale(.985)}
+.crop-primary:disabled{opacity:.55}
+@media (min-width:720px){ .crop-modal{align-items:center;background:rgba(4,10,24,.92)} .crop-head,.crop-stage,.crop-status,.crop-tools,.crop-foot{width:100%;max-width:560px} .crop-stage{height:min(62vh,560px);flex:0 1 auto} }
 
 /* 이미지 확대 */
 .zoom{position:fixed;inset:0;z-index:200;background:#050c1c;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:14px}
@@ -786,6 +809,27 @@ svg{display:block}
   </div>
 </div>
 
+<!-- 명함 영역 자르기 (v7) -->
+<div class="crop-modal" id="cropModal" hidden>
+  <div class="crop-head">
+    <h2>명함 영역 자르기</h2>
+    <button class="crop-close" id="cropClose" type="button" aria-label="닫기"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="crop-stage" id="cropStage">
+    <canvas id="cropCanvas" aria-label="명함 영역 조정"></canvas>
+    <div class="crop-loading" id="cropLoading"><span class="spinner"></span><span id="cropLoadingTxt">명함 영역을 찾는 중…</span></div>
+  </div>
+  <div class="crop-status" id="cropStatus">네 모서리를 끌어 명함 영역에 맞추세요</div>
+  <div class="crop-tools">
+    <button class="crop-tool" id="cropAuto" type="button"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.4A1.4 1.4 0 0 1 5.4 4H8"/><path d="M16 4h2.6A1.4 1.4 0 0 1 20 5.4V8"/><path d="M20 16v2.6a1.4 1.4 0 0 1-1.4 1.4H16"/><path d="M8 20H5.4A1.4 1.4 0 0 1 4 18.6V16"/><path d="m12 8.4 1.2 2.4 2.4 1.2-2.4 1.2L12 15.6l-1.2-2.4L8.4 12l2.4-1.2z"/></svg>자동 맞춤</button>
+    <button class="crop-tool" id="cropRotate" type="button"><span class="rot90" aria-hidden="true">↻</span>90° 회전</button>
+    <button class="crop-tool" id="cropFull" type="button"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="5.4" width="16.8" height="13.2" rx="2.2"/><path d="m7.4 15 3.2-3.4 2.4 2.2 2-1.8 2.4 2.2"/></svg>전체 사용</button>
+  </div>
+  <div class="crop-foot">
+    <button class="crop-primary" id="cropApply" type="button">이 영역으로 인식·저장</button>
+  </div>
+</div>
+
 <!-- 이미지 확대 -->
 <div class="zoom" id="zoom" hidden>
   <button class="z-close" id="zoomClose" type="button" aria-label="닫기"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -802,9 +846,10 @@ svg{display:block}
 <input type="file" id="filePickCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="filePickGal" accept="image/*" hidden>
 
-<script src="./js/core.js?v=6"></script>
-<script src="./js/ocr.js?v=6"></script>
-<script src="./vendor/qrcode.js?v=6"></script>
-<script src="./js/ui.js?v=6"></script>
+<script src="./js/core.js?v=7"></script>
+<script src="./js/ocr.js?v=7"></script>
+<script src="./vendor/qrcode.js?v=7"></script>
+<script src="./js/crop.js?v=7"></script>
+<script src="./js/ui.js?v=7"></script>
 </body>
 </html>

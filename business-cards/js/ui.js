@@ -12,6 +12,9 @@ var PHOTO_BUSY = null;  /* 상세 시트 사진 업로드·OCR 진행 상태 { c
 var SCAN = { queue: [], busy: false, lastApiAt: 0 };
 var PICK_TARGET = 'back';
 var TOAST_TIMER = null;
+var CROP = null;        /* v7: 명함 영역 자르기 모달 상태 { srcUrl, img, quad, found, handlers, busy, drag, layout } */
+var CROP_PAD = 22;      /* 꼭짓점 핸들이 사진 모서리에서 잘리지 않도록 두는 여백(px) */
+var CROP_HANDLE_HIT = 26; /* 손가락 터치용 꼭짓점 히트 반경(px) — 지름 52px */
 
 var ICONS = {
   phone: '<path d="M6.6 3.8h2.6l1.4 3.6-2 1.4a11.4 11.4 0 0 0 5.2 5.2l1.4-2 3.6 1.4v2.6a2 2 0 0 1-2.2 2C10.4 18.2 5.8 13.6 4.6 6a2 2 0 0 1 2-2.2Z"/>',
@@ -88,6 +91,7 @@ function goCardsHome() {
   var picker = $('#photoPicker'); if (picker && !picker.hidden) closePhotoPicker();
   var qr = $('#qrModal'); if (qr && !qr.hidden) closeMyQr();
   var share = $('#shareModal'); if (share && !share.hidden) closeShareSheet();
+  var cm = $('#cropModal'); if (cm && !cm.hidden) closeCropModal(true);
   switchView('cards');
   try { window.scrollTo(0, 0); } catch (e) { }
   renderCards();
@@ -219,24 +223,58 @@ function setScanProgress(show, text, pct) {
   if (pct != null) $('#scanProgressBar').style.width = Math.max(4, Math.min(100, pct)) + '%';
 }
 
+function pushScanItem(ph) {
+  SCAN.queue.push({
+    id: uid('q'), status: 'pending', ocrFront: ph.ocr, saveFront: ph.save, backOcr: '', backSave: '',
+    fields: emptyFields(), label: '', engine: '', errors: []
+  });
+}
+function pushScanError(err) {
+  SCAN.queue.push({
+    id: uid('q'), status: 'error', error: (err && err.message) || '사진을 불러오지 못했습니다',
+    fields: emptyFields(), label: '', engine: '', errors: []
+  });
+}
+
+/* v7: 스캔 탭 — 한 장이면 「명함 영역 자르기」 모달을 거쳐 원근 보정한 9:5 명함만 인식.
+   여러 장(갤러리 다중 선택)은 장마다 자동 감지·원근 보정 후 바로 인식하고,
+   감지에 실패한 사진은 원본 그대로 진행한다. */
 function handleFiles(fileList) {
   var files = Array.prototype.slice.call(fileList || []);
   if (!files.length) return;
   switchView('scan');
+  if (files.length === 1) {
+    cropThenPrepare(files[0], function (ph) {
+      pushScanItem(ph);
+      renderScan();
+      processQueue();
+    });
+    return;
+  }
+  setScanProgress(true, '명함 영역을 자동으로 맞추는 중…', 4);
   var chain = Promise.resolve();
   files.forEach(function (file) {
     chain = chain.then(function () {
-      return preparePhoto(file).then(function (ph) {
-        SCAN.queue.push({
-          id: uid('q'), status: 'pending', ocrFront: ph.ocr, saveFront: ph.save, backOcr: '', backSave: '',
-          fields: emptyFields(), label: '', engine: '', errors: []
+      return fileToDataUrl(file).then(function (raw) {
+        return CropCard.detectCardQuad(raw).then(function (det) {
+          /* 이미 사진 전체가 명함인 경우(면적 85% 이상)는 워프하지 않고 원본 그대로 */
+          if (det && det.found && (det.quadArea || 0) < 0.85) {
+            return CropCard.warpCardQuad(raw, det.quad).then(function (w) {
+              return prepareSavedPhoto(w.dataUrl);
+            }).catch(function () { return preparePhoto(file); });
+          }
+          return preparePhoto(file);
         });
-      }).catch(function () {
-        SCAN.queue.push({ id: uid('q'), status: 'error', error: '사진을 불러오지 못했습니다', fields: emptyFields(), label: '', engine: '', errors: [] });
+      }).then(function (ph) {
+        pushScanItem(ph);
+        renderScan();
+      }).catch(function (err) {
+        pushScanError(err);
+        renderScan();
       });
     });
   });
-  chain.then(function () { renderScan(); processQueue(); });
+  chain.then(function () { setScanProgress(false); renderScan(); processQueue(); });
 }
 
 function processQueue() {
@@ -606,12 +644,13 @@ function continueScanQueue() {
 function onPickedPhoto(file) {
   if (!EDIT || !file) return;
   var target = PICK_TARGET;
-  preparePhoto(file).then(function (ph) {
+  cropThenPrepare(file, function (ph) {
+    if (!EDIT) return;
     if (target === 'front') { EDIT.front = ph.save; EDIT.ocrFront = ph.ocr; EDIT.mode = EDIT.mode === 'manual' ? 'scan' : EDIT.mode; }
     else { EDIT.back = ph.save; EDIT.ocrBack = ph.ocr; }
     if (EDIT.ocrFront) rerunOcrForEditor();
     else renderEditor();
-  }).catch(function () { toast('사진을 불러오지 못했습니다', true); });
+  });
 }
 
 function rerunOcrForEditor() {
@@ -1155,32 +1194,38 @@ function onPickedDetailPhoto(file, pick) {
   var c = getCard(pick.cardId);
   if (!c) return;
   var side = pick.side === 'back' ? 'back' : 'front';
-  PHOTO_BUSY = { cardId: c.id, side: side, step: '명함 사진 준비 중…' };
+  /* v7: 상세 시트 빈 사진 자리·사진 변경 — 자르기 모달에서 원근 보정한 사진으로 기존 OCR·저장 흐름 진행 */
+  cropThenPrepare(file, function (ph) {
+    var cur = getCard(pick.cardId);
+    if (!cur) return;
+    runDetailPhotoPrepared(cur, side, ph);
+  });
+}
+function runDetailPhotoPrepared(c, side, ph) {
+  PHOTO_BUSY = { cardId: c.id, side: side, step: '명함 인식 중…' };
   if (UI.detailId === c.id) renderDetail();
-  preparePhoto(file).then(function (ph) {
+  var backOcrP = Promise.resolve('');
+  if (side === 'front' && c.back) {
+    var bimg = imgGet(c.back);
+    if (bimg) backOcrP = prepareSavedPhoto(bimg).then(function (p) { return p.ocr; }).catch(function () { return ''; });
+  }
+  backOcrP.then(function (backOcr) {
     if (!PHOTO_BUSY) return null;
     PHOTO_BUSY.step = '명함 인식 중…';
     if (UI.detailId === c.id) renderDetail();
-    var backOcrP = Promise.resolve('');
-    if (side === 'front' && c.back) {
-      var bimg = imgGet(c.back);
-      if (bimg) backOcrP = prepareSavedPhoto(bimg).then(function (p) { return p.ocr; }).catch(function () { return ''; });
-    }
-    return backOcrP.then(function (backOcr) {
-      return recognizeCard(ph.ocr, backOcr, function () {
-        /* 로딩 문구는 「명함 인식 중…」로 유지 */
-        if (!PHOTO_BUSY) return;
-        PHOTO_BUSY.step = '명함 인식 중…';
-      }).then(function (res) { return { ok: true, res: res, ph: ph }; },
-        function (err) { return { ok: false, err: err, ph: ph }; });
-    });
+    return recognizeCard(ph.ocr, backOcr, function () {
+      /* 로딩 문구는 「명함 인식 중…」로 유지 */
+      if (!PHOTO_BUSY) return;
+      PHOTO_BUSY.step = '명함 인식 중…';
+    }).then(function (res) { return { ok: true, res: res, ph: ph }; },
+      function (err) { return { ok: false, err: err, ph: ph }; });
   }).then(function (out) {
     PHOTO_BUSY = null;
     if (!out) return;
     var cur = getCard(c.id);
     if (!cur) { if (UI.detailId === c.id) renderDetail(); return; }
     if ($('#sheet').hidden) return;   /* 처리 중 상세를 닫았으면 열지 않음 */
-    var photoUpdate = { side: side, save: out.ph.save, ocr: side === 'back' ? out.ph.ocr : out.ph.ocr };
+    var photoUpdate = { side: side, save: out.ph.save, ocr: out.ph.ocr };
     if (out.ok) {
       var res = out.res;
       openEditor({
@@ -1390,12 +1435,13 @@ function onPickedMyPhoto(file, side) {
     openMyEditor();
     if (!MYED) return;
   }
-  preparePhoto(file).then(function (ph) {
+  /* v7: 내 명함 등록/수정 시트 사진도 자르기 모달에서 원근 보정 후 OCR */
+  cropThenPrepare(file, function (ph) {
     if (!MYED) return;
     if (target === 'back') { MYED.back = ph.save; MYED.ocrBack = ph.ocr; renderMyEditor(); return; }
     MYED.front = ph.save; MYED.ocrFront = ph.ocr;
     rerunMyOcr();
-  }).catch(function () { toast('사진을 불러오지 못했습니다', true); });
+  });
 }
 function rerunMyOcr() {
   if (!MYED || MYED.ocrRunning) return;
@@ -1598,6 +1644,294 @@ function shareMyCard() {
 }
 
 /* =========================================================================
+   명함 영역 자르기 모달 (v7)
+   — 촬영·선택한 사진을 자동 감지(또는 사용자가 모서리를 조정)한 뒤
+     원근 보정한 9:5 명함 JPEG 만 기존 OCR·저장 흐름으로 넘긴다.
+   ========================================================================= */
+function cropThenPrepare(file, onPrepared, opts) {
+  opts = opts || {};
+  fileToDataUrl(file).then(function (dataUrl) {
+    openCropModal(dataUrl, {
+      onApply: function (croppedUrl) {
+        /* 워프 결과(1080×600)는 그대로 OCR 로, 저장용은 기존과 같이 960px JPEG 0.78 로 */
+        return resizeDataUrl(croppedUrl, 960, 0.78).then(function (save) {
+          return onPrepared({ ocr: croppedUrl, save: save });
+        });
+      },
+      onFull: function () {
+        /* 전체 사용 — 자르기 건너뛰고 원본 사진 그대로 */
+        return preparePhoto(file).then(onPrepared);
+      }
+    });
+  }).catch(function () {
+    toast('사진을 불러오지 못했습니다', true);
+    if (opts.onError) opts.onError();
+  });
+}
+function setCropStatus(text) {
+  var el = $('#cropStatus');
+  if (el) el.textContent = text || '';
+}
+function openCropModal(dataUrl, handlers) {
+  handlers = handlers || {};
+  var modal = $('#cropModal');
+  if (!modal || typeof CropCard === 'undefined') {
+    if (handlers.onFull) {
+      try {
+        var p0 = handlers.onFull();
+        if (p0 && p0.catch) p0.catch(function () { toast('사진을 불러오지 못했습니다', true); });
+      } catch (e) { }
+    }
+    return;
+  }
+  CROP = { srcUrl: dataUrl, img: null, quad: null, found: false, handlers: handlers, busy: false, drag: null, layout: null };
+  var btn = $('#cropApply');
+  if (btn) { btn.disabled = true; btn.textContent = '이 영역으로 인식·저장'; }
+  var loading = $('#cropLoading');
+  if (loading) loading.hidden = false;
+  setCropStatus('명함 영역을 찾는 중…');
+  modal.hidden = false;
+  CropCard.loadImage(dataUrl).then(function (img) {
+    if (!CROP) return null;
+    CROP.img = img;
+    layoutCropCanvas();
+    return CropCard.detectCardQuad(img).then(function (det) {
+      if (!CROP) return;
+      CROP.quad = det.quad;
+      CROP.found = !!det.found;
+      if (loading) loading.hidden = true;
+      if (btn) btn.disabled = false;
+      setCropStatus(CROP.found ? '명함을 찾았습니다 — 모서리를 끌어 미세 조정하세요' : '자동 감지 실패 — 네 모서리를 명함에 맞춰 주세요');
+      layoutCropCanvas();
+      drawCrop();
+    });
+  }).catch(function () {
+    if (loading) loading.hidden = true;
+    if (CROP) closeCropModal(false);
+    toast('사진을 불러오지 못했습니다', true);
+  });
+}
+function closeCropModal(cancel) {
+  var modal = $('#cropModal');
+  var h = CROP && CROP.handlers;
+  CROP = null;
+  if (modal) modal.hidden = true;
+  var btn = $('#cropApply');
+  if (btn) { btn.disabled = false; btn.textContent = '이 영역으로 인식·저장'; }
+  if (cancel && h && h.onCancel) { try { h.onCancel(); } catch (e) { } }
+}
+function layoutCropCanvas() {
+  if (!CROP || !CROP.img) return;
+  var stage = $('#cropStage'), canvas = $('#cropCanvas');
+  if (!stage || !canvas) return;
+  var cw = Math.max(220, stage.clientWidth || 380), ch = Math.max(180, stage.clientHeight || 420);
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+  canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+  var iw = CROP.img.naturalWidth || CROP.img.width, ih = CROP.img.naturalHeight || CROP.img.height;
+  var pad = CROP_PAD;
+  var availW = Math.max(40, cw - pad * 2), availH = Math.max(40, ch - pad * 2);
+  var sc = Math.min(availW / iw, availH / ih);
+  var dw = iw * sc, dh = ih * sc;
+  var ox = (cw - dw) / 2, oy = (ch - dh) / 2;
+  CROP.layout = { cw: cw, ch: ch, dpr: dpr, ox: ox, oy: oy, dw: dw, dh: dh };
+}
+function cropPointToScreen(p) {
+  var L = CROP.layout;
+  return { x: L.ox + p.x * L.dw, y: L.oy + p.y * L.dh };
+}
+function drawCrop() {
+  if (!CROP || !CROP.img || !CROP.layout || !CROP.quad) return;
+  var canvas = $('#cropCanvas');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d'), L = CROP.layout, i;
+  ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
+  ctx.clearRect(0, 0, L.cw, L.ch);
+  ctx.fillStyle = '#0b1220';
+  ctx.fillRect(0, 0, L.cw, L.ch);
+  /* 원본 사진 */
+  ctx.drawImage(CROP.img, L.ox, L.oy, L.dw, L.dh);
+  var pts = CROP.quad.map(cropPointToScreen);
+  /* 선택 영역 바깥 어두운 마스크 */
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L.ox, L.oy, L.dw, L.dh);
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(4,10,24,.66)';
+  ctx.fill('evenodd');
+  /* 선택 영역 살짝 강조 */
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(77,141,255,.08)';
+  ctx.fill();
+  ctx.restore();
+  /* 테두리: 흰색 외곽 + 파란 선 */
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.closePath();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)';
+  ctx.lineWidth = 4.5;
+  ctx.stroke();
+  ctx.strokeStyle = '#2f6bff';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  /* 꼼지점 핸들 — 히트 반경 26px(지름 52px)로 엄지 터치도 쉬움 */
+  for (i = 0; i < 4; i++) {
+    var p = pts[i];
+    ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(47,107,255,.24)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.lineWidth = 3.4; ctx.strokeStyle = '#2f6bff'; ctx.stroke();
+  }
+  ctx.restore();
+}
+function cropEventPoint(ev) {
+  var canvas = $('#cropCanvas'), r = canvas.getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+}
+function cropHitTest(pt) {
+  if (!CROP || !CROP.quad) return -1;
+  var best = -1, bestD = CROP_HANDLE_HIT;
+  for (var i = 0; i < 4; i++) {
+    var s = cropPointToScreen(CROP.quad[i]);
+    var d = Math.hypot(pt.x - s.x, pt.y - s.y);
+    if (d <= bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+function cropPointInQuad(pt) {
+  var pts = CROP.quad.map(cropPointToScreen), inside = false;
+  for (var i = 0, j = 3; i < 4; j = i++) {
+    var xi = pts[i].x, yi = pts[i].y, xj = pts[j].x, yj = pts[j].y;
+    if (((yi > pt.y) !== (yj > pt.y)) && (pt.x < (xj - xi) * (pt.y - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function onCropPointerDown(ev) {
+  if (!CROP || CROP.busy || !CROP.layout || !CROP.quad) return;
+  var pt = cropEventPoint(ev);
+  var hit = cropHitTest(pt);
+  if (hit >= 0) {
+    CROP.drag = { type: 'corner', index: hit, pointerId: ev.pointerId };
+  } else if (cropPointInQuad(pt)) {
+    CROP.drag = { type: 'move', pointerId: ev.pointerId, start: pt, orig: CROP.quad.map(function (p) { return { x: p.x, y: p.y }; }) };
+  } else return;
+  ev.preventDefault();
+  try { $('#cropCanvas').setPointerCapture(ev.pointerId); } catch (e) { }
+}
+function onCropPointerMove(ev) {
+  if (!CROP || !CROP.drag || ev.pointerId !== CROP.drag.pointerId || !CROP.layout) return;
+  ev.preventDefault();
+  var pt = cropEventPoint(ev), L = CROP.layout;
+  var nx = Math.max(0, Math.min(1, (pt.x - L.ox) / L.dw));
+  var ny = Math.max(0, Math.min(1, (pt.y - L.oy) / L.dh));
+  if (CROP.drag.type === 'corner') {
+    CROP.quad[CROP.drag.index] = { x: nx, y: ny };
+  } else {
+    var dx = (pt.x - CROP.drag.start.x) / L.dw;
+    var dy = (pt.y - CROP.drag.start.y) / L.dh;
+    var q = CROP.drag.orig.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
+    var minX = Math.min(q[0].x, q[1].x, q[2].x, q[3].x), maxX = Math.max(q[0].x, q[1].x, q[2].x, q[3].x);
+    var minY = Math.min(q[0].y, q[1].y, q[2].y, q[3].y), maxY = Math.max(q[0].y, q[1].y, q[2].y, q[3].y);
+    var sx = 0, sy = 0;
+    if (minX < 0) sx = -minX; else if (maxX > 1) sx = 1 - maxX;
+    if (minY < 0) sy = -minY; else if (maxY > 1) sy = 1 - maxY;
+    if (sx || sy) q = q.map(function (p) { return { x: p.x + sx, y: p.y + sy }; });
+    CROP.quad = q;
+  }
+  drawCrop();
+}
+function onCropPointerUp(ev) {
+  if (!CROP || !CROP.drag || ev.pointerId !== CROP.drag.pointerId) return;
+  CROP.drag = null;
+  try { $('#cropCanvas').releasePointerCapture(ev.pointerId); } catch (e) { }
+}
+function cropAutoFit() {
+  if (!CROP || CROP.busy || !CROP.img) return;
+  var img = CROP.img;
+  setCropStatus('명함 영역을 다시 찾는 중…');
+  CropCard.detectCardQuad(img).then(function (det) {
+    if (!CROP || CROP.img !== img) return;
+    CROP.quad = det.quad;
+    CROP.found = !!det.found;
+    drawCrop();
+    setCropStatus(CROP.found ? '명함을 찾았습니다 — 모서리를 끌어 미세 조정하세요' : '자동 감지 실패 — 네 모서리를 명함에 맞춰 주세요');
+  }).catch(function () { if (CROP) setCropStatus('자동 감지하지 못했습니다 — 모서리를 직접 맞춰 주세요'); });
+}
+function cropRotate90() {
+  if (!CROP || CROP.busy || !CROP.img) return;
+  CROP.busy = true;
+  var prevQuad = CROP.quad ? CropCard.rotateQuad90(CROP.quad) : null;
+  var rot;
+  try { rot = CropCard.rotate90(CROP.img); } catch (e) { CROP.busy = false; toast('사진을 회전하지 못했습니다', true); return; }
+  CROP.srcUrl = rot.dataUrl;
+  CropCard.loadImage(rot.dataUrl).then(function (img2) {
+    if (!CROP) return null;
+    CROP.img = img2;
+    if (prevQuad) { CROP.quad = prevQuad; drawCrop(); }
+    layoutCropCanvas();
+    if (prevQuad) drawCrop();
+    return CropCard.detectCardQuad(img2).then(function (det) {
+      if (!CROP) return;
+      if (det && det.found) { CROP.quad = det.quad; CROP.found = true; }
+      else if (!CROP.quad) { CROP.quad = det.quad; CROP.found = false; }
+      CROP.busy = false;
+      drawCrop();
+      setCropStatus(CROP.found ? '90° 회전했습니다 — 모서리를 확인하세요' : '90° 회전했습니다 — 네 모서리를 명함에 맞춰 주세요');
+    });
+  }).catch(function () {
+    if (CROP) { CROP.busy = false; toast('사진을 회전하지 못했습니다', true); }
+  });
+}
+function cropUseFull() {
+  if (!CROP || CROP.busy) return;
+  var h = CROP.handlers || {};
+  closeCropModal(false);
+  if (h.onFull) {
+    try {
+      var p = h.onFull();
+      if (p && p.catch) p.catch(function () { toast('사진을 불러오지 못했습니다', true); });
+    } catch (e) { }
+  }
+}
+function cropApply() {
+  if (!CROP || CROP.busy || !CROP.img || !CROP.quad) return;
+  CROP.busy = true;
+  var btn = $('#cropApply');
+  if (btn) { btn.disabled = true; btn.textContent = '명함을 반듯하게 펴는 중…'; }
+  setCropStatus('선택한 영역을 9:5 명함으로 보정하는 중…');
+  var img = CROP.img, quad = CROP.quad.map(function (p) { return { x: p.x, y: p.y }; });
+  setTimeout(function () {
+    if (!CROP) return;
+    var res = null;
+    try { res = CropCard.warpImage(img, quad); } catch (e) { res = null; }
+    if (!res || !res.dataUrl) {
+      CROP.busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = '이 영역으로 인식·저장'; }
+      setCropStatus('영역을 펴지 못했습니다 — 모서리를 다시 맞춰 주세요');
+      toast('명함 영역을 변환하지 못했습니다', true);
+      return;
+    }
+    var h = CROP.handlers || {};
+    closeCropModal(false);
+    if (h.onApply) {
+      try {
+        var p = h.onApply(res.dataUrl);
+        if (p && p.catch) p.catch(function () { toast('사진을 준비하지 못했습니다', true); });
+      } catch (e) { }
+    }
+  }, 30);
+}
+
+/* =========================================================================
    전체 렌더 · 이벤트 · 부팅
    ========================================================================= */
 function renderAll() {
@@ -1797,8 +2131,28 @@ function bindEvents() {
   var zc = $('#zoomClose'); if (zc) zc.addEventListener('click', closeZoom);
   var zi = $('#zoomImg'); if (zi) zi.addEventListener('click', function () { zi.classList.toggle('zoomed'); });
   var zm = $('#zoom'); if (zm) zm.addEventListener('click', function (ev) { if (ev.target === zm) closeZoom(); });
+
+  /* v7: 명함 영역 자르기 모달 */
+  var cropCanvas = $('#cropCanvas');
+  if (cropCanvas) {
+    cropCanvas.addEventListener('pointerdown', onCropPointerDown);
+    cropCanvas.addEventListener('pointermove', onCropPointerMove);
+    cropCanvas.addEventListener('pointerup', onCropPointerUp);
+    cropCanvas.addEventListener('pointercancel', onCropPointerUp);
+  }
+  var cClose = $('#cropClose'); if (cClose) cClose.addEventListener('click', function () { closeCropModal(true); });
+  var cAuto = $('#cropAuto'); if (cAuto) cAuto.addEventListener('click', cropAutoFit);
+  var cRot = $('#cropRotate'); if (cRot) cRot.addEventListener('click', cropRotate90);
+  var cFull = $('#cropFull'); if (cFull) cFull.addEventListener('click', cropUseFull);
+  var cApply = $('#cropApply'); if (cApply) cApply.addEventListener('click', cropApply);
+  window.addEventListener('resize', function () {
+    var m = $('#cropModal');
+    if (CROP && m && !m.hidden) { layoutCropCanvas(); drawCrop(); }
+  });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
+    var cmod = $('#cropModal');
+    if (cmod && !cmod.hidden) { closeCropModal(true); return; }
     if (!$('#zoom').hidden) { closeZoom(); return; }
     if (!$('#photoPicker').hidden) { closePhotoPicker(); return; }
     if (!$('#qrModal').hidden) { closeMyQr(); return; }
