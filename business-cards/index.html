@@ -467,6 +467,36 @@ svg{display:block}
 .qr-btns .btn-primary{height:46px;font-size:14px}
 .qr-btns .btn-ghost{height:44px;font-size:13.5px}
 .share-text{margin:12px 0;padding:12px 13px;background:var(--panel2);border:1px solid var(--line);border-radius:13px;text-align:left;font-size:13px;font-weight:600;color:var(--text);line-height:1.6;white-space:pre-wrap;word-break:break-word}
+/* v9: 내 명함 전달 바텀 시트 — 9:5 앞면 명함 미리보기 · 카톡·문자 전달 */
+.share-panel{max-width:680px}
+.share-body{padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.share-preview{margin:0 0 12px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.share-front{position:relative;width:100%;aspect-ratio:9/5;border-radius:12px;overflow:hidden;background:#f8fafc;border:1px solid #d1d5db;box-shadow:0 10px 24px rgba(15,23,42,.16);display:flex;align-items:center;justify-content:center}
+.share-front img{width:100%;height:100%;object-fit:cover;display:block}
+.share-front.is-loading{flex-direction:column;gap:8px;font-size:12px;font-weight:700;color:var(--muted);border-color:#e2e8f0;box-shadow:none}
+.share-front.is-empty{flex-direction:column;gap:5px;padding:14px;text-align:center;border:1px dashed #cbd5e1;box-shadow:none}
+.share-empty-ic{width:38px;height:38px;border-radius:12px;background:var(--blue-soft);color:var(--blue-d);display:flex;align-items:center;justify-content:center}
+.share-empty-ic .ic{width:20px;height:20px}
+.share-front.is-empty b{font-size:13.5px;font-weight:800;color:var(--navy2)}
+.share-front.is-empty span{font-size:12px;color:var(--muted);line-height:1.45}
+.share-add-photo{display:inline-flex;align-items:center;gap:4px;height:34px;margin-top:4px;padding:0 13px;border-radius:999px;background:#fff;border:1.5px solid #cbd5e1;color:var(--navy2);font-size:12.5px;font-weight:800}
+.share-add-photo .ic-sm{width:14px;height:14px}
+.share-add-photo:active{transform:scale(.97)}
+.share-preview .share-text{margin:11px 0 0}
+.share-actions{display:flex;flex-direction:column;gap:8px}
+.share-primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:14px;background:linear-gradient(145deg,#16346f,var(--navy) 60%,#081a3d);color:#fff;font-size:15.5px;font-weight:800;letter-spacing:-.02em;box-shadow:0 10px 24px rgba(11,35,80,.3)}
+.share-primary .ic{width:21px;height:21px}
+.share-primary:active{transform:scale(.985)}
+.share-sms-label{display:flex;align-items:center;gap:5px;margin:5px 2px -1px;font-size:12px;font-weight:800;color:var(--muted);letter-spacing:-.01em}
+.share-sms-label .ic-sm{width:14px;height:14px;color:var(--blue-d)}
+.share-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.share-btn{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;height:46px;padding:0 6px;border-radius:13px;background:var(--panel);border:1.5px solid var(--line);color:var(--navy2);font-size:13px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;text-decoration:none}
+.share-btn .ic-sm{width:16px;height:16px;flex:0 0 auto;color:var(--blue-d)}
+.share-btn:active{transform:scale(.985);background:var(--panel2)}
+.share-btn[disabled]{opacity:.42;pointer-events:none}
+.share-hint{display:flex;align-items:flex-start;gap:6px;margin:0;padding:9px 11px;border-radius:11px;background:var(--blue-soft);border:1px solid #d5e1ff;color:var(--navy2);font-size:11.5px;font-weight:600;line-height:1.5}
+.share-hint .ic-sm{flex:0 0 auto;margin-top:2px;color:var(--blue-d)}
+.share-hint b{font-weight:800;color:var(--navy)}
 
 /* 편집 폼 */
 .ed-photos{display:flex;gap:8px;padding:12px 14px 0}
@@ -786,9 +816,9 @@ svg{display:block}
   <div class="qr-panel" id="qrPanel" role="dialog" aria-modal="true" aria-label="내 명함 QR"></div>
 </div>
 
-<!-- 내 명함 전달(공유) 시트 -->
-<div class="sheet-backdrop qr-backdrop" id="shareModal" hidden>
-  <div class="qr-panel" id="sharePanel" role="dialog" aria-modal="true" aria-label="내 명함 전달"></div>
+<!-- 내 명함 전달(공유) 바텀 시트 (v9) -->
+<div class="sheet-backdrop" id="shareModal" hidden>
+  <div class="sheet-panel share-panel" id="sharePanel" role="dialog" aria-modal="true" aria-label="내 명함 전달"></div>
 </div>
 
 <!-- 명함 사진 촬영 · 업로드 선택 시트 -->
@@ -846,10 +876,10 @@ svg{display:block}
 <input type="file" id="filePickCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="filePickGal" accept="image/*" hidden>
 
-<script src="./js/core.js?v=8"></script>
-<script src="./js/ocr.js?v=8"></script>
-<script src="./vendor/qrcode.js?v=8"></script>
-<script src="./js/crop.js?v=8"></script>
-<script src="./js/ui.js?v=8"></script>
+<script src="./js/core.js?v=9"></script>
+<script src="./js/ocr.js?v=9"></script>
+<script src="./vendor/qrcode.js?v=9"></script>
+<script src="./js/crop.js?v=9"></script>
+<script src="./js/ui.js?v=9"></script>
 </body>
 </html>

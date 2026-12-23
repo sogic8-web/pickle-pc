@@ -13,6 +13,8 @@ var SCAN = { queue: [], busy: false, lastApiAt: 0 };
 var PICK_TARGET = 'back';
 var TOAST_TIMER = null;
 var CROP = null;        /* v7: 명함 영역 자르기 모달 상태 { srcUrl, img, quad, found, handlers, busy, drag, layout } */
+var SHARE = null;       /* v9: 내 명함 전달 시트 상태 { gen, c, text, dataUrl, loading, file } */
+var SHARE_GEN = 0;
 var CROP_PAD = 22;      /* 꼭짓점 핸들이 사진 모서리에서 잘리지 않도록 두는 여백(px) */
 var CROP_HANDLE_HIT = 26; /* 손가락 터치용 꼭짓점 히트 반경(px) — 지름 52px */
 
@@ -1595,53 +1597,225 @@ function fallbackCopyPlain(t) {
     return !!ok;
   } catch (e) { return false; }
 }
-function openShareSheet() {
-  var c = STATE.myCard; if (!c) return;
-  var panel = $('#sharePanel'); if (!panel) return;
-  var text = myCardSummaryText(c);
-  panel.innerHTML =
-    '<button class="icon-btn qr-close" id="shareClose" type="button" aria-label="닫기">' + icon('close') + '</button>' +
-    '<h2 class="qr-title">내 명함 전달</h2>' +
-    '<p class="qr-sub">이 기기에서는 공유 창을 바로 열 수 없어요. 아래 내용을 복사하거나 연락처 파일로 저장해 전달하세요.</p>' +
-    '<div class="share-text" id="shareText">' + esc(text) + '</div>' +
-    '<div class="qr-btns">' +
-    '<button class="btn-primary" id="shareCopy" type="button">' + icon('copy') + '텍스트 복사</button>' +
-    '<button class="btn-ghost" id="shareVcf" type="button">' + icon('download') + '연락처 파일(.vcf) 저장</button>' +
+/* =========================================================================
+   내 명함 전달 시트 (v9)
+   — 카톡·문자 등 앱 공유 창에는 앞면 명함 사진(image/jpeg 단일 파일) + 연락처
+     텍스트만 넘긴다(.vcf 혼합 금지). 시트를 여는 순간 frontJpgFile 을 미리
+     준비(prefetch)해 navigator.share 호출 때 await 로 user activation 이
+     만료되지 않게 한다.
+   ========================================================================= */
+function shareFileSafeName(c) {
+  return String((c && c.name) || '내명함').replace(/[\\/:*?"<>|]/g, '_').trim() || '내명함';
+}
+function sharePhotoFileName(c) { return '명함_' + shareFileSafeName(c) + '.jpg'; }
+
+/* data URL → Blob (동기) — 시트를 여는 즉시 File 을 만들기 위해 */
+function shareDataUrlToBlobSync(dataUrl) {
+  try {
+    var s = String(dataUrl || '');
+    var i = s.indexOf(',');
+    if (i < 0) return null;
+    var head = s.slice(0, i), body = s.slice(i + 1);
+    var mime = (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+    if (head.indexOf(';base64') < 0) return new Blob([decodeURIComponent(body)], { type: mime });
+    var bin = atob(body), len = bin.length, arr = new Uint8Array(len);
+    for (var k = 0; k < len; k++) arr[k] = bin.charCodeAt(k);
+    return new Blob([arr], { type: mime });
+  } catch (e) { return null; }
+}
+/* 앞면 명함 사진 data URL — 기기 캐시(localStorage) 우선, 없으면 비공개 저장소(ensureImage)에서 받는다 */
+function resolveShareFrontDataUrl(c) {
+  if (!c || !c.front) return Promise.resolve('');
+  var local = imgGet(c.front);
+  if (local) return Promise.resolve(local);
+  if (typeof hasToken === 'function' && hasToken()) return ensureImage(c.front);
+  return Promise.resolve('');
+}
+/* 앞면 명함 사진 Blob — 캐시든 비공개 GitHub 저장소든 최종적으로 image/jpeg Blob 으로 */
+function getFrontBlob(c, dataUrl) {
+  c = c || STATE.myCard;
+  var srcP = dataUrl ? Promise.resolve(dataUrl) : resolveShareFrontDataUrl(c);
+  return srcP.then(function (du) {
+    if (!du) return null;
+    var blob = shareDataUrlToBlobSync(du);
+    if (!blob) return null;
+    if (blob.type === 'image/jpeg') return blob;
+    /* JPEG 가 아니면 캔버스로 JPEG 재인코딩 */
+    return blobToDataUrl(blob).then(function (raw) { return resizeDataUrl(raw, 2000, 0.92); })
+      .then(function (jpegUrl) { return shareDataUrlToBlobSync(jpegUrl); });
+  }).catch(function () { return null; });
+}
+/* frontJpgFile — File([blob], '명함_<이름>.jpg', { type: 'image/jpeg' }) */
+function getFrontShareFile(c, dataUrl) {
+  c = c || STATE.myCard;
+  return getFrontBlob(c, dataUrl).then(function (blob) {
+    if (!blob) return null;
+    try { return new File([blob], sharePhotoFileName(c), { type: 'image/jpeg' }); }
+    catch (e) { return null; }
+  }).catch(function () { return null; });
+}
+function shareSyncFileFromDataUrl(c, dataUrl) {
+  var blob = shareDataUrlToBlobSync(dataUrl);
+  if (!blob || blob.type !== 'image/jpeg') return null;
+  try { return new File([blob], sharePhotoFileName(c), { type: 'image/jpeg' }); }
+  catch (e) { return null; }
+}
+function shareFrontHtml() {
+  var s = SHARE;
+  if (s && s.dataUrl) {
+    return '<div class="share-front" id="shareFront"><img src="' + esc(s.dataUrl) + '" alt="내 명함 앞면 명함" id="shareFrontImg"></div>';
+  }
+  if (s && s.loading) {
+    return '<div class="share-front is-loading" id="shareFront"><span class="spinner"></span><span>앞면 명함 사진을 불러오는 중…</span></div>';
+  }
+  return '<div class="share-front is-empty" id="shareFront">' +
+    '<div class="share-empty-ic">' + icon('image') + '</div>' +
+    '<b>앞면 명함 사진이 없습니다</b>' +
+    '<span>앞면 명함 사진을 등록하면 사진과 함께 전달됩니다</span>' +
+    '<button class="share-add-photo" id="shareAddPhoto" type="button" data-share-act="addphoto">' + icon('plus', 'ic-sm') + '사진 추가</button>' +
     '</div>';
-  $('#shareClose').onclick = closeShareSheet;
-  $('#shareCopy').onclick = function () {
-    copyPlainText(text).then(function (ok) { toast(ok ? '내 명함 정보를 복사했습니다' : '복사하지 못했습니다', !ok); });
-  };
-  $('#shareVcf').onclick = function () {
-    downloadFile(myCardVcfFileName(c), vCardOf(c), 'text/vcard;charset=utf-8');
-    toast('내 명함 연락처 파일(.vcf)을 저장했습니다');
-  };
+}
+function renderShareSheet() {
+  var c = STATE.myCard, s = SHARE;
+  var panel = $('#sharePanel'); if (!panel || !c || !s) return;
+  var text = s.text || myCardSummaryText(c);
+  var smsHref = 'sms:?&body=' + encodeURIComponent(text || '');
+  var hasPhoto = !!s.dataUrl;
+  panel.innerHTML =
+    '<div class="sheet-head">' +
+    '<h2>내 명함 전달</h2>' +
+    '<button class="icon-btn" id="shareClose" type="button" data-share-act="close" aria-label="닫기">' + icon('close') + '</button>' +
+    '</div>' +
+    '<div class="sheet-body share-body">' +
+    '<div class="share-preview">' + shareFrontHtml() +
+    '<div class="share-text" id="shareText">' + esc(text) + '</div>' +
+    '</div>' +
+    '<div class="share-actions">' +
+    '<button class="share-primary" id="sharePhotoBtn" type="button" data-share-act="photo">' + icon('share') + '카톡·앱으로 사진 전달</button>' +
+    '<div class="share-sms-label">' + icon('message', 'ic-sm') + '문자로 보내기 (SMS)</div>' +
+    '<div class="share-row">' +
+    '<a class="share-btn" id="shareSms" data-share-act="sms" href="' + esc(smsHref) + '">' + icon('message', 'ic-sm') + '문자로 열기 (텍스트)</a>' +
+    '<button class="share-btn" id="shareSaveImg" type="button" data-share-act="saveimg"' + (hasPhoto ? '' : ' disabled') + '>' + icon('download', 'ic-sm') + '사진 저장</button>' +
+    '</div>' +
+    '<p class="share-hint">' + icon('info', 'ic-sm') + '<span>사진을 문자로 보낼 땐 위 <b>카톡·앱으로 사진 전달</b> → 공유 창에서 <b>메시지</b>를 선택하세요.</span></p>' +
+    '<div class="share-row">' +
+    '<button class="share-btn" id="shareCopy" type="button" data-share-act="copy">' + icon('copy', 'ic-sm') + '문구 복사</button>' +
+    '<button class="share-btn" id="shareVcf" type="button" data-share-act="vcf">' + icon('download', 'ic-sm') + '연락처 파일 (.vcf)</button>' +
+    '</div>' +
+    '</div>' +
+    '</div>';
+}
+function openShareSheet() {
+  var c = STATE.myCard;
+  if (!c) { openMyEditor(); return; }
+  var panel = $('#sharePanel'); if (!panel) return;
+  var gen = ++SHARE_GEN;
+  var text = myCardSummaryText(c);
+  var local = c.front ? imgGet(c.front) : '';
+  var file = local ? shareSyncFileFromDataUrl(c, local) : null;
+  SHARE = { gen: gen, c: c, text: text, dataUrl: local || '', loading: !!c.front && !local, file: file };
+  renderShareSheet();
   var modal = $('#shareModal'); if (modal) modal.hidden = false;
+  if (c.front && (!local || !file)) {
+    /* 기기 캐시에 없거나 JPEG 가 아니라면 시트를 여는 즉시 미리 준비(prefetch) */
+    resolveShareFrontDataUrl(c).then(function (du) {
+      if (!SHARE || SHARE.gen !== gen) return null;
+      return getFrontShareFile(c, du).then(function (f) {
+        if (!SHARE || SHARE.gen !== gen) return;
+        SHARE.dataUrl = du || '';
+        SHARE.file = f;
+        SHARE.loading = false;
+        renderShareSheet();
+      });
+    }).catch(function () {
+      if (SHARE && SHARE.gen === gen) { SHARE.loading = false; renderShareSheet(); }
+    });
+  }
 }
 function closeShareSheet() {
   var modal = $('#shareModal'); if (modal) modal.hidden = true;
+  SHARE_GEN++;
+  SHARE = null;
 }
-function shareMyCard() {
-  var c = STATE.myCard;
-  if (!c) { openMyEditor(); return; }
-  var text = myCardSummaryText(c);
-  var file = null;
-  try { file = new File([vCardOf(c)], myCardVcfFileName(c), { type: 'text/vcard' }); } catch (e) { file = null; }
-  if (navigator.share) {
-    var fail = function (err) { if (err && err.name === 'AbortError') return; openShareSheet(); };
-    if (file && navigator.canShare) {
-      var can = false;
-      try { can = navigator.canShare({ files: [file] }); } catch (e) { can = false; }
-      if (can) {
-        navigator.share({ files: [file], title: '내 명함', text: text }).then(function () { toast('내 명함을 공유했습니다'); }, fail);
-        return;
-      }
+function shareTitleOf(c) { return '내 명함' + (c && c.name ? ' - ' + c.name : ''); }
+function sharePhotoToApps() {
+  var c = STATE.myCard; if (!c) return;
+  var s = SHARE;
+  var text = (s && s.text) || myCardSummaryText(c);
+  var title = shareTitleOf(c);
+  if (s && s.loading) { toast('앞면 명함 사진을 불러오는 중입니다. 잠시 후 다시 눌러 주세요', true); return; }
+  var file = s && s.file;
+  if (file && navigator.share) {
+    var canFiles = false;
+    if (typeof navigator.canShare === 'function') {
+      try { canFiles = navigator.canShare({ files: [file] }); } catch (e) { canFiles = false; }
     }
-    navigator.share({ title: '내 명함', text: text }).then(function () { toast('내 명함을 공유했습니다'); }, fail);
+    if (canFiles) {
+      /* 안드로이드·삼성 브라우저·카카오톡: image/jpeg 단일 파일 + 텍스트 조합만 넘긴다 */
+      try {
+        navigator.share({ files: [file], title: title, text: text }).then(function () {
+          toast('내 명함을 공유했습니다');
+        }, function (err) {
+          if (err && err.name === 'AbortError') return;
+          toast('공유 창을 열지 못했습니다', true);
+        });
+      } catch (e) { toast('공유 창을 열지 못했습니다', true); }
+      return;
+    }
+  }
+  if (navigator.share) {
+    try {
+      navigator.share({ title: title, text: text }).then(function () {
+        toast(file ? '이 브라우저는 사진 공유를 지원하지 않아 텍스트로 공유했습니다' : '내 명함 정보를 텍스트로 공유했습니다');
+      }, function (err) {
+        if (err && err.name === 'AbortError') return;
+        toast('공유 창을 열지 못했습니다', true);
+      });
+    } catch (e) { toast('공유 창을 열지 못했습니다', true); }
     return;
   }
-  openShareSheet();
+  /* Web Share API 미지원 — 사진 저장 + 문구 복사 폴백 */
+  var saved = false;
+  if (file) { downloadFile(sharePhotoFileName(c), file, 'image/jpeg'); saved = true; }
+  copyPlainText(text).then(function (ok) {
+    if (saved) toast('공유 창을 지원하지 않아 사진을 저장하고 문구를 복사했습니다');
+    else toast(ok ? '공유 창을 지원하지 않아 문구를 복사했습니다' : '공유 창을 지원하지 않습니다 — 문구 복사·사진 저장을 눌러 주세요', !ok);
+  });
 }
+function saveSharePhoto() {
+  var c = STATE.myCard; if (!c) return;
+  var s = SHARE;
+  var file = s && s.file;
+  if (!file && s && s.dataUrl) file = shareSyncFileFromDataUrl(c, s.dataUrl);
+  if (!file) { toast('앞면 명함 사진이 없습니다 — 사진 추가를 눌러 등록해 주세요', true); return; }
+  downloadFile(sharePhotoFileName(c), file, 'image/jpeg');
+  toast('앞면 명함 사진을 저장했습니다');
+}
+function copyShareText() {
+  var c = STATE.myCard; if (!c) return;
+  var text = (SHARE && SHARE.text) || myCardSummaryText(c);
+  copyPlainText(text).then(function (ok) { toast(ok ? '내 명함 문구를 복사했습니다' : '복사하지 못했습니다', !ok); });
+}
+function downloadShareVcf() {
+  var c = STATE.myCard; if (!c) return;
+  downloadFile(myCardVcfFileName(c), vCardOf(c), 'text/vcard;charset=utf-8');
+  toast('내 명함 연락처 파일(.vcf)을 저장했습니다');
+}
+function addSharePhoto() {
+  var c = STATE.myCard; if (!c) return;
+  closeShareSheet();
+  openPhotoPicker({ context: 'my', side: 'front' });
+}
+function onShareAction(act, el) {
+  if (act === 'close') { closeShareSheet(); return; }
+  if (act === 'photo') { sharePhotoToApps(); return; }
+  if (act === 'sms') { toast('문자 앱이 열립니다 — 사진은 위 카톡·앱으로 사진 전달 → 메시지로 보내세요'); return; }
+  if (act === 'saveimg') { saveSharePhoto(); return; }
+  if (act === 'copy') { copyShareText(); return; }
+  if (act === 'vcf') { downloadShareVcf(); return; }
+  if (act === 'addphoto') { addSharePhoto(); return; }
+}
+function shareMyCard() { openShareSheet(); }
 
 /* =========================================================================
    명함 영역 자르기 모달 (v7)
@@ -2128,6 +2302,11 @@ function bindEvents() {
   if (qrModal) qrModal.addEventListener('click', function (ev) { if (ev.target === qrModal) closeMyQr(); });
   var shareModal = $('#shareModal');
   if (shareModal) shareModal.addEventListener('click', function (ev) { if (ev.target === shareModal) closeShareSheet(); });
+  var sharePanel = $('#sharePanel');
+  if (sharePanel) sharePanel.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-share-act]');
+    if (el) onShareAction(el.getAttribute('data-share-act'), el);
+  });
   var zc = $('#zoomClose'); if (zc) zc.addEventListener('click', closeZoom);
   var zi = $('#zoomImg'); if (zi) zi.addEventListener('click', function () { zi.classList.toggle('zoomed'); });
   var zm = $('#zoom'); if (zm) zm.addEventListener('click', function (ev) { if (ev.target === zm) closeZoom(); });
