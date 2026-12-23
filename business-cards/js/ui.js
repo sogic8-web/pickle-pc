@@ -142,23 +142,17 @@ function renderCards() {
 function cardRowHtml(c) {
   var path = c.front || '';
   var cached = path ? imgGet(path) : '';
-  var phone = c.mobile || c.tel || '';
-  var d = digitsOnly(phone);
   var thumb = cached
     ? '<img src="' + esc(cached) + '" alt="">'
     : '<div class="avatar" style="background:' + avatarBg(c.name || c.company) + '">' + esc(initials(c.name || c.company)) + '</div>';
   var meta = [c.dept, groupName(c.groupId)].filter(Boolean).join(' · ');
-  return '<article class="bcard" data-id="' + esc(c.id) + '">' +
+  return '<article class="bcard" data-id="' + esc(c.id) + '" data-open="' + esc(c.id) + '" role="button" tabindex="0" aria-label="' + esc((c.name || '명함') + ' 상세 보기') + '">' +
     '<div class="bc-thumb"' + (path && !cached ? ' data-img="' + esc(path) + '"' : '') + '>' + thumb + '</div>' +
-    '<div class="bc-main" data-open="' + esc(c.id) + '" role="button" tabindex="0">' +
+    '<div class="bc-main">' +
     '<div class="bc-name-row"><span class="bc-name">' + esc(c.name || '(이름 없음)') + '</span>' +
     (c.title ? '<span class="bc-title">' + esc(c.title) + '</span>' : '') + '</div>' +
     (c.company ? '<div class="bc-company">' + esc(c.company) + '</div>' : '') +
     '<div class="bc-meta">' + esc(meta) + '</div>' +
-    '</div>' +
-    '<div class="bc-actions">' +
-    '<a class="bc-ibtn' + (d ? '' : ' disabled') + '" href="' + (d ? 'tel:' + d : '#') + '" aria-label="전화">' + icon('phone') + '</a>' +
-    '<a class="bc-ibtn sms' + (d ? '' : ' disabled') + '" href="' + (d ? 'sms:' + d : '#') + '" aria-label="문자">' + icon('message') + '</a>' +
     '</div></article>';
 }
 function hydrateThumbs() {
