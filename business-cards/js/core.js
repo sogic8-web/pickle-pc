@@ -150,9 +150,25 @@ function imgGet(path) {
 }
 function imgPut(path, dataUrl) {
   if (!path || !dataUrl) return false;
-  var ok = lsSet(LS.imgPrefix + path, dataUrl);
-  if (!ok && typeof toast === 'function') toast('기기 저장 공간이 부족해 사진을 저장하지 못했습니다', true);
-  return ok;
+  if (lsSet(LS.imgPrefix + path, dataUrl)) return true;
+  /* 기기 저장 공간이 부족하면: 이미 비공개 저장소에 올라가 대기열에 없는 오래된 캐시부터 비워 자리를 만든다(원격에서 다시 받을 수 있음). */
+  if (hasToken()) {
+    var queued = {};
+    IMG_QUEUE.forEach(function (p) { queued[LS.imgPrefix + p] = 1; });
+    var keys = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(LS.imgPrefix) === 0 && k !== LS.imgPrefix + path && !queued[k]) keys.push(k);
+      }
+    } catch (e) { keys = []; }
+    for (var j = 0; j < keys.length; j++) {
+      lsDel(keys[j]);
+      if (lsSet(LS.imgPrefix + path, dataUrl)) return true;
+    }
+  }
+  if (typeof toast === 'function') toast('기기 저장 공간이 부족해 사진을 저장하지 못했습니다', true);
+  return false;
 }
 function imgDel(path) { if (path) lsDel(LS.imgPrefix + path); }
 function queueLoad() {
