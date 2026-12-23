@@ -104,28 +104,26 @@ svg{display:block}
 .search-box input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,107,255,.13)}
 .search-box input::placeholder{color:var(--muted2)}
 .search-box .q-clear{position:absolute;right:8px;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted)}
-.toolbar{display:flex;align-items:center;gap:8px;margin-top:10px}
-.chips{display:flex;gap:7px;overflow-x:auto;flex:1 1 auto;padding:2px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.chips::-webkit-scrollbar{display:none}
-.chip{
-  flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border-radius:999px;
-  background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;
+.toolbar{display:flex;align-items:center;gap:8px;margin-top:10px;margin-bottom:12px;flex-wrap:nowrap}
+.group-filter{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 12px;border-radius:10px;
+  background:var(--navy);border:1px solid var(--navy);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;
+  box-shadow:0 4px 10px rgba(11,35,80,.2);max-width:152px;
 }
-.chip .n{font-size:11px;font-weight:700;color:var(--muted2)}
-.chip.active{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 4px 10px rgba(11,35,80,.2)}
-.chip.active .n{color:rgba(255,255,255,.72)}
-.sort-sel{
-  flex:0 0 auto;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
-  padding:0 8px;font-size:12.5px;font-weight:600;color:var(--muted);outline:none;
+.group-filter .gname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:76px}
+.group-filter .n{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.72)}
+.group-filter .x{font-size:15px;line-height:1;font-weight:600;color:rgba(255,255,255,.82);margin-left:1px}
+.group-filter:active{transform:scale(.98)}
+.toolbar .sort-sel{
+  flex:1 1 auto;min-width:0;width:0;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
+  padding:0 8px 0 11px;font-size:13px;font-weight:700;color:var(--navy2);outline:none;
 }
-
-.list-head{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px}
-.list-head .cnt{font-size:12.5px;font-weight:700;color:var(--muted)}
-.btn-outline{
-  display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border-radius:10px;
-  background:var(--blue-soft);color:var(--blue-d);font-size:12.5px;font-weight:700;border:1px solid #d5e1ff;
+.btn-add-manual{
+  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;padding:0 12px;border-radius:10px;
+  background:var(--blue-soft);color:var(--blue-d);border:1px solid #d5e1ff;font-size:12.5px;font-weight:700;white-space:nowrap;
 }
-.btn-outline:active{transform:scale(.98)}
+.btn-add-manual .ic-sm{width:14px;height:14px}
+.btn-add-manual:active{transform:scale(.98)}
 
 /* ---------------- 명함 카드 (리스트) ---------------- */
 .card-list{display:flex;flex-direction:column;gap:9px}
@@ -220,13 +218,28 @@ svg{display:block}
 .sec-title{display:flex;align-items:center;gap:7px;margin:18px 2px 9px;font-size:14px;font-weight:800;color:var(--navy);letter-spacing:-.02em}
 .sec-title:first-child{margin-top:2px}
 .sec-title .ic-sm{color:var(--blue)}
+.g-hint{margin:-3px 2px 10px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.g-edit-toggle{
+  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:34px;min-width:34px;padding:0 9px;
+  border-radius:10px;background:var(--panel);border:1px solid var(--line);color:var(--navy2);font-size:12.5px;font-weight:700;
+  box-shadow:var(--shadow);
+}
+.g-edit-toggle.active{background:var(--navy);border-color:var(--navy);color:#fff;padding:0 12px;box-shadow:0 4px 10px rgba(11,35,80,.2)}
+.g-edit-toggle:active{transform:scale(.97)}
 .g-row{display:flex;align-items:center;gap:10px;padding:12px 13px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;box-shadow:var(--shadow)}
+.g-open{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;text-align:left;padding:0;background:none;border:0}
+.g-open:active .g-name{color:var(--blue-d)}
+.g-open:focus-visible{outline:2.5px solid var(--blue);outline-offset:3px;border-radius:8px}
+.g-chev{display:flex;align-items:center;justify-content:center;width:22px;flex:0 0 auto;color:var(--muted2)}
+.g-chev svg{width:18px;height:18px}
 .g-ico{width:36px;height:36px;border-radius:11px;background:var(--blue-soft);color:var(--blue-d);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .g-info{flex:1 1 auto;min-width:0}
 .g-name{font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:5px}
 .g-sub{font-size:11.5px;color:var(--muted)}
 .g-tag{font-size:10px;font-weight:700;color:var(--muted2);border:1px solid var(--line);padding:1px 5px;border-radius:5px}
-.g-actions{display:flex;gap:5px}
+.g-actions{display:flex;gap:5px;flex:0 0 auto}
+.g-actions .btn-sm{height:32px;padding:0 9px;gap:3px}
+.g-actions .btn-sm[disabled]{opacity:.36;cursor:default}
 .add-group{display:flex;gap:7px;margin-top:10px}
 .add-group input{flex:1 1 auto;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);padding:0 12px;outline:none;font-size:14px}
 .add-group input:focus{border-color:var(--blue)}
@@ -529,17 +542,14 @@ svg{display:block}
         <button class="q-clear" id="qClear" type="button" aria-label="검색어 지우기" hidden><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="toolbar">
-        <div class="chips" id="groupChips"></div>
+        <button class="group-filter" id="groupFilter" type="button" aria-pressed="false">전체<span class="n">0</span></button>
         <select class="sort-sel" id="sortSel" aria-label="정렬">
           <option value="recent">최근 등록순</option>
           <option value="name">이름순</option>
           <option value="company">회사순</option>
         </select>
-      </div>
-      <div class="list-head">
-        <span class="cnt" id="listCount">0장</span>
-        <button class="btn-outline" id="btnAddManual" type="button">
-          <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <button class="btn-add-manual" id="btnAddManual" type="button">
+          <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           직접 입력
         </button>
       </div>
@@ -598,8 +608,11 @@ svg{display:block}
     <section class="view" id="view-groups" hidden>
       <div class="sec-title">
         <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 7.4a1.8 1.8 0 0 1 1.8-1.8h4l1.8 2h7.8a1.8 1.8 0 0 1 1.8 1.8v7.4a1.8 1.8 0 0 1-1.8 1.8H5.2a1.8 1.8 0 0 1-1.8-1.8V7.4Z"/></svg>
-        그룹 관리
+        <span>그룹 관리</span>
+        <span class="sp"></span>
+        <button class="g-edit-toggle" id="btnGroupEdit" type="button" aria-label="그룹 수정·삭제" aria-pressed="false"></button>
       </div>
+      <p class="g-hint" id="groupHint">그룹을 누르면 그 그룹의 명함만 모아 봅니다.</p>
       <div id="groupList"></div>
       <div class="add-group">
         <input id="newGroupName" type="text" placeholder="새 그룹 이름 (예: 거래처)" maxlength="20" autocomplete="off">
@@ -771,9 +784,9 @@ svg{display:block}
 <input type="file" id="filePickCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="filePickGal" accept="image/*" hidden>
 
-<script src="./js/core.js?v=3"></script>
-<script src="./js/ocr.js?v=3"></script>
-<script src="./vendor/qrcode.js?v=3"></script>
-<script src="./js/ui.js?v=3"></script>
+<script src="./js/core.js?v=4"></script>
+<script src="./js/ocr.js?v=4"></script>
+<script src="./vendor/qrcode.js?v=4"></script>
+<script src="./js/ui.js?v=4"></script>
 </body>
 </html>

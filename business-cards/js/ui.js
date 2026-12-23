@@ -4,7 +4,7 @@
    ========================================================================= */
 'use strict';
 
-var UI = { view: 'cards', q: '', group: 'all', sort: 'recent', detailId: null, detailSide: 'front' };
+var UI = { view: 'cards', q: '', group: 'all', sort: 'recent', detailId: null, detailSide: 'front', groupEditMode: false };
 var EDIT = null;        /* 편집/확인 중인 명함 {mode, cardId, queueId, fields, front, back, ocrFront, ocrBack, engine, label, errors, groupId, metDate, metPlace, busy} */
 var MYED = null;        /* 내 명함 등록/수정 시트 상태 {fields, front, back, ocrFront, ocrBack, engine, label, errors, ocrRunning, busy} */
 var PHOTO_PICK = null;  /* 사진 선택 대상 { context:'detail'|'my', cardId, side:'front'|'back' } */
@@ -66,6 +66,7 @@ function toast(msg, isErr) {
 /* ------------------------------ 뷰 전환 ------------------------------ */
 function switchView(name) {
   if (['cards', 'scan', 'groups', 'settings'].indexOf(name) < 0) name = 'cards';
+  if (name !== 'groups') UI.groupEditMode = false;
   UI.view = name;
   $$('.view').forEach(function (v) { v.hidden = true; });
   var v = $('#view-' + name);
@@ -100,22 +101,23 @@ function updateSyncUI() {
 /* ------------------------------ 명함첩 ------------------------------ */
 function renderCards() {
   renderMyCard();
-  var chips = [{ id: 'all', name: '전체', count: STATE.cards.length }].concat(STATE.groups.map(function (g) {
-    return { id: g.id, name: g.name, count: groupCount(g.id) };
-  }));
   if (UI.group !== 'all' && !STATE.groups.some(function (g) { return g.id === UI.group; })) UI.group = 'all';
-  var chipsEl = $('#groupChips');
-  if (chipsEl) {
-    chipsEl.innerHTML = chips.map(function (c) {
-      return '<button type="button" class="chip' + (UI.group === c.id ? ' active' : '') + '" data-group="' + esc(c.id) + '">' +
-        esc(c.name) + '<span class="n">' + c.count + '</span></button>';
-    }).join('');
+  var activeG = UI.group !== 'all' ? groupById(UI.group) : null;
+  var gf = $('#groupFilter');
+  if (gf) {
+    if (activeG) {
+      gf.setAttribute('aria-pressed', 'true');
+      gf.setAttribute('aria-label', activeG.name + ' 그룹 필터 — 탭하면 전체 보기');
+      gf.innerHTML = '<span class="gname">' + esc(activeG.name) + '</span><span class="n">' + groupCount(activeG.id) + '</span><span class="x" aria-hidden="true">×</span>';
+    } else {
+      gf.setAttribute('aria-pressed', 'false');
+      gf.setAttribute('aria-label', '전체 명함 보기');
+      gf.innerHTML = '전체<span class="n">' + STATE.cards.length + '</span>';
+    }
   }
   var sortSel = $('#sortSel');
   if (sortSel && sortSel.value !== UI.sort) sortSel.value = UI.sort;
   var list = visibleCards({ q: UI.q, group: UI.group, sort: UI.sort });
-  var cnt = $('#listCount');
-  if (cnt) cnt.textContent = list.length + '장' + (list.length !== STATE.cards.length ? ' / 전체 ' + STATE.cards.length + '장' : '');
   var wrap = $('#cardList');
   var empty = $('#listEmpty');
   if (!wrap) return;
@@ -856,19 +858,39 @@ function closeZoom() {
 /* =========================================================================
    그룹 · 내보내기
    ========================================================================= */
+function applyGroupEditUI() {
+  var btn = $('#btnGroupEdit');
+  if (btn) {
+    btn.classList.toggle('active', !!UI.groupEditMode);
+    btn.setAttribute('aria-pressed', UI.groupEditMode ? 'true' : 'false');
+    btn.setAttribute('aria-label', UI.groupEditMode ? '그룹 수정·삭제 완료' : '그룹 수정·삭제');
+    btn.innerHTML = UI.groupEditMode ? icon('check', 'ic-sm') + '<span>완료</span>' : icon('edit', 'ic-sm');
+  }
+  var hint = $('#groupHint');
+  if (hint) hint.textContent = UI.groupEditMode ? '그룹 이름을 바꾸거나 그룹을 삭제할 수 있습니다.' : '그룹을 누르면 그 그룹의 명함만 모아 봅니다.';
+  var box = $('#view-groups');
+  if (box) box.classList.toggle('edit-mode', !!UI.groupEditMode);
+}
 function renderGroups() {
   var list = $('#groupList');
   if (!list) return;
+  applyGroupEditUI();
   list.innerHTML = STATE.groups.map(function (g) {
     var n = groupCount(g.id);
-    return '<div class="g-row" data-gid="' + esc(g.id) + '">' +
+    var actions = UI.groupEditMode
+      ? '<div class="g-actions">' +
+        '<button class="btn-sm" type="button" data-grename="' + esc(g.id) + '" aria-label="' + esc(g.name) + ' 이름 변경">' + icon('edit', 'ic-sm') + '<span>수정</span></button>' +
+        (g.builtin
+          ? '<button class="btn-sm" type="button" disabled aria-disabled="true" aria-label="기본 그룹은 삭제할 수 없습니다">' + icon('trash', 'ic-sm') + '<span>삭제</span></button>'
+          : '<button class="btn-sm btn-danger" type="button" data-gdel="' + esc(g.id) + '" aria-label="' + esc(g.name) + ' 삭제">' + icon('trash', 'ic-sm') + '<span>삭제</span></button>') +
+        '</div>'
+      : '<span class="g-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>';
+    return '<div class="g-row' + (UI.groupEditMode ? ' editing' : '') + '" data-gid="' + esc(g.id) + '">' +
+      '<button class="g-open" type="button" data-gopen="' + esc(g.id) + '"' + (UI.groupEditMode ? ' aria-disabled="true" tabindex="-1"' : '') + ' aria-label="' + esc(g.name) + ' 그룹 명함 ' + n + '장 보기">' +
       '<div class="g-ico">' + icon('folder') + '</div>' +
       '<div class="g-info"><div class="g-name">' + esc(g.name) + (g.builtin ? ' <span class="g-tag">기본</span>' : '') + '</div>' +
-      '<div class="g-sub">명함 ' + n + '장</div></div>' +
-      '<div class="g-actions">' +
-      '<button class="btn-sm" type="button" data-grename="' + esc(g.id) + '" aria-label="이름 변경">' + icon('edit', 'ic-sm') + '</button>' +
-      (g.builtin ? '' : '<button class="btn-sm btn-danger" type="button" data-gdel="' + esc(g.id) + '" aria-label="그룹 삭제">' + icon('trash', 'ic-sm') + '</button>') +
-      '</div></div>';
+      '<div class="g-sub">명함 ' + n + '장</div></div></button>' +
+      actions + '</div>';
   }).join('');
 }
 function addGroup() {
@@ -1585,11 +1607,10 @@ function bindEvents() {
     renderCards();
   });
   if (qClear) qClear.addEventListener('click', function () { q.value = ''; UI.q = ''; qClear.hidden = true; renderCards(); q.focus(); });
-  var chips = $('#groupChips');
-  if (chips) chips.addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-group]');
-    if (!b) return;
-    UI.group = b.getAttribute('data-group');
+  var gf = $('#groupFilter');
+  if (gf) gf.addEventListener('click', function () {
+    if (UI.group === 'all') return;
+    UI.group = 'all';
     renderCards();
   });
   var sortSel = $('#sortSel');
@@ -1668,12 +1689,23 @@ function bindEvents() {
   /* 그룹 */
   var bg = $('#btnAddGroup'); if (bg) bg.addEventListener('click', addGroup);
   var ng = $('#newGroupName'); if (ng) ng.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addGroup(); } });
+  var ge = $('#btnGroupEdit'); if (ge) ge.addEventListener('click', function () { UI.groupEditMode = !UI.groupEditMode; renderGroups(); });
   var gl = $('#groupList');
   if (gl) gl.addEventListener('click', function (ev) {
     var r = ev.target.closest('[data-grename]');
     if (r) { renameGroup(r.getAttribute('data-grename')); return; }
     var d = ev.target.closest('[data-gdel]');
-    if (d) deleteGroup(d.getAttribute('data-gdel'));
+    if (d) { deleteGroup(d.getAttribute('data-gdel')); return; }
+    var o = ev.target.closest('[data-gopen]');
+    if (o) {
+      if (UI.groupEditMode) return;
+      var gid = o.getAttribute('data-gopen');
+      var g = groupById(gid);
+      if (!g) return;
+      UI.group = gid;
+      switchView('cards');
+      toast('「' + g.name + '」 그룹 명함 ' + groupCount(gid) + '장');
+    }
   });
   var ec = $('#btnExportCsv'); if (ec) ec.addEventListener('click', exportCsv);
   var evf = $('#btnExportVcf'); if (evf) evf.addEventListener('click', exportVcf);
