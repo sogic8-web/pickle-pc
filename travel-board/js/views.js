@@ -89,7 +89,7 @@ function renderView(){
     case 'ai': html = viewAi(trip); break;
     default: html = viewHome(trip);
   }
-  app.innerHTML = '<div class="page">' + noticeHtml() + html + '</div>';
+  app.innerHTML = '<div class="page">' + noticeHtml() + (typeof autoPhotoHtml === 'function' ? autoPhotoHtml() : '') + html + '</div>';
   if(UI.view === 'files' && typeof hydrateThumbs === 'function') hydrateThumbs();
   if(typeof hydrateItemPhotoThumbs === 'function') hydrateItemPhotoThumbs();
   if(UI.view === 'cost') wireConverter();
@@ -504,6 +504,7 @@ function viewFiles(trip){
     '</div>' +
     '<input type="file" id="fileInput" class="hidden" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.xlsx,.xls,.csv,.txt,.md,.markdown,.docx,.hwpx,.hwp,.pdf,image/*">' +
     '<div class="upload-queue" id="uploadQueue">' + renderUploadQueue() + '</div>' +
+    (typeof autoPhotoToggleHtml === 'function' ? autoPhotoToggleHtml('filesAutoPhoto', autoPhotoSetting(), 'AI로 일정을 추출할 때 적용 · 위키백과·위키미디어 무료 API · 식당/이동 제외 · 나중에 교체·삭제 가능') : '') +
     '<div class="tiny muted" style="margin-top:10px">🔒 파일 원본은 <b>이 기기의 브라우저(IndexedDB)</b>에만 저장되고, 파일 목록과 추출한 텍스트는 비공개 저장소로 동기화됩니다. 다른 기기에서는 목록만 보이고 원본은 이 기기에서 다시 올려야 합니다.</div>' +
   '</div>';
 
@@ -902,6 +903,7 @@ function tfImportCardHtml(imp){
     '<label class="fld" style="display:block;margin-top:10px"><span class="lbl">📋 또는 일정 글 붙여넣기</span>' +
       '<textarea class="area-in" id="tfImportText" rows="4" placeholder="ChatGPT·Claude 등에서 복사한 여행 일정표 글을 그대로 붙여넣으세요">' + esc(imp.pasted || '') + '</textarea></label>' +
     '<div id="tfImportStatus">' + tfImportStatusHtml(imp) + '</div>' +
+    (typeof autoPhotoToggleHtml === 'function' ? autoPhotoToggleHtml('tfAutoPhoto', autoPhotoSetting()) : '') +
     '<button class="btn sky block" type="button" id="tfImportBtn" data-act="trip-import-ai"' + (imp.busy ? ' disabled' : '') + '>' + (imp.busy ? '<span class="spinner"></span> ' + esc(imp.busyMsg || 'AI가 일정을 정리하고 있어요…') : '✨ 올린 일정으로 바로 새 여행 만들기') + '</button>' +
     '<div class="tiny muted" style="margin-top:6px">위 여행명·여행지·날짜·인원을 직접 적었다면 그 값을 우선 반영하고, 비워 둔 칸은 올린 일정에서 자동으로 채웁니다. AI 키가 없으면 일단 초안 새 여행을 만들고 올린 자료를 자료함에 보관해 둡니다.</div>' +
   '</div>';
@@ -1020,6 +1022,8 @@ function modalItemForm(){
 function itemPhotoEditorHtml(d){
   var photos = d.photos || [];
   var busy = !!(MODAL && MODAL.data && MODAL.data.photoBusy);
+  var autoBusy = !!(MODAL && MODAL.data && MODAL.data.photoAutoBusy);
+  var query = (typeof placePhotoQuery === 'function') ? placePhotoQuery(d) : '';
   var grid = photos.length ? photos.map(function(p){
     var nm = p.name || '일정 사진';
     return '<div class="ip-cell">' +
@@ -1034,8 +1038,13 @@ function itemPhotoEditorHtml(d){
       '<span class="tiny muted">긴 변 1000px · JPEG 78% 자동 압축 · 여러 장 선택 가능</span></div>' +
     '<div class="item-photo-grid" id="ifPhotoGrid">' + grid + '</div>' +
     '<input type="file" id="ifPhotoInput" class="hidden" accept="image/*" multiple>' +
-    '<button type="button" class="btn soft sm" id="ifPhotoAddBtn" data-act="item-photo-add"' + (busy ? ' disabled' : '') + '>' +
-      (busy ? '<span class="spinner"></span> 사진 압축 중…' : '＋ 사진 추가') + '</button>' +
+    '<div class="row wrap photo-edit-actions">' +
+      '<button type="button" class="btn soft sm" id="ifPhotoAddBtn" data-act="item-photo-add"' + (busy ? ' disabled' : '') + '>' +
+        (busy ? '<span class="spinner"></span> 사진 압축 중…' : '＋ 사진 추가') + '</button>' +
+      '<button type="button" class="btn ghost sm" id="ifPhotoAutoBtn" data-act="item-photo-auto"' + ((busy || autoBusy) ? ' disabled' : '') + ' title="위키백과·위키미디어에서 이 장소 사진을 찾아 첨부">' +
+        (autoBusy ? '<span class="spinner"></span> 사진 찾는 중…' : '🔍 사진 자동 찾기') + '</button>' +
+    '</div>' +
+    '<div class="hint" id="ifPhotoQueryHint">🔎 사진 검색어: <b>' + esc(query || '(장소명을 입력하면 자동 검색)') + '</b> · 누를 때마다 다른 후보로 바뀝니다. 식당·카페도 직접 시도할 수 있어요.</div>' +
   '</div>';
 }
 async function handleItemPhotoFiles(fileList){

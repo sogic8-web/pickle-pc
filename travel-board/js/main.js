@@ -109,6 +109,7 @@ function onClick(e){
   switch(act){
     case 'nav': saveUi(); goView(ds.view); syncStickyTop(); break;
     case 'notice-close': UI.notice = null; renderView(); break;
+    case 'pp-close': UI.autoPhoto = null; renderView(); break;
     case 'modal-close': closeModal(); break;
     case 'open-settings': openSettings(); break;
     case 'confirm-ok': {
@@ -171,6 +172,10 @@ function onClick(e){
     }
     case 'item-photo-add': {
       var pInput = $('#ifPhotoInput'); if(pInput) pInput.click();
+      break;
+    }
+    case 'item-photo-auto': {
+      if(typeof autoFindItemPhoto === 'function') autoFindItemPhoto();
       break;
     }
     case 'item-photo-del': {
@@ -285,6 +290,11 @@ function onChange(e){
   if(t.id === 'fileInput'){ if(t.files && t.files.length) handleFiles(t.files); t.value = ''; return; }
   if(t.id === 'shPhoto'){ if(typeof toggleSharePhoto === 'function') toggleSharePhoto(t.checked); return; }
   if(t.id === 'ifPhotoInput'){ if(t.files && t.files.length) handleItemPhotoFiles(t.files); t.value = ''; return; }
+  if(t.id === 'filesAutoPhoto' || t.id === 'tfAutoPhoto' || t.id === 'exAutoPhoto'){
+    if(typeof setAutoPhotoOn === 'function') setAutoPhotoOn(t.checked);
+    if(t.id === 'exAutoPhoto' && MODAL && MODAL.kind === 'extractPreview') MODAL.data.autoPhoto = t.checked;
+    return;
+  }
   if(t.id === 'tfImportInput'){ if(t.files && t.files.length) handleTripFormImportFile(t.files[0]); t.value = ''; return; }
   var trip = getTrip();
   if(t.classList.contains('js-cost-inc')){

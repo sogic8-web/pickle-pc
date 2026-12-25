@@ -1,6 +1,6 @@
 /* 여행 보드 Service Worker — 네트워크 우선(항상 최신), 오프라인일 때만 캐시 폴백 */
-var CACHE = 'travel-board-v10';
-var CORE = ['./', './index.html', './styles.css', './js/core.js', './js/views.js', './js/files.js', './js/share.js', './js/ai.js', './js/main.js', './manifest.webmanifest', './icon.svg'];
+var CACHE = 'travel-board-v11';
+var CORE = ['./', './index.html', './styles.css?v=11', './js/core.js?v=11', './js/views.js?v=11', './js/files.js?v=11', './js/place-photos.js?v=11', './js/share.js?v=11', './js/ai.js?v=11', './js/main.js?v=11', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', function(e){
   self.skipWaiting();

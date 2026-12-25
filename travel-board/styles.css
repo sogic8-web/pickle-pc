@@ -386,7 +386,24 @@ img{ max-width:100%; }
   border-radius:14px; padding:11px; min-width:0; max-width:100%;
 }
 .photo-edit-head{ margin-bottom:8px; }
+.photo-edit-actions{ gap:7px; align-items:center; }
+.photo-edit-actions .btn{ flex:0 0 auto; }
+.photo-edit .hint{ margin-top:7px; }
 .item-photo-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:9px; min-width:0; max-width:100%; }
+
+/* ---------------- 관광지·숙소 사진 자동 채우기 ---------------- */
+.pp-toggle{
+  display:flex; align-items:flex-start; gap:9px; margin-top:10px; padding:9px 11px; min-width:0; max-width:100%;
+  border:1px solid #cde9f8; background:#f7fbff; border-radius:12px; font-size:12.5px; line-height:1.45;
+  color:var(--navy-2); cursor:pointer;
+}
+.pp-toggle input{ margin-top:2px; width:17px; height:17px; accent-color:var(--emerald); flex:0 0 auto; }
+.pp-toggle > span{ min-width:0; }
+.pp-toggle b{ display:block; font-size:13px; font-weight:800; }
+.pp-toggle small{ display:block; font-size:11px; color:var(--muted); font-weight:600; margin-top:1px; overflow-wrap:anywhere; }
+.pp-banner .an-ico{ display:inline-flex; align-items:center; }
+.pp-banner .spinner{ display:inline-block; width:15px; height:15px; border-radius:50%; border:2px solid #bae6fd; border-top-color:var(--sky); animation:spin .8s linear infinite; }
+.pp-banner .tiny{ font-weight:600; opacity:.9; }
 .ip-empty{
   grid-column:1 / -1; font-size:12px; color:var(--muted); background:#fff; border:1px dashed var(--line);
   border-radius:11px; padding:12px; text-align:center; overflow-wrap:anywhere;

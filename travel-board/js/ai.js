@@ -527,6 +527,7 @@ function normAiItem(x, trip, dayDefault){
     id: uid('it'), day: clamp(Math.round(num(x.day) || dayDefault || 1), 1, 999),
     time: normTimeStr(x.time || x.startTime || x.start || ''),
     cat: cat, title: title || place, place: place,
+    placeQuery: String(x.placeQuery || x.place_query || x.photoQuery || x.photo_query || x.englishName || x.enName || '').trim().slice(0, 120),
     transport: mapTransport(x.transport || x.transportMode || x.mode || ''),
     transportNote: String(x.transportNote || x.transportMemo || x.moveNote || x.routeNote || '').trim(),
     cost: Math.max(0, cost), cur: CURRENCIES.indexOf(x.currency) >= 0 ? x.currency : (trip ? trip.currency : 'KRW'),
@@ -1042,7 +1043,7 @@ function extractSystemPrompt(){
   return [
     '너는 여행 일정표·예약 확인서·안내서 같은 문서에서 여행 기본 정보(trip_meta)와 여행 일정 항목(items)을 정확히 뽑아내는 도우미다.',
     '반드시 유효한 JSON 객체 하나만 출력한다. 설명·마크다운 코드블록 없이 JSON만.',
-    '형식: {"trip_meta":{"title":"여행 제목(예: 리스본 7박 9일)","destination":"대표 여행지 도시(예: 리스본)","country":"국가(예: 포르투갈)","start_date":"YYYY-MM-DD","end_date":"YYYY-MM-DD","nights":7,"people":2,"currency":"EUR"},"items":[{"day":1,"time":"09:00","cat":"관광|식당|카페|숙소|이동|쇼핑|기타","title":"장소·일정명","place":"주소·상호(문서에 있으면)","transport":"도보|렌터카|택시|버스|전철·지하철|기차|항공|페리·선박|자전거|기타","transportNote":"이동 시간·경로","cost":0,"currency":"통화 코드","memo":"예약번호·주의","menu":[{"name":"메뉴명","price":0,"qty":1,"note":"메모"}]}],"checklist":[{"cat":"여권·서류|의류·날씨|전자·통신|상비약·세면|결제·현지","text":"준비물"}],"costGuide":[{"key":"flight|roaming|supplies|insurance|hotel|local|airport|reserve","label":"항목명","amount":0,"memo":"근거"}]}',
+    '형식: {"trip_meta":{"title":"여행 제목(예: 리스본 7박 9일)","destination":"대표 여행지 도시(예: 리스본)","country":"국가(예: 포르투갈)","start_date":"YYYY-MM-DD","end_date":"YYYY-MM-DD","nights":7,"people":2,"currency":"EUR"},"items":[{"day":1,"time":"09:00","cat":"관광|식당|카페|숙소|이동|쇼핑|기타","title":"장소·일정명","place":"주소·상호(문서에 있으면)","placeQuery":"사진 검색용 영문 공식 장소명(관광·숙소 항목만, 예: Belém Tower / Horseshoe Las Vegas; 그 외는 빈 문자열)","transport":"도보|렌터카|택시|버스|전철·지하철|기차|항공|페리·선박|자전거|기타","transportNote":"이동 시간·경로","cost":0,"currency":"통화 코드","memo":"예약번호·주의","menu":[{"name":"메뉴명","price":0,"qty":1,"note":"메모"}]}],"checklist":[{"cat":"여권·서류|의류·날씨|전자·통신|상비약·세면|결제·현지","text":"준비물"}],"costGuide":[{"key":"flight|roaming|supplies|insurance|hotel|local|airport|reserve","label":"항목명","amount":0,"memo":"근거"}]}',
     '규칙:',
     '- trip_meta: 문서의 제목·머리말·요약에서 여행 제목(title), 대표 여행지 도시(destination), 국가(country), 출발일(start_date)·도착일(end_date), 박수(nights), 인원(people), 현지 통화(currency)를 뽑는다.',
     '- 날짜는 YYYY-MM-DD로 적는다. 연도가 없으면 문서의 다른 날짜·요일에 맞는 연도를 쓰고, 그래도 알 수 없으면 오늘 이후 가장 가까운 해당 날짜로 정한다.',
@@ -1051,6 +1052,7 @@ function extractSystemPrompt(){
     '- 문서에 있는 일정·장소·식당·숙소·이동 정보를 빠뜨리지 말고 날짜·시간 순서대로 모두 뽑는다.',
     '- 날짜가 있으면 1일차=첫 날 기준으로 day를 정한다. 날짜가 없으면 day는 1로 둔다.',
     '- 식당·카페에 메뉴·가격이 적혀 있으면 menu 배열에 넣는다.',
+    '- placeQuery: 관광지·명소·랜드마크·숙소 항목에만 위키백과에 있을 법한 영문 공식 장소명을 적는다(흔한 이름이거나 다른 동명 장소가 있으면 도시명을 함께: "Belém Tower", "Bellagio Hotel Las Vegas", "Horseshoe Las Vegas"). 식당·카페·쇼핑·이동·공항·체크인·휴식 같은 항목은 빈 문자열 ""로 둔다(사진 자동 검색에서 제외됨).',
     '- 비용·가격이 있으면 숫자만 cost 또는 menu.price에 넣는다. 통화는 문서에 적힌 단위를 따른다(원=KRW, 엔=JPY, 달러=USD, 위안=CNY, 유로=EUR, 바트=THB). 문서에 통화가 없을 때만 여행 기준 통화를 쓴다.',
     '- checklist는 문서에 준비물·짐 목록이 있을 때만, costGuide는 항공·숙박·교통·예산 같은 비용 정보가 있을 때만 뽑는다. 없으면 빈 배열 []로 둔다.',
     '- 문서에 없는 내용은 지어내지 않는다. 항목이 없으면 items는 빈 배열.',
@@ -1168,12 +1170,13 @@ async function createTripFromExtract(data, opt){
   }));
   if(!nt) throw new Error('새 여행을 만들지 못했습니다.');
   var used = 0, usedCk = 0, usedCg = 0, fileCnt = 0;
+  var created = [];
   (data.items || []).forEach(function(it){
     if(!it || it._sel === false) return;
     var copy = JSON.parse(JSON.stringify(it)); copy.id = uid('it'); delete copy._sel;
     if(!copy.cur) copy.cur = cur;
     var ni = normItem(copy); if(!ni) return;
-    insertItemOrdered(nt, ni); used++;
+    insertItemOrdered(nt, ni); created.push(ni); used++;
   });
   if(!used) throw Object.assign(new Error('EMPTY_RESULT'), { code:'EMPTY_RESULT' });
   var ck = (data.checklist || []).filter(function(c){ return c && c._sel !== false; });
@@ -1195,7 +1198,7 @@ async function createTripFromExtract(data, opt){
   ST.updatedAt = now();
   touchTrip(nt);
   UI.recStyles = (nt.style || []).slice();
-  return { trip: nt, items: used, checklist: usedCk, costGuide: usedCg, files: fileCnt };
+  return { trip: nt, items: used, checklist: usedCk, costGuide: usedCg, files: fileCnt, created: created };
 }
 async function runFileExtract(id){
   if(UI.extractBusy){ toast('다른 파일을 분석하고 있어요. 끝나면 다시 눌러 주세요.', 'info'); return; }
@@ -1212,6 +1215,7 @@ async function runFileExtract(id){
   }
   UI.extractBusy = id;
   UI.extractStatus[id] = null;
+  var autoPhoto = (typeof autoPhotoSetting === 'function') ? autoPhotoSetting() : false;
   UI.extractProgress = { id:id, engine:eng, model:activeModel(eng), phase:'문서 준비 중…', startedAt:Date.now() };
   if(MODAL && MODAL.kind === 'filePreview') closeModal();
   if(UI.view === 'files') renderView();
@@ -1242,6 +1246,7 @@ async function runFileExtract(id){
     renderAll();
     try{ window.scrollTo({ top:0, behavior:'auto' }); }catch(e){ window.scrollTo(0, 0); }
     toast('✅ \'' + res.trip.name + '\' 새 여행이 만들어졌습니다 (일정 ' + res.items + '개)', 'ok');
+    if(autoPhoto && typeof startItemAutoPhotos === 'function') startItemAutoPhotos(res.trip, res.created || []);
   }catch(e){
     var reason = extractFailReason(e);
     UI.extractStatus[id] = { state:'err', text:'⚠️ 추출 실패: ' + reason, at: now() };
@@ -1281,6 +1286,7 @@ function modalExtractPreview(){
       '<label class="fld"><span class="lbl">👥 인원</span><div class="input-group"><input type="number" id="exTripPeople" min="1" max="99" value="' + esc(meta.people) + '" inputmode="numeric" aria-label="새 여행 인원"><span class="suffix">명</span></div></label>' +
     '</div></div>';
   var body = newTripBox +
+    (typeof autoPhotoToggleHtml === 'function' ? autoPhotoToggleHtml('exAutoPhoto', d.autoPhoto !== false) : '') +
     '<div class="tiny muted" style="margin-bottom:10px">"' + esc(d.fileName) + '"에서 <b>' + items.length + '개</b> 항목을 찾았습니다. 반영할 항목과 일차를 확인해 주세요.' + (extraBits.length ? ' <span class="badge green" style="font-size:10px">새 여행에 함께 채움: ' + esc(extraBits.join(' · ')) + '</span>' : '') + '</div>' +
     '<div class="prev-day"><div class="prev-items">' + items.map(function(it, i){
       var menuTxt = (it.menu || []).map(function(m){ return m.name + (m.price ? ' ' + fmtCur(m.price * (m.qty || 1), it.cur || tripCur) : ''); }).join(' · ');
@@ -1305,10 +1311,12 @@ async function applyExtractPreview(){
   if(d._busy) return;
   d._busy = true;
   var n = 0;
+  var addedItems = [];
   items.forEach(function(it){
     if(!it._sel) return;
     var copy = JSON.parse(JSON.stringify(it)); copy.id = uid('it'); delete copy._sel;
-    insertItemOrdered(trip, normItem(copy)); n++;
+    var ni = normItem(copy);
+    insertItemOrdered(trip, ni); addedItems.push(ni); n++;
   });
   if(!n){ d._busy = false; toast('선택한 항목이 없습니다.', 'warn'); return; }
   var addedFiles = 0;
@@ -1322,6 +1330,7 @@ async function applyExtractPreview(){
   UI.view = 'plan'; UI.dayFilter = 'all';
   renderAll();
   toast('문서에서 ' + n + '개 일정을 추가했습니다.' + (addedFiles ? ' · 자료 ' + addedFiles + '개 보관' : ''), 'ok');
+  if(d.autoPhoto !== false && typeof startItemAutoPhotos === 'function') startItemAutoPhotos(trip, addedItems);
 }
 /* -------- AI 일정 추출 미리보기 — 새 여행으로 만들기 -------- */
 function extractNewSummaryText(meta){
@@ -1387,6 +1396,7 @@ async function applyExtractNewTrip(){
     if(res.costGuide) extraBits.push(' · 비용 ' + res.costGuide + '개');
     if(res.files) extraBits.push(' · 자료 ' + res.files + '개');
     toast('✅ \'' + res.trip.name + '\' 새 여행이 만들어졌습니다 (일정 ' + res.items + '개)' + extraBits.join(''), 'ok');
+    if(d.autoPhoto !== false && typeof startItemAutoPhotos === 'function') startItemAutoPhotos(res.trip, res.created || []);
   }catch(e){
     d._busy = false;
     toast('새 여행을 만들지 못했습니다. ' + (e && e.message || ''), 'err');
@@ -1512,6 +1522,7 @@ async function runTripFormImport(){
     openModal('extractPreview', {
       items: r.items, fileName: srcLabel, meta: meta, checklist: r.checklist, costGuide: r.costGuide,
       engine: r.engine, model: r.model, import: pending, prev: prevForm, fromTripForm: true,
+      autoPhoto: (typeof autoPhotoSetting === 'function') ? autoPhotoSetting() : true,
       extra: { memo: ctx.memo, customStyle: ctx.customStyle, rate: ctx.rate }
     });
   }catch(e){
