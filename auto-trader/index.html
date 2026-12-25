@@ -252,6 +252,8 @@ table.tbl .r{text-align:right}
 table.tbl .c{text-align:center}
 table.tbl .nm{font-weight:800;color:var(--text)}
 table.tbl .cd{font-size:10.5px;color:var(--muted2);font-family:var(--mono);margin-left:5px}
+table.tbl .cellsub{display:block;font-size:10.5px;color:var(--muted2);font-family:var(--mono);line-height:1.3}
+#dynExitHelp{font-size:11px;color:var(--muted2);line-height:1.45;margin-top:6px}
 table.tbl td.reason{white-space:normal;min-width:170px;max-width:280px;font-size:11.5px;color:var(--muted);line-height:1.4}
 table.tbl .empty td{text-align:center;color:var(--muted2);padding:22px 10px;font-size:12.5px}
 @media(max-width:900px){table.tbl .empty td{text-align:left;padding:16px 12px;white-space:normal}}
@@ -1479,6 +1481,11 @@ python trader.py --serve</div>
                   <div class="help">AI가 시세를 확인하는 간격</div>
                 </div>
               </div>
+              <div class="switch-row" style="margin-top:11px">
+                <div><div class="t">유동 손절·익절 (변동성 연동)</div><div class="s">종목의 일간 변동성(최근 14일 일봉)과 장세에 따라 손절·익절·트레일링 폭을 자동으로 넓히거나 좁힙니다 — 급등락 종목은 넓게, 잠잠한 종목은 좁게, 약세장엔 더 단단하게. 끄면 위에 입력한 고정값을 그대로 씁니다</div></div>
+                <button class="switch on" id="swDynExit" role="switch" aria-checked="true" aria-label="유동 손절·익절 (변동성 연동)"></button>
+              </div>
+              <div class="help" id="dynExitHelp" style="margin-top:6px"></div>
 
               <div class="vdiv"></div>
               <div class="sec-head"><span class="n">T</span> 매수 타이밍 <span class="hint">AI 진입 조건 · 성향별</span></div>
@@ -1908,7 +1915,7 @@ python trader.py --serve</div>
       key: 'safe', label: '안전형', emoji: '🛡️', tag: '우량주 중심 · 방어적 수익',
       entryName: '우량주 추세 매수',
       desc: '재무가 튼튼한 우량주만, 추세를 확인하고 눌림목에서 분할 매수합니다.',
-      settings: { capital: 10000000, posPct: 25, maxPos: 4, tp: 6, tpPart: 60, trail: 2, hard: 5, daily: 2.5, fee: 0.015, tickSec: 5 },
+      settings: { capital: 10000000, posPct: 25, maxPos: 4, tp: 6, tpPart: 60, trail: 2, hard: 5, daily: 2.5, fee: 0.015, tickSec: 5, dynamicExit: true },
       criteria: { maxDebt: 150, minCur: 110, minIcr: 3, requireOp: true, excludeFin: false },
       entry: { rsiLow: 35, rsiHigh: 55, chase: 4, requireTrend: true, marketHalt: -1.8, dayDrop: -3.0, volBonus: 0, volMin: 33, baseNeed: 3 }
     },
@@ -1916,7 +1923,7 @@ python trader.py --serve</div>
       key: 'aggressive', label: '위험형', emoji: '🔥', tag: '고변동성 모멘텀 · 적극 수익',
       entryName: '변동성 돌파 매수',
       desc: '변동성이 큰 종목의 단기 돌파·과매도 반등을 넓게 잡아 큰 수익을 노립니다.',
-      settings: { capital: 10000000, posPct: 25, maxPos: 4, tp: 8, tpPart: 50, trail: 3.5, hard: 5.5, daily: 5, fee: 0.015, tickSec: 5 },
+      settings: { capital: 10000000, posPct: 25, maxPos: 4, tp: 8, tpPart: 50, trail: 3.5, hard: 5.5, daily: 5, fee: 0.015, tickSec: 5, dynamicExit: true },
       criteria: { maxDebt: 250, minCur: 70, minIcr: 0.5, requireOp: false, excludeFin: false },
       entry: { rsiLow: 25, rsiHigh: 65, chase: 5, requireTrend: false, marketHalt: -2.5, dayDrop: -5.0, volBonus: 1, volMin: 33, baseNeed: 2 }
     }
@@ -1932,6 +1939,76 @@ python trader.py --serve</div>
   var TRAIL_MIN_PROFIT_SAFE = 2.5;
   function trailMinProfit(profile) {
     return profile === 'safe' ? TRAIL_MIN_PROFIT_SAFE : TRAIL_MIN_PROFIT_PCT;
+  }
+  /* ---------------- 유동 손절·익절 (변동성·장세 연동, 2026-12-25) ----------------
+     고정 손절·익절·트레일링 값은 '기준(Base)'으로 두고, 종목의 일봉 종가로 잰 일간 변동성
+     (최근 14일 |일간 수익률| 평균 — ATR% 대용)과 장세(risk_on / mixed / risk_off)에 따라
+     실효 손절·익절·트레일링 폭을 안전 범위 안에서 넓히거나 좁힌다. 실전(cloudDecide)과
+     가상(aiStep) 모두 이 공용 함수 하나만 쓴다.
+     · 변동성 비율 = clamp(일간 변동성% / 기준 변동성%, 0.75 ~ 1.45)  (안전형 2.0% · 위험형 3.0% 기준)
+     · 약세장(risk_off): 손절 ×0.90 · 익절 ×0.90   /   강세장(risk_on): 익절 ×1.10 · 트레일링 ×1.10
+     · 절대 안전선: safe 손절 3.0~7.5% · 익절 4.5~12% · 트레일링 1.5~4.0% (익절 ≥ 손절×1.1)
+                    aggressive 손절 3.5~8.5% · 익절 6~16% · 트레일링 2~5.5% (익절 ≥ 손절×1.2)
+     · 일봉이 아직 없는 종목은 고정값으로 안전하게 폴백하고, settings.dynamicExit === false 이면
+       기존 고정값을 그대로 쓴다(기본 켜짐). */
+  var DYN_EXIT = {
+    safe: { baseVol: 2.0, hard: [3.0, 7.5], tp: [4.5, 12.0], trail: [1.5, 4.0], rr: 1.1 },
+    aggressive: { baseVol: 3.0, hard: [3.5, 8.5], tp: [6.0, 16.0], trail: [2.0, 5.5], rr: 1.2 }
+  };
+  function dynRegimeNorm(r) { return r === 'risk_on' ? 'risk_on' : (r === 'risk_off' ? 'risk_off' : 'mixed'); }
+  function dynRegimeWord(r) { r = dynRegimeNorm(r); return r === 'risk_on' ? '상승장' : (r === 'risk_off' ? '약세장' : '혼조세'); }
+  function dynExitOn(cfg) { return !cfg || cfg.dynamicExit !== false; }
+  /* 일봉 종가 배열(bars) 우선, 없으면 hist로 대체 — 최근 14개 일간 수익률 절대값 평균(%). */
+  function exitVolPct(p) {
+    if (!p) return null;
+    var arr = (Array.isArray(p.bars) && p.bars.length >= 6) ? p.bars : (Array.isArray(p.hist) ? p.hist : null);
+    if (!arr || arr.length < 6) return null;
+    var tail = arr.slice(-15);
+    var sum = 0, n = 0;
+    for (var i = 1; i < tail.length; i++) {
+      var a = Number(tail[i - 1]), b = Number(tail[i]);
+      if (!(a > 0) || !(b > 0)) continue;
+      sum += Math.abs(b / a - 1) * 100; n++;
+    }
+    return n >= 5 ? sum / n : null;
+  }
+  function calcDynamicExit(profile, cfg, priceObj, regime) {
+    var key = profile === 'aggressive' ? 'aggressive' : 'safe';
+    var defs = PROFILES[key].settings;
+    cfg = cfg || defs;
+    var baseHard = num(cfg.hard, defs.hard), baseTp = num(cfg.tp, defs.tp), baseTrail = num(cfg.trail, defs.trail);
+    var out = {
+      dynamic: false, hard: baseHard, tp: baseTp, trail: baseTrail,
+      volPct: null, ratio: 1, regime: dynRegimeNorm(regime),
+      base: { hard: baseHard, tp: baseTp, trail: baseTrail }
+    };
+    if (!dynExitOn(cfg)) return out;
+    var vol = exitVolPct(priceObj);
+    if (vol === null) return out;              /* 일봉 없음 → 고정값 안전 폴백 */
+    var spec = DYN_EXIT[key];
+    var ratio = clamp(vol / spec.baseVol, 0.75, 1.45);
+    var rg = out.regime;
+    var hardMul = rg === 'risk_off' ? 0.90 : 1.0;
+    var tpMul = rg === 'risk_off' ? 0.90 : (rg === 'risk_on' ? 1.10 : 1.0);
+    var trailMul = rg === 'risk_on' ? 1.10 : 1.0;
+    var r1 = function (x) { return Math.round(x * 10) / 10; };
+    var hard = r1(clamp(baseHard * ratio * hardMul, spec.hard[0], spec.hard[1]));
+    var tp = r1(clamp(baseTp * ratio * tpMul, spec.tp[0], spec.tp[1]));
+    var trail = r1(clamp(baseTrail * ratio * trailMul, spec.trail[0], spec.trail[1]));
+    /* 손익비 역전 방지 — 익절은 손절의 rr배 이상 유지 */
+    if (tp < hard * spec.rr) tp = Math.min(spec.tp[1], Math.ceil(hard * spec.rr * 10) / 10);
+    out.dynamic = true; out.hard = hard; out.tp = tp; out.trail = trail;
+    out.volPct = Math.round(vol * 100) / 100; out.ratio = Math.round(ratio * 100) / 100;
+    return out;
+  }
+  /* 매도 사유·툴팁에 남길 한 줄: '유동 · 변동성 2.4% · 기본 -5.0%→-6.1% · 혼조세' */
+  function dynExitNote(d, which) {
+    if (!d || !d.dynamic) return '';
+    var f1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
+    var b = which === 'tp' ? ('+' + f1(d.base.tp) + '%→+' + f1(d.tp) + '%') :
+      which === 'trail' ? (f1(d.base.trail) + '%→' + f1(d.trail) + '%') :
+      ('-' + f1(d.base.hard) + '%→-' + f1(d.hard) + '%');
+    return '유동 · 변동성 ' + f1(d.volPct) + '% · 기본 ' + b + ' · ' + dynRegimeWord(d.regime);
   }
   /* 한국 주식 호가 단위(2023 개편 이후) — 지정가 주문 가격을 이 단위로 맞춘다. */
   function krTickSize(price) {
@@ -2229,6 +2306,10 @@ python trader.py --serve</div>
         if (PROFILE_ORDER.indexOf(act.paper) >= 0) S.paperProfile = act.paper;
         if (PROFILE_ORDER.indexOf(act.live) >= 0) S.liveProfile = act.live;
       }
+      /* 유동 손절·익절 스위치가 생기기 전 저장분에는 값이 없다 — 없으면 켜진 것(ON)으로 해석한다. */
+      PROFILE_ORDER.forEach(function (k) {
+        if (typeof S.profiles[k].settings.dynamicExit !== 'boolean') S.profiles[k].settings.dynamicExit = true;
+      });
       if (migrateTradeSettings('local')) saveProfilesOnly();
       var a = JSON.parse(localStorage.getItem(LS_ACC) || 'null');
       if (a && typeof a === 'object') S.account = Object.assign(S.account, a);
@@ -2873,6 +2954,12 @@ python trader.py --serve</div>
     CRIT_MAP.forEach(function (f) { var el = $('#' + f[0]); if (el) el.value = c[f[1]]; });
     ENTRY_MAP.forEach(function (f) { var el = $('#' + f[0]); if (el) el.value = en[f[1]]; });
     setSwitch($('#swOp'), c.requireOp);
+    setSwitch($('#swDynExit'), dynExitOn(s));
+    var dHelp = $('#dynExitHelp');
+    if (dHelp) dHelp.textContent = '지금 ' + profOf(S.editProfile).label + ' 기준 — 손절 ' + fmt2(s.hard) + '% · 익절 ' + fmt2(s.tp) + '% · 트레일링 ' + fmt2(s.trail) + '%' +
+      (dynExitOn(s)
+        ? ' (유동 ON: ' + (S.editProfile === 'aggressive' ? '손절 3.5~8.5% · 익절 6~16% · 트레일링 2~5.5%' : '손절 3.0~7.5% · 익절 4.5~12% · 트레일링 1.5~4.0%') + ' 범위, 변동성 비율 0.75~1.45× · 약세장 손절·익절 ×0.90 · 강세장 익절·트레일링 ×1.10)'
+        : ' (고정 — 유동 OFF: 위 값을 그대로 씁니다)');
     var th = $('#trailHelp');
     if (th) th.textContent = '고점 대비 하락 시 매도 · 수익 +' + fmt2(trailMinProfit(profOf(S.editProfile).key)) + '% 이상일 때만 작동';
     setSwitch($('#swFin'), c.excludeFin);
@@ -2927,6 +3014,15 @@ python trader.py --serve</div>
     var el = $('#' + f[0]); if (!el) return;
     el.addEventListener('change', function () { readSettingsForm(); renderScreenTable(); });
     el.addEventListener('blur', function () { readSettingsForm(); renderScreenTable(); });
+  });
+  var swDynExit = $('#swDynExit');
+  if (swDynExit) swDynExit.addEventListener('click', function () {
+    var s = profSettings(S.editProfile);
+    s.dynamicExit = !dynExitOn(s);
+    setSwitch($('#swDynExit'), s.dynamicExit);
+    saveSettings(); fillSettingsForm(); renderScreenTable();
+    if (S.tab === 'paper' || S.tab === 'live') renderDesk(S.tab);
+    toast(s.dynamicExit ? '유동 손절·익절 ON — 변동성·장세에 따라 자동 조정합니다' : '유동 손절·익절 OFF — 고정 손절·익절값을 씁니다');
   });
   $('#swOp').addEventListener('click', function () { profCriteria(S.editProfile).requireOp = !profCriteria(S.editProfile).requireOp; setSwitch($('#swOp'), profCriteria(S.editProfile).requireOp); saveSettings(); renderScreenTable(); });
   $('#swFin').addEventListener('click', function () { profCriteria(S.editProfile).excludeFin = !profCriteria(S.editProfile).excludeFin; setSwitch($('#swFin'), profCriteria(S.editProfile).excludeFin); saveSettings(); renderScreenTable(); });
@@ -3187,6 +3283,8 @@ python trader.py --serve</div>
       };
     }
     if (!Array.isArray(p.hist)) p.hist = [];
+    /* 일봉 종가 배열(bars) — hist에는 장중 시세도 섞여 들어오므로 유동 손절·익절 변동성은 이 배열로 잰다. */
+    if (!Array.isArray(p.bars)) p.bars = (HIST0[code] || []).slice(-60);
     return p;
   }
   var gaussSpare = null;
@@ -3384,14 +3482,16 @@ python trader.py --serve</div>
   }
   function aiStep(acc) {
     var P = profOf(acc.profile);
-    var cfg = P.settings;
-    var en = P.entry;
+    /* 설정 탭에서 바꾼 최신 기준(S.profiles)을 쓴다 — 실전 cloudDecide와 같은 profSettings 경로. */
+    var cfg = profSettings(acc.profile);
+    var en = profEntry(acc.profile);
     var eq = equityOf(acc);
     var dayPnlPct = acc.dayStart > 0 ? (eq - acc.dayStart) / acc.dayStart * 100 : 0;
     var i, pos, p, st;
 
     /* 1) 보유 종목 청산 관리 (성향별 익절·손절·트레일링) */
     var held = acc.positions.slice();
+    var exitRg = null;
     for (i = 0; i < held.length; i++) {
       pos = held[i];
       p = acc.prices[pos.code]; if (!p || !p.price) continue;
@@ -3399,21 +3499,24 @@ python trader.py --serve</div>
       if (price > pos.peak) pos.peak = price;
       var retPct = (price / pos.avg - 1) * 100;
       var drawdown = (1 - price / pos.peak) * 100;
-      if (retPct <= -cfg.hard) {
-        doSell(acc, pos, price, pos.qty, '손절', P.label + ' 하드 손절선 ' + fmt2(-cfg.hard) + '% 이탈 (현재 ' + fmt2(retPct) + '%) — 손실 확대 차단');
+      /* 유동 손절·익절 — 종목 변동성과 지금 장세에 맞춘 실효 손절·익절·트레일링 폭 */
+      if (exitRg === null) exitRg = (acc.selection && acc.selection.regime) || marketSnapshot(acc).regime || 'mixed';
+      var dx = calcDynamicExit(acc.profile, cfg, p, exitRg);
+      if (retPct <= -dx.hard) {
+        doSell(acc, pos, price, pos.qty, '손절', P.label + ' 하드 손절선 ' + fmt2(-dx.hard) + '% 이탈 (현재 ' + fmt2(retPct) + '%) — 손실 확대 차단' + (dx.dynamic ? ' (' + dynExitNote(dx, 'hard') + ')' : ''));
         continue;
       }
-      if (retPct >= cfg.tp && !pos.tpDone) {
+      if (retPct >= dx.tp && !pos.tpDone) {
         var qty = Math.max(1, Math.floor(pos.qty * cfg.tpPart / 100));
-        doSell(acc, pos, price, qty, '익절', P.label + ' 목표 익절 +' + fmt2(cfg.tp) + '% 도달 (현재 ' + fmt2(retPct) + '%) — ' + cfg.tpPart + '% 분할 매도');
+        doSell(acc, pos, price, qty, '익절', P.label + ' 목표 익절 +' + fmt2(dx.tp) + '% 도달 (현재 ' + fmt2(retPct) + '%) — ' + cfg.tpPart + '% 분할 매도' + (dx.dynamic ? ' (' + dynExitNote(dx, 'tp') + ')' : ''));
         pos.tpDone = true;
         continue;
       }
-      if (drawdown >= cfg.trail && retPct > trailMinProfit(P.key)) {
-        doSell(acc, pos, price, pos.qty, '트레일링', '고점 ' + fmt(price / (1 - drawdown / 100)) + '원 대비 ' + fmt2(drawdown) + '% 하락 — 이익 보호 매도');
+      if (drawdown >= dx.trail && retPct > trailMinProfit(P.key)) {
+        doSell(acc, pos, price, pos.qty, '트레일링', '고점 ' + fmt(price / (1 - drawdown / 100)) + '원 대비 ' + fmt2(drawdown) + '% 하락 — 이익 보호 매도' + (dx.dynamic ? ' (' + dynExitNote(dx, 'trail') + ')' : ''));
         continue;
       }
-      if (pos.tpDone && retPct < cfg.tp * 0.35 && retPct > 0) {
+      if (pos.tpDone && retPct < dx.tp * 0.35 && retPct > 0) {
         // 익절 후 흐름이 꺾이면 남은 수량 정리
         if (acc.tick % 3 === 0) {
           doSell(acc, pos, price, pos.qty, '정리', '익절 후 상승 탄력 둔화 (현재 ' + fmt2(retPct) + '%) — 잔여 수량 정리');
@@ -3547,7 +3650,13 @@ python trader.py --serve</div>
     acc.dayBuy = 0; acc.daySell = 0; acc.dayRealized = 0;
     Object.keys(acc.prices).forEach(function (code) {
       var p = acc.prices[code];
-      if (p && p.price) { p.prevClose = p.price; p.hist = (p.hist || []).slice(-60); }
+      if (p && p.price) {
+        p.prevClose = p.price;
+        p.hist = (p.hist || []).slice(-60);
+        /* 하루가 지나면 그날 종가를 일봉 배열에 쌓는다(유동 손절·익절 변동성용). */
+        if (!Array.isArray(p.bars)) p.bars = (HIST0[code] || []).slice(-60);
+        p.bars = p.bars.slice(-59).concat([p.price]);
+      }
     });
     var selNew = ensureSelection(acc, { force: true });
     /* 새 장의 선정도 자동 재선정 회차로 기록해 둔다(피드에는 아래 장 시작 줄이 대신 남는다). */
@@ -3812,6 +3921,7 @@ python trader.py --serve</div>
       '<span class="chip neutral">' + fmt2(s.posPct) + '% × ' + s.maxPos + '종목</span>',
       '<span class="chip neutral">RSI ' + fmt2(en.rsiLow) + '~' + fmt2(en.rsiHigh) + '</span>'
     ];
+    if (dynExitOn(s)) chips.push('<span class="chip gem on" title="종목 변동성(최근 14일 일봉)과 장세에 따라 위 손절·익절·트레일링을 ×0.75~1.45 로 조정합니다">유동 손절·익절 ON</span>');
     return chips.join('');
   }
   function profCompareHTML() {
@@ -3848,8 +3958,8 @@ python trader.py --serve</div>
   /* 보유 종목 카드 — 실전매매에서는 KPI 카드 바로 아래(전폭), 가상매매에서는 자산 추이 아래에 들어간다. */
   function holdCardHTML(m, live) {
     var h = '';
-    h += '<div class="card hold-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> 보유 종목 <span class="chip accent" id="' + m + '-holdCount">0종목</span></h2><span class="hint">AI가 지키는 다음 방어선</span></div>';
-    h += '      <div class="card-b">' + (live ? '<div id="' + m + '-ownBox"></div>' : '') + '<div class="hold-sum" id="' + m + '-holdSum"></div><div class="scroll-hint">표를 옆으로 밀면 손절·익절선까지 보입니다 →</div><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>';
+    h += '<div class="card hold-card"><div class="card-h"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> 보유 종목 <span class="chip accent" id="' + m + '-holdCount">0종목</span></h2><span class="hint" id="' + m + '-holdHint">AI가 지키는 다음 방어선</span></div>';
+    h += '      <div class="card-b">' + (live ? '<div id="' + m + '-ownBox"></div>' : '') + '<div class="hold-sum" id="' + m + '-holdSum"></div><div class="hint-row" id="' + m + '-holdDynNote" style="margin-top:9px"></div><div class="scroll-hint">표를 옆으로 밀면 손절·익절선까지 보입니다 →</div><div class="tbl-wrap"><table class="tbl" id="' + m + '-holdTable"><thead><tr><th>종목</th><th class="r">수량</th><th class="r">평단</th><th class="r">현재가</th><th class="r">평가손익</th><th class="r">수익률</th><th class="r">손절선</th><th class="r">익절선</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>';
     return h;
   }
   /* 4개 KPI 카드 — 실전매매에서는 성향 버튼과 보유 종목 사이, 가상매매에서는 실행 카드 아래.
@@ -4252,7 +4362,8 @@ python trader.py --serve</div>
     setText(m + '-updated', acc.updatedAt ? ('업데이트 ' + new Date(acc.updatedAt).toLocaleTimeString('ko-KR', { hour12: false })) : '—');
 
     var meta = $('#' + m + '-capMeta');
-    if (meta) meta.innerHTML = P.emoji + ' ' + P.label + ' · 1종목 최대 ' + compactWon(acc.capital * cfg.posPct / 100) + '원 · 최대 ' + cfg.maxPos + '종목 · 손절 ' + fmt2(cfg.hard) + '% / 익절 ' + fmt2(cfg.tp) + '%';
+    if (meta) meta.innerHTML = P.emoji + ' ' + P.label + ' · 1종목 최대 ' + compactWon(acc.capital * cfg.posPct / 100) + '원 · 최대 ' + cfg.maxPos + '종목 · 손절 ' + fmt2(cfg.hard) + '% / 익절 ' + fmt2(cfg.tp) + '%' +
+      (dynExitOn(cfg) ? ' · <b>유동 손절·익절 ON</b> (변동성·장세 연동)' : ' · 고정 기준');
 
     setText(m + '-holdCount', acc.positions.length + '종목');
     renderHoldings('paper');
@@ -4266,19 +4377,47 @@ python trader.py --serve</div>
     if (rl) rl.style.display = acc.phase === 'running' ? 'inline-flex' : 'none';
   }
 
+  /* 보유 종목 화면의 유동 손절·익절 표시용 — 종목의 일봉(bars)과 지금 장세를 찾는다. */
+  function exitRegimeFor(mode) {
+    var acc = S[mode];
+    if (mode === 'live' && isCloudMode()) {
+      var E = cloudActive();
+      if (E && E.selection && E.selection.regime) return E.selection.regime;
+      var br = cloudBreadth();
+      return regimeFromBreadth(br ? br.breadth : 0);
+    }
+    if (acc && acc.selection && acc.selection.regime) return acc.selection.regime;
+    if (mode === 'paper' && acc) { try { return marketSnapshot(acc).regime; } catch (e) { /* ignore */ } }
+    return 'mixed';
+  }
+  function exitPriceFor(mode, code) {
+    if (mode === 'live' && isCloudMode()) {
+      var cp = CLOUD.prices && CLOUD.prices[code];
+      if (cp) return cp;
+    }
+    return (S[mode] && S[mode].prices && S[mode].prices[code]) || null;
+  }
   function renderHoldings(mode) {
     var acc = S[mode]; if (!acc) return;
     var m = mode;
     var body = $('#' + m + '-holdTable tbody'); if (!body) return;
     var foot = $('#' + m + '-holdTable tfoot');
     var sumBox = $('#' + m + '-holdSum');
+    var hProf = acc.profile || S.liveProfile;
+    var hCfg = profSettings(hProf);
+    var hDynOn = dynExitOn(hCfg);
+    var holdHint = $('#' + m + '-holdHint');
+    if (holdHint) holdHint.textContent = 'AI가 지키는 다음 방어선' + (hDynOn ? ' · 유동 손절·익절 ON' : ' · 고정 기준');
     if (!acc.positions.length) {
       body.innerHTML = '<tr class="empty"><td colspan="8">' + (mode === 'live' ? '아직 보유 종목이 없습니다' : 'AI가 매수 신호를 잡으면 여기에 담깁니다') + '</td></tr>';
       if (foot) foot.innerHTML = '';
       if (sumBox) sumBox.innerHTML = '<div class="hs-empty">보유 종목이 없습니다 — 매수하면 매수금액·평가금액·평가손익 합계가 여기에 표시됩니다</div>';
+      var emptyNote = $('#' + m + '-holdDynNote'); if (emptyNote) emptyNote.innerHTML = '';
       return;
     }
     var totQty = 0, totCost = 0, totVal = 0, totPnl = 0;
+    var hRg = exitRegimeFor(mode);
+    var dynChips = [];
     var rows = acc.positions.map(function (pos) {
       var p = acc.prices[pos.code] || {};
       var qty = num(pos.qty, 0);
@@ -4291,8 +4430,15 @@ python trader.py --serve</div>
       var pnl = (pos.unrealized == null) ? (val - cost) : num(pos.unrealized, 0);
       var r = (pos.return_pct == null) ? (cost ? pnl / cost * 100 : 0) : num(pos.return_pct, 0);
       totQty += qty; totCost += cost; totVal += val; totPnl += pnl;
-      var stop = pos.avg * (1 - profSettings(acc.profile).hard / 100);
-      var tp = pos.avg * (1 + profSettings(acc.profile).tp / 100);
+      /* 손절선·익절선은 지금 적용 중인 실효 기준(유동 손절·익절)으로 그린다. */
+      var dx = calcDynamicExit(hProf, hCfg, exitPriceFor(mode, pos.code), hRg);
+      var stop = pos.avg * (1 - dx.hard / 100);
+      var tp = pos.avg * (1 + dx.tp / 100);
+      var stopT = '하드 손절 -' + fmt2(dx.hard) + '%' + (dx.dynamic ? ' (' + dynExitNote(dx, 'hard') + ')' : ' — 고정 기준');
+      var tpT = '목표 익절 +' + fmt2(dx.tp) + '%' + (dx.dynamic ? ' (' + dynExitNote(dx, 'tp') + ')' : ' — 고정 기준');
+      dynChips.push('<span class="chip neutral" title="' + esc(dynExitNote(dx, 'hard')) + ' · ' + esc(dynExitNote(dx, 'tp')) + '">' +
+        esc(pos.name) + ' · 변동성 ' + (dx.volPct == null ? '—' : fmt2(dx.volPct) + '%') +
+        (dx.dynamic ? ' → 손절 -' + fmt2(dx.hard) + '% · 익절 +' + fmt2(dx.tp) + '% · 트레일링 ' + fmt2(dx.trail) + '%' : ' → 기본 손절 -' + fmt2(dx.hard) + '% · 익절 +' + fmt2(dx.tp) + '%') + '</span>');
       return '<tr title="매수금액 ' + fmt(cost) + '원 · 평가금액 ' + fmt(val) + '원">' +
         '<td><span class="nm">' + esc(pos.name) + '</span><span class="cd">' + pos.code + '</span></td>' +
         '<td class="r">' + fmt(pos.qty) + '</td>' +
@@ -4300,10 +4446,17 @@ python trader.py --serve</div>
         '<td class="r">' + fmt(price) + '</td>' +
         '<td class="r ' + signCls(pnl) + '">' + (pnl >= 0 ? '+' : '−') + fmt(Math.abs(pnl)) + '</td>' +
         '<td class="r ' + signCls(r) + '">' + pct(r) + '</td>' +
-        '<td class="r">' + fmt(stop) + '</td>' +
-        '<td class="r">' + fmt(tp) + '</td>' +
+        '<td class="r" title="' + esc(stopT) + '">' + fmt(stop) + '<span class="cellsub">-' + fmt2(dx.hard) + '%</span></td>' +
+        '<td class="r" title="' + esc(tpT) + '">' + fmt(tp) + '<span class="cellsub">+' + fmt2(dx.tp) + '%</span></td>' +
         '</tr>';
     }).join('');
+    var dynNote = $('#' + m + '-holdDynNote');
+    if (dynNote) {
+      dynNote.innerHTML = hDynOn
+        ? '<span class="chip gem on">유동 손절·익절</span><span class="mini-note">장세 ' + dynRegimeWord(hRg) +
+          ' · 종목 변동성(최근 14일 일봉)에 따라 손절·익절·트레일링을 ×0.75~1.45 로 조정 — 약세장 손절·익절 -10%, 강세장 익절·트레일링 +10%</span>' + dynChips.join('')
+        : '<span class="chip neutral">고정 기준</span><span class="mini-note">설정값 손절 -' + fmt2(hCfg.hard) + '% · 익절 +' + fmt2(hCfg.tp) + '% · 트레일링 ' + fmt2(hCfg.trail) + '% 를 그대로 씁니다</span>';
+    }
     var totR = totCost ? totPnl / totCost * 100 : 0;
     var avgCost = totQty ? totCost / totQty : 0;
 
@@ -4944,6 +5097,7 @@ python trader.py --serve</div>
       meta.innerHTML = liveP.emoji + ' ' + liveP.label + ' 전략 · 운영금액 <b>' + fmt(runCap) + '원</b>' +
         ' · 1종목 최대 ' + fmt(runCap * cfgL.posPct / 100) + '원 · 최대 ' + cfgL.maxPos + '종목' +
         ' · 익절 ' + fmt2(cfgL.tp) + '% / 손절 ' + fmt2(cfgL.hard) + '%' +
+        (dynExitOn(cfgL) ? ' · <b>유동 ON</b>' : ' · 고정') +
         (runningNow ? ' · <span class="cap-run">' + (phase === 'paused' ? '일시정지 — 금액 고정' : '실행 중 금액 고정') + '</span>' : '') +
         (over ? '<span class="cap-warn">⚠️ 예수금(' + compactWon(d.deposit) + '원)보다 큰 금액 — 실제로는 예수금까지만 매수합니다</span>' : '');
     }
@@ -6382,6 +6536,7 @@ python trader.py --serve</div>
           if (bars && bars.length >= 8) {
             var p = CLOUD.prices[code] || { hist: [] };
             p.hist = bars.slice(-60);
+            p.bars = bars.slice(-60);   /* 일봉 종가 — 유동 손절·익절 변동성 계산용 */
             p.price = p.price || bars[bars.length - 1];
             p.prevClose = p.prevClose || (bars.length > 1 ? bars[bars.length - 2] : p.price);
             p.ref = p.ref || p.prevClose;
@@ -6672,6 +6827,7 @@ python trader.py --serve</div>
   }
 
   /* ---------------- AI 판단 (성향별 기준 그대로 · 자기 보유만 관리) ---------------- */
+  function regimeFromBreadth(b) { return b >= 0.45 ? 'risk_on' : (b <= -0.45 ? 'risk_off' : 'mixed'); }
   function cloudBreadth() {
     var vals = [], adv = 0, dec = 0;
     var prices = CLOUD.prices || {};
@@ -6692,7 +6848,8 @@ python trader.py --serve</div>
     var eq = cloudOwnEquity(E);
     var dayPnlPct = E.dayBase > 0 ? (eq - E.dayBase) / E.dayBase * 100 : 0;
 
-    /* 1) 이 성향이 들고 있는 종목 청산 관리 — 익절·손절·트레일링 */
+    /* 1) 이 성향이 들고 있는 종목 청산 관리 — 익절·손절·트레일링 (가상매매 aiStep과 같은 calcDynamicExit 사용) */
+    var exitRg = null;
     Object.keys(E.own).slice().forEach(function (code) {
       var o = E.own[code];
       if (!o || !o.qty) return;
@@ -6706,18 +6863,21 @@ python trader.py --serve</div>
       var dd = peak > 0 ? (1 - price / peak) * 100 : 0;
       if (cloudLongLock(E, code)) return;
       var h = { code: code, name: o.name || cloudName(code, E), qty: o.qty, avg_price: avg, price: price };
-      if (ret <= -cfg.hard) {
-        cloudSell(E, h, price, o.qty, '손절', P.label + ' 하드 손절선 ' + fmt2(-cfg.hard) + '% 이탈 (현재 ' + fmt2(ret) + '%) — 손실 확대 차단', mkt);
+      /* 장세는 이 성향의 최근 선정 장세, 없으면 지금 시세 유동성(breadth)으로 판단 */
+      if (exitRg === null) exitRg = (E.selection && E.selection.regime) || regimeFromBreadth(cloudBreadth().breadth);
+      var dx = calcDynamicExit(E.profile, cfg, p, exitRg);
+      if (ret <= -dx.hard) {
+        cloudSell(E, h, price, o.qty, '손절', P.label + ' 하드 손절선 ' + fmt2(-dx.hard) + '% 이탈 (현재 ' + fmt2(ret) + '%) — 손실 확대 차단' + (dx.dynamic ? ' (' + dynExitNote(dx, 'hard') + ')' : ''), mkt);
         return;
       }
-      if (ret >= cfg.tp && !E.tpDone[code]) {
+      if (ret >= dx.tp && !E.tpDone[code]) {
         var qty = Math.max(1, Math.floor(o.qty * cfg.tpPart / 100));
-        cloudSell(E, h, price, qty, '익절', P.label + ' 목표 익절 +' + fmt2(cfg.tp) + '% 도달 (현재 ' + fmt2(ret) + '%) — ' + cfg.tpPart + '% 분할 매도', mkt);
+        cloudSell(E, h, price, qty, '익절', P.label + ' 목표 익절 +' + fmt2(dx.tp) + '% 도달 (현재 ' + fmt2(ret) + '%) — ' + cfg.tpPart + '% 분할 매도' + (dx.dynamic ? ' (' + dynExitNote(dx, 'tp') + ')' : ''), mkt);
         E.tpDone[code] = true;
         return;
       }
-      if (dd >= cfg.trail && ret > trailMinProfit(E.profile)) {
-        cloudSell(E, h, price, o.qty, '트레일링', '고점 ' + fmt(peak) + '원 대비 ' + fmt2(dd) + '% 하락 — 이익 보호 매도', mkt);
+      if (dd >= dx.trail && ret > trailMinProfit(E.profile)) {
+        cloudSell(E, h, price, o.qty, '트레일링', '고점 ' + fmt(peak) + '원 대비 ' + fmt2(dd) + '% 하락 — 이익 보호 매도' + (dx.dynamic ? ' (' + dynExitNote(dx, 'trail') + ')' : ''), mkt);
       }
     });
 
@@ -8335,6 +8495,10 @@ python trader.py --serve</div>
           if (saved.settings) S.profiles[k].settings = Object.assign(S.profiles[k].settings, saved.settings);
           if (saved.criteria) S.profiles[k].criteria = Object.assign(S.profiles[k].criteria, saved.criteria);
           if (saved.entry) S.profiles[k].entry = Object.assign(S.profiles[k].entry, saved.entry);
+        });
+        /* 저장소에 아직 dynamicExit 값이 없는 옛 설정이면 켜진 것(ON)으로 해석한다. */
+        PROFILE_ORDER.forEach(function (k) {
+          if (typeof S.profiles[k].settings.dynamicExit !== 'boolean') S.profiles[k].settings.dynamicExit = true;
         });
         migChanged = migrateTradeSettings('remote', !!(remote.mig && remote.mig[MIG_TRADE4]), !!(remote.mig && remote.mig[MIG_SAFE5]), !!(remote.mig && remote.mig[MIG_SAFEACTIVE]), !!(remote.mig && remote.mig[MIG_RRFIX]));
       }
@@ -10332,7 +10496,8 @@ python trader.py --serve</div>
     profSettings: profSettings, profEntry: profEntry, doSell: doSell, migrateTradeSettings: migrateTradeSettings,
     engineAcc: engineAcc,
     gem: { state: gem, groq: groq, active: gemActive, kick: geminiKick, run: gemRun, payload: gemPayload, parse: gemApplyParsed, syncPush: gemSyncPush, autoPull: gemAutoPull, render: gemRenderUI, test: gemTestConnection, saveKey: gemSaveKeyInput, groqRun: groqRun, groqTest: groqTestConnection, groqSaveKey: groqSaveKeyInput, groqClear: groqClearKey, groqListModels: groqListModels, groqFallbackOrder: groqFallbackOrder, selEngine: selEngine },
-    connTest: { runAll: connRunAll, runItem: connRunItem, state: connT, defs: CONN_TEST_DEFS, jump: connJumpTo }
+    connTest: { runAll: connRunAll, runItem: connRunItem, state: connT, defs: CONN_TEST_DEFS, jump: connJumpTo },
+    dynExit: { calc: calcDynamicExit, note: dynExitNote, vol: exitVolPct, on: dynExitOn, spec: DYN_EXIT, aiStep: aiStep, renderHoldings: renderHoldings, regimeFor: exitRegimeFor }
   };
 
   init();
