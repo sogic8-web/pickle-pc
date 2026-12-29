@@ -1949,30 +1949,36 @@ python trader.py --serve</div>
      가상(aiStep) 모두 이 공용 함수 하나만 쓴다.
      · 변동성 비율 = clamp(일간 변동성% / 기준 변동성%, 0.75 ~ 1.45)  (안전형 2.0% · 위험형 3.0% 기준)
      · 약세장(risk_off): 손절 ×0.90 · 익절 ×0.90   /   강세장(risk_on): 익절 ×1.10 · 트레일링 ×1.10
-     · 절대 안전선: safe 손절 3.0~7.5% · 익절 4.5~12% · 트레일링 1.5~4.0% (익절 ≥ 손절×1.1)
+     · 절대 안전선: safe 손절 3.0~7.5% · 익절 4.5~12% · 트레일링 2.0~4.0% (익절 ≥ 손절×1.1)
                     aggressive 손절 3.5~8.5% · 익절 6~16% · 트레일링 2~5.5% (익절 ≥ 손절×1.2)
+     · 2026-12-29 실전 CSV 분석: 안전형 트레일링 하한을 1.5%→2.0%로 올렸다(성향별 하한은 DYN_EXIT).
      · 일봉이 아직 없는 종목은 고정값으로 안전하게 폴백하고, settings.dynamicExit === false 이면
        기존 고정값을 그대로 쓴다(기본 켜짐). */
   var DYN_EXIT = {
-    safe: { baseVol: 2.0, hard: [3.0, 7.5], tp: [4.5, 12.0], trail: [1.5, 4.0], rr: 1.1 },
+    safe: { baseVol: 2.0, hard: [3.0, 7.5], tp: [4.5, 12.0], trail: [2.0, 4.0], rr: 1.1 },
     aggressive: { baseVol: 3.0, hard: [3.5, 8.5], tp: [6.0, 16.0], trail: [2.0, 5.5], rr: 1.2 }
   };
   function dynRegimeNorm(r) { return r === 'risk_on' ? 'risk_on' : (r === 'risk_off' ? 'risk_off' : 'mixed'); }
   function dynRegimeWord(r) { r = dynRegimeNorm(r); return r === 'risk_on' ? '상승장' : (r === 'risk_off' ? '약세장' : '혼조세'); }
   function dynExitOn(cfg) { return !cfg || cfg.dynamicExit !== false; }
-  /* 일봉 종가 배열(bars) 우선, 없으면 hist로 대체 — 최근 14개 일간 수익률 절대값 평균(%). */
+  /* 일봉 종가 배열(bars)만 쓴다 — hist에는 장중 틱 시세가 섞여 들어오므로 절대 대체하지 않는다.
+     2026-12-29 수정: 일봉이 없는 종목(예: 셀트리온)에서 hist(장중 틱 0.1% 변동)를 일봉으로 오인해
+     변동성 0.1%가 계산되고 목표 익절이 +8.0%→+6.0~6.6%로 깎이던 버그를 고쳤다. 이제 일봉이
+     6개 미만이면 null을 돌려 고정값(base)으로 안전하게 폴백한다. 또 일봉이라도 일간 변동성이
+     0.2% 미만인 비현실적 극단값(틱 혼입·데이터 오류)이면 같은 안전 폴백을 탄다. */
+  var MIN_DAILY_VOL_PCT = 0.2;
   function exitVolPct(p) {
-    if (!p) return null;
-    var arr = (Array.isArray(p.bars) && p.bars.length >= 6) ? p.bars : (Array.isArray(p.hist) ? p.hist : null);
-    if (!arr || arr.length < 6) return null;
-    var tail = arr.slice(-15);
+    if (!p || !Array.isArray(p.bars) || p.bars.length < 6) return null;
+    var tail = p.bars.slice(-15);
     var sum = 0, n = 0;
     for (var i = 1; i < tail.length; i++) {
       var a = Number(tail[i - 1]), b = Number(tail[i]);
       if (!(a > 0) || !(b > 0)) continue;
       sum += Math.abs(b / a - 1) * 100; n++;
     }
-    return n >= 5 ? sum / n : null;
+    if (n < 5) return null;
+    var vol = sum / n;
+    return vol >= MIN_DAILY_VOL_PCT ? vol : null;
   }
   function calcDynamicExit(profile, cfg, priceObj, regime) {
     var key = profile === 'aggressive' ? 'aggressive' : 'safe';
@@ -2298,6 +2304,7 @@ python trader.py --serve</div>
       daySell: 0,
       dayRealized: 0,
       haltedDay: '',
+      slCooldown: {}, slCooldownNote: {}, buyHoldKey: '',
       prices: {},
       tick: 0,
       src: 'none',
@@ -2385,6 +2392,7 @@ python trader.py --serve</div>
         trades: acc.trades.slice(0, 400), feed: acc.feed.slice(0, 140), curve: acc.curve.slice(-900),
         days: acc.days, dayOrder: acc.dayOrder, dayKey: acc.dayKey, dayStart: acc.dayStart,
         dayBuy: acc.dayBuy, daySell: acc.daySell, dayRealized: acc.dayRealized, haltedDay: acc.haltedDay,
+        slCooldown: acc.slCooldown || {}, slCooldownNote: acc.slCooldownNote || {},
         prices: acc.prices, tick: acc.tick, src: acc.src, simSpeed: acc.simSpeed, simDate: acc.simDate,
         simNo: acc.simNo, stats: acc.stats, startedAt: acc.startedAt, updatedAt: acc.updatedAt,
         selection: acc.selection || null, autoScan: acc.autoScan || null
@@ -3440,6 +3448,77 @@ python trader.py --serve</div>
     return null;
   }
 
+  /* ---------------- 손절 재매수 쿨다운 · 정규장 개장 직후 매수 유예 (2026-12-29) ----------------
+     실전매매 CSV(52건) 분석 — 손절 뒤 곧바로 같은 종목을 다시 사는 휩쏘가 반복됐다
+     (셀트리온 12/16 09:05 손절 → 10:04 재매수 등).
+       · 손절 재매수 쿨다운: 같은 전략(계좌·엔진) 안에서 손절 매도한 종목은 3영업일(KRX 거래일,
+         주말·KRX_HOLIDAYS 휴장일 제외) 동안 신규 매수를 막고 피드에 사유를 남긴다.
+         가상 장중 체험은 acc.dayKey(모의 날짜)로 영업일을 세므로 10초에 하루씩 가는 가속 시계에서도 그대로 돈다.
+       · 개장 직후 유예: 정규장 09:00~09:15(KST)에는 신규 매수 자체를 보류한다(프리마켓 08:00~08:50,
+         09:15 이후는 기존대로). 보유 종목의 손절·익절·트레일링 감시는 두 규칙과 무관하게 그대로 동작한다.
+         개장 직후 유예는 실제 시계를 쓰는 실전·가상 실시간에만 걸고, 가상 장중 체험(가속 시계)에는 걸지 않는다. */
+  var SL_COOLDOWN_BIZDAYS = 3;          /* 손절 종목 신규 매수 금지 기간(영업일) */
+  var EARLY_BUY_HOLD_FROM = 9 * 60;     /* 09:00 */
+  var EARLY_BUY_HOLD_TO = 9 * 60 + 15;  /* 09:15 */
+  function ymdKeyUtc(d) { return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+  /* 'YYYY-MM-DD' 두 날짜 사이에 지난 영업일 수 — from의 다음 날부터 to까지, 평일이면서 KRX 휴장일이 아닌 날만 센다. */
+  function bizDaysBetween(fromKey, toKey) {
+    if (!fromKey || !toKey) return 0;
+    var a = new Date(String(fromKey) + 'T00:00:00Z'), b = new Date(String(toKey) + 'T00:00:00Z');
+    if (isNaN(a.getTime()) || isNaN(b.getTime()) || b <= a) return 0;
+    var n = 0, d = new Date(a.getTime());
+    while (d < b) {
+      d.setUTCDate(d.getUTCDate() + 1);
+      var k = ymdKeyUtc(d);
+      if (isTradingDay(k, d.getUTCDay())) n++;
+    }
+    return n;
+  }
+  /* fromKey로부터 n영업일 뒤의 날짜 키(그 날부터 쿨다운 해제). */
+  function addBizDaysKey(fromKey, n) {
+    var d = new Date(String(fromKey) + 'T00:00:00Z');
+    if (isNaN(d.getTime())) return '';
+    var left = Math.max(1, Number(n) || 0);
+    while (left > 0) {
+      d.setUTCDate(d.getUTCDate() + 1);
+      if (isTradingDay(ymdKeyUtc(d), d.getUTCDay())) left -= 1;
+    }
+    return ymdKeyUtc(d);
+  }
+  /* 손절 매도 기록 — bag은 가상 계좌(acc) 또는 실전 엔진(E). 같은 bag(전략) 안에서만 쿨다운이 걸린다. */
+  function slCooldownMark(bag, code, name, dayKeyValue) {
+    if (!bag || !code) return;
+    if (!bag.slCooldown || typeof bag.slCooldown !== 'object') bag.slCooldown = {};
+    bag.slCooldown[code] = { code: code, name: name || '', date: dayKeyValue || dateKey(), at: Date.now() };
+  }
+  /* 아직 쿨다운 중이면 피드에 남길 한 줄을, 아니면 ''을 돌려준다. */
+  function slCooldownWhy(bag, code, todayKey) {
+    var rec = bag && bag.slCooldown && bag.slCooldown[code];
+    if (!rec || !rec.date) return '';
+    var passed = bizDaysBetween(rec.date, todayKey);
+    if (passed >= SL_COOLDOWN_BIZDAYS) return '';
+    var left = SL_COOLDOWN_BIZDAYS - passed;
+    return '손절 쿨다운 — ' + (rec.name || code) + ' ' + shortDate(rec.date) + ' 손절 · ' + SL_COOLDOWN_BIZDAYS +
+      '영업일 재매수 금지 (남은 ' + left + '영업일, ' + shortDate(addBizDaysKey(rec.date, SL_COOLDOWN_BIZDAYS)) + '부터 가능)';
+  }
+  /* 같은 날 같은 종목의 쿨다운 안내를 피드에 한 번만 남기도록 표시한다(이미 남겼으면 true). */
+  function slCooldownNoted(bag, code, todayKey) {
+    if (!bag) return true;
+    if (!bag.slCooldownNote || typeof bag.slCooldownNote !== 'object') bag.slCooldownNote = {};
+    var k = todayKey + ':' + code;
+    if (bag.slCooldownNote[k]) return true;
+    Object.keys(bag.slCooldownNote).forEach(function (x) { if (x.indexOf(todayKey + ':') !== 0) delete bag.slCooldownNote[x]; });
+    bag.slCooldownNote[k] = 1;
+    return false;
+  }
+  /* 정규장 개장 직후 09:00~09:15(KST) 신규 매수 유예인지. simSpeed === 'simday'(가상 장중 체험)는 가속 시계라 유예하지 않는다. */
+  function earlyBuyHoldNow(ts, simSpeed) {
+    if (simSpeed === 'simday') return false;
+    var k = kstParts(ts == null ? Date.now() : ts);
+    if (!isTradingDay(k.key, k.dow)) return false;
+    return k.mins >= EARLY_BUY_HOLD_FROM && k.mins < EARLY_BUY_HOLD_TO;
+  }
+
   /* ---------------- 피드 ---------------- */
   function pushFeed(acc, kind, code, name, amount, why) {
     acc.feed.unshift({ t: nowTime(), d: acc.dayKey, kind: kind, code: code || '', name: name || '', amt: amount || '', why: why || '' });
@@ -3494,6 +3573,8 @@ python trader.py --serve</div>
       side: 'sell', price: price, qty: qty, amount: gross, pnl: pnl, pnlPct: pnlPct, tag: tag, reason: why
     };
     acc.trades.unshift(tr);
+    /* 손절 매도한 종목은 같은 전략에서 3영업일 재매수 금지(쿨다운). 가상 장중 체험은 acc.dayKey(모의 날짜) 기준. */
+    if (tag === '손절') slCooldownMark(acc, pos.code, pos.name, acc.dayKey || dateKey());
     pushFeed(acc, tag === '익절' ? 'tp' : tag === '손절' ? 'sl' : 'sell', pos.code, pos.name,
       (pnl >= 0 ? '+' : '−') + fmt(Math.abs(pnl)) + '원', why);
     if (acc.mode === 'paper') markDirty();
@@ -3531,8 +3612,11 @@ python trader.py --serve</div>
         continue;
       }
       if (retPct >= dx.tp && !pos.tpDone) {
-        var qty = Math.max(1, Math.floor(pos.qty * cfg.tpPart / 100));
-        doSell(acc, pos, price, qty, '익절', P.label + ' 목표 익절 +' + fmt2(dx.tp) + '% 도달 (현재 ' + fmt2(retPct) + '%) — ' + cfg.tpPart + '% 분할 매도' + (dx.dynamic ? ' (' + dynExitNote(dx, 'tp') + ')' : ''));
+        /* 2주 이하 소량은 쪼개 팔지 않고 전량 익절한다(1주씩 반토막·잦은 분할 방지). */
+        var smallTp = pos.qty <= 2;
+        var qty = smallTp ? pos.qty : Math.max(1, Math.floor(pos.qty * cfg.tpPart / 100));
+        doSell(acc, pos, price, qty, '익절', P.label + ' 목표 익절 +' + fmt2(dx.tp) + '% 도달 (현재 ' + fmt2(retPct) + '%) — ' +
+          (smallTp ? '소량 2주 이하 전량 익절' : cfg.tpPart + '% 분할 매도') + (dx.dynamic ? ' (' + dynExitNote(dx, 'tp') + ')' : ''));
         pos.tpDone = true;
         continue;
       }
@@ -3566,6 +3650,16 @@ python trader.py --serve</div>
       return;
     }
 
+    /* 3-2) 정규장 개장 직후 09:00~09:15(KST) 신규 매수 유예 — 휩쏘 구간. 보유 종목 손절·익절은 위 1)에서 이미 처리했다. */
+    if (earlyBuyHoldNow(Date.now(), acc.simSpeed)) {
+      var ehKey = 'early:' + (acc.dayKey || dateKey());
+      if (acc.buyHoldKey !== ehKey) {
+        acc.buyHoldKey = ehKey;
+        pushFeed(acc, 'warn', '', '', '', '정규장 개장 직후(09:00~09:15) 신규 매수 유예 — 기존 보유 종목의 손절·익절 감시는 계속합니다');
+      }
+      return;
+    }
+
     /* 4) 신규 매수 */
     var slots = cfg.maxPos - acc.positions.length;
     if (slots <= 0) {
@@ -3580,7 +3674,14 @@ python trader.py --serve</div>
     for (i = 0; i < codes.length; i++) {
       var code = codes[i];
       if (findPos(acc, code)) continue;
-      st = STK[code]; p = priceState(acc, code);
+      /* 손절 쿨다운 — 손절한 종목은 같은 전략에서 3영업일 동안 다시 사지 않는다(피드에 사유 한 줄, 하루 한 번). */
+      st = STK[code];
+      var cdWhy = slCooldownWhy(acc, code, acc.dayKey || dateKey());
+      if (cdWhy) {
+        if (!slCooldownNoted(acc, code, acc.dayKey || dateKey())) pushFeed(acc, 'warn', code, (st && st.name) || code, '', P.label + ' ' + cdWhy);
+        continue;
+      }
+      p = priceState(acc, code);
       var hist = p.hist;
       if (hist.length < 8) continue;
       /* 실시간 모드에서는 실제 시세를 받은 종목만 매수한다 — 자동 재선정 직후 바뀐 종목을
@@ -4792,15 +4893,28 @@ python trader.py --serve</div>
     tip.style.opacity = 1;
   }
 
-  /* ---------------- 내보내기 ---------------- */
+  /* ---------------- 내보내기 ----------------
+     2026-12-29: 매매내역 CSV에 "전략" 열(안전형/위험형)을 두 번째 열로 넣고, 파일명에도 전략을 붙인다
+     (실전매매_안전형_매매내역_YYYY-MM-DD.csv). 안전형·위험형 파일이 섞여도 어느 전략인지 바로 보인다. */
+  function tradesCsvProfileKey(mode) {
+    var acc = S[mode] || {};
+    return mode === 'live' ? (S.liveProfile || acc.profile || 'safe') : (acc.profile || S.paperProfile || 'safe');
+  }
+  function tradesCsv(mode) {
+    var acc = S[mode]; if (!acc) return '';
+    var profKey = tradesCsvProfileKey(mode);
+    var rows = [['일시', '전략', '종목코드', '종목명', '구분', '단가', '수량', '금액', '실현손익', '수익률(%)', '사유']];
+    (acc.trades || []).slice().reverse().forEach(function (t) {
+      rows.push([t.date + ' ' + (t.time || ''), profOf(t.profile || profKey).label, t.code, t.name, t.tag, t.price, t.qty, Math.round(t.amount), Math.round(t.pnl || 0), (t.pnlPct || 0).toFixed(2), t.reason || '']);
+    });
+    return rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+  }
+  function tradesCsvName(mode) {
+    return (mode === 'paper' ? '가상매매' : '실전매매') + '_' + profOf(tradesCsvProfileKey(mode)).label + '_매매내역_' + dateKey() + '.csv';
+  }
   function exportTrades(mode) {
     var acc = S[mode]; if (!acc) return;
-    var rows = [['일시', '종목코드', '종목명', '구분', '단가', '수량', '금액', '실현손익', '수익률(%)', '사유']];
-    (acc.trades || []).slice().reverse().forEach(function (t) {
-      rows.push([t.date + ' ' + (t.time || ''), t.code, t.name, t.tag, t.price, t.qty, Math.round(t.amount), Math.round(t.pnl || 0), (t.pnlPct || 0).toFixed(2), t.reason || '']);
-    });
-    var csv = rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
-    download((mode === 'paper' ? '가상매매' : '실전매매') + '_매매내역_' + dateKey() + '.csv', csv);
+    download(tradesCsvName(mode), tradesCsv(mode));
   }
   function exportDaily(mode) {
     var acc = S[mode]; if (!acc) return;
@@ -4824,7 +4938,8 @@ python trader.py --serve</div>
       return {
         date: t.date || '', time: t.time || '', code: t.code, name: t.name, side: t.side,
         price: t.price, qty: t.qty, amount: t.amount, pnl: t.realized_pnl || 0,
-        pnlPct: t.return_pct || t.pnl_pct || 0, tag: tag, reason: t.reason || ''
+        pnlPct: t.return_pct || t.pnl_pct || 0, tag: tag, reason: t.reason || '',
+        profile: t.profile || ''
       };
     });
   }
@@ -6127,6 +6242,7 @@ python trader.py --serve</div>
       busy: false, tick: 0,
       dayKey: '', dayBase: 0, dayBuy: 0, daySell: 0, dayRealized: 0,
       haltedDay: '', peaks: {}, tpDone: {}, pending: {}, own: {},
+      slCooldown: {}, slCooldownNote: {}, buyHoldKey: '',
       days: {}, trades: [], curve: [], logs: [], feed: [], selection: null,
       waitKey: '', warnKey: '', error: '', message: '',
       startedAt: null, pausedAt: null, stoppedAt: null, updatedAt: null,
@@ -6805,6 +6921,8 @@ python trader.py --serve</div>
         E.own[code].qty -= qty;
         if (E.own[code].qty <= 0) delete E.own[code];
       }
+      /* 손절 매도한 종목은 같은 전략에서 3영업일 재매수 금지(쿨다운) — 주문이 체결 접수된 뒤에 기록한다. */
+      if (tag === '손절') slCooldownMark(E, code, name, E.dayKey || dateKey());
       cloudTrade(E, {
         date: dateKey(), time: nowTime(), code: code, name: name, side: 'sell',
         price: price, qty: qty, amount: price * qty, realized_pnl: pnl, return_pct: pctv,
@@ -6895,8 +7013,11 @@ python trader.py --serve</div>
         return;
       }
       if (ret >= dx.tp && !E.tpDone[code]) {
-        var qty = Math.max(1, Math.floor(o.qty * cfg.tpPart / 100));
-        cloudSell(E, h, price, qty, '익절', P.label + ' 목표 익절 +' + fmt2(dx.tp) + '% 도달 (현재 ' + fmt2(ret) + '%) — ' + cfg.tpPart + '% 분할 매도' + (dx.dynamic ? ' (' + dynExitNote(dx, 'tp') + ')' : ''), mkt);
+        /* 2주 이하 소량은 쪼개 팔지 않고 전량 익절한다(1주씩 반토막·잦은 분할 방지). */
+        var smallTp = o.qty <= 2;
+        var qty = smallTp ? o.qty : Math.max(1, Math.floor(o.qty * cfg.tpPart / 100));
+        cloudSell(E, h, price, qty, '익절', P.label + ' 목표 익절 +' + fmt2(dx.tp) + '% 도달 (현재 ' + fmt2(ret) + '%) — ' +
+          (smallTp ? '소량 2주 이하 전량 익절' : cfg.tpPart + '% 분할 매도') + (dx.dynamic ? ' (' + dynExitNote(dx, 'tp') + ')' : ''), mkt);
         E.tpDone[code] = true;
         return;
       }
@@ -6925,6 +7046,16 @@ python trader.py --serve</div>
       return;
     }
 
+    /* 3-2) 정규장 개장 직후 09:00~09:15(KST) 신규 매수 유예 — 휩쏘 구간. 보유 종목 손절·익절은 위 1)에서 이미 처리했다. */
+    if (earlyBuyHoldNow()) {
+      var ehKey = 'early:' + E.dayKey;
+      if (E.buyHoldKey !== ehKey) {
+        E.buyHoldKey = ehKey;
+        cloudLog(P.label + ' 정규장 개장 직후(09:00~09:15) 신규 매수 유예 — 기존 보유 종목의 손절·익절 감시는 계속합니다', E);
+      }
+      return;
+    }
+
     /* 4) 신규 매수 — 이 성향 운영금액 안에서만 */
     var ownCount = Object.keys(E.own).filter(function (c) { return E.own[c].qty > 0; }).length;
     var slots = cfg.maxPos - ownCount;
@@ -6945,6 +7076,12 @@ python trader.py --serve</div>
     sel.picks.forEach(function (pick, pi) {
       if (slots <= 0) return;
       if (cloudOwned(E, pick.code) || cloudOwnedByOther(E, pick.code) || cloudLongLock(E, pick.code)) return;
+      /* 손절 쿨다운 — 손절한 종목은 같은 전략에서 3영업일 동안 다시 사지 않는다(피드에 사유 한 줄, 하루 한 번). */
+      var cdWhy = slCooldownWhy(E, pick.code, E.dayKey || dateKey());
+      if (cdWhy) {
+        if (!slCooldownNoted(E, pick.code, E.dayKey || dateKey())) cloudLog(P.label + ' ' + cdWhy, E);
+        return;
+      }
       var p = CLOUD.prices[pick.code];
       if (!p || !p.price || !p.hist || p.hist.length < 8) return;
       var hist = p.hist;
@@ -7144,6 +7281,7 @@ python trader.py --serve</div>
         var E = CLOUD.eng[k];
         E.trades = []; E.days = {}; E.curve = []; E.peaks = {}; E.tpDone = {};
         E.own = {}; E.pending = {}; E.logs = []; E.feed = []; E.selection = null;
+        E.slCooldown = {}; E.slCooldownNote = {}; E.buyHoldKey = '';
         E.dayBuy = 0; E.daySell = 0; E.dayRealized = 0; E.haltedDay = ''; E.equity = 0;
         if (E.acc) { E.acc.trades = E.trades; E.acc.selection = null; }
       });
@@ -7428,6 +7566,7 @@ python trader.py --serve</div>
       profile: E.profile, phase: E.phase, operating: E.operating, tick: E.tick,
       dayKey: E.dayKey, dayBase: E.dayBase, dayBuy: E.dayBuy, daySell: E.daySell, dayRealized: E.dayRealized,
       haltedDay: E.haltedDay, peaks: E.peaks, tpDone: E.tpDone, own: E.own,
+      slCooldown: E.slCooldown || {}, slCooldownNote: E.slCooldownNote || {},
       days: E.days, trades: E.trades.slice(0, 200), logs: E.logs.slice(-80),
       curve: E.curve.slice(-400), feed: E.feed.slice(0, 60), selection: E.selection || null,
       startedAt: E.startedAt, pausedAt: E.pausedAt, stoppedAt: E.stoppedAt,
@@ -7477,6 +7616,8 @@ python trader.py --serve</div>
           E.peaks = s.peaks && typeof s.peaks === 'object' ? s.peaks : {};
           E.tpDone = s.tpDone && typeof s.tpDone === 'object' ? s.tpDone : {};
           E.own = s.own && typeof s.own === 'object' ? s.own : {};
+          E.slCooldown = s.slCooldown && typeof s.slCooldown === 'object' ? s.slCooldown : {};
+          E.slCooldownNote = s.slCooldownNote && typeof s.slCooldownNote === 'object' ? s.slCooldownNote : {};
           E.days = s.days && typeof s.days === 'object' ? s.days : {};
           E.trades = Array.isArray(s.trades) ? s.trades : [];
           E.logs = Array.isArray(s.logs) ? s.logs : [];
@@ -10521,7 +10662,9 @@ python trader.py --serve</div>
     engineAcc: engineAcc,
     gem: { state: gem, groq: groq, active: gemActive, kick: geminiKick, run: gemRun, payload: gemPayload, parse: gemApplyParsed, syncPush: gemSyncPush, autoPull: gemAutoPull, render: gemRenderUI, test: gemTestConnection, saveKey: gemSaveKeyInput, groqRun: groqRun, groqTest: groqTestConnection, groqSaveKey: groqSaveKeyInput, groqClear: groqClearKey, groqListModels: groqListModels, groqFallbackOrder: groqFallbackOrder, selEngine: selEngine },
     connTest: { runAll: connRunAll, runItem: connRunItem, state: connT, defs: CONN_TEST_DEFS, jump: connJumpTo },
-    dynExit: { calc: calcDynamicExit, note: dynExitNote, vol: exitVolPct, on: dynExitOn, spec: DYN_EXIT, aiStep: aiStep, renderHoldings: renderHoldings, regimeFor: exitRegimeFor }
+    dynExit: { calc: calcDynamicExit, note: dynExitNote, vol: exitVolPct, on: dynExitOn, spec: DYN_EXIT, aiStep: aiStep, renderHoldings: renderHoldings, regimeFor: exitRegimeFor },
+    guards: { slMark: slCooldownMark, slWhy: slCooldownWhy, slNoted: slCooldownNoted, earlyHold: earlyBuyHoldNow, bizDays: bizDaysBetween, addBizDays: addBizDaysKey, slDays: SL_COOLDOWN_BIZDAYS },
+    csv: { trades: tradesCsv, name: tradesCsvName, exportTrades: exportTrades, exportDaily: exportDaily }
   };
 
   init();
