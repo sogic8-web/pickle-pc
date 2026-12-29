@@ -6,35 +6,45 @@
 <meta name="theme-color" content="#081323">
 <title>SDC 데이터 분석 지원 AI · 홍보 동영상 · 이용자 유형별 시연</title>
 <script>
-/* 잠금 여부를 화면이 그려지기 전에 정해 잠금 화면이 깜빡이지 않게 한다.
-   - 같은 탭에서 이미 비밀번호를 통과했으면(sessionStorage) 그대로 연다.
+/* 잠금 여부와 권한을 화면이 그려지기 전에 정해 잠금 화면이 깜빡이지 않게 한다.
+   - 권한은 비밀번호로 나뉜다: 0007 → 'demo'(시연 전용), 7777 → 'full'(홍보+시연 전체 보기).
+   - 같은 탭에서 이미 비밀번호를 통과했으면 sessionStorage 의 권한('demo'/'full')을 그대로 쓴다.
+     권한이 없는 이전 형식('1')이나 알 수 없는 값은 지우고 다시 비밀번호를 받는다.
    - 피클 런처(hub)에서 타일을 눌러 열면 주소에 #hub-launch 가 붙고,
-     런처가 같은 오리진 localStorage 에 남긴 실행 시각(15초) 또는 런처에서 넘어온 referrer 로 통과시킨다.
+     런처가 같은 오리진 localStorage 에 남긴 실행 시각(15초) 또는 런처에서 넘어온 referrer 로
+     기준님 본인용 전체 보기('full')로 통과시킨다.
    - 그 밖의 직접 접속·공유 링크는 비밀번호 화면을 보여 준다. */
 (function(){
   var AUTH = 'sdcDemo.auth.v1';
   var LAUNCH = 'pickleHub.sdcLaunch.v1';
-  var unlocked = false;
+  var role = null;
   var hash = String(location.hash || '');
-  try{ if(sessionStorage.getItem(AUTH) === '1') unlocked = true; }catch(e){}
-  if(!unlocked && hash.indexOf('#hub-launch') === 0){
+  try{
+    var saved = sessionStorage.getItem(AUTH);
+    if(saved === 'demo' || saved === 'full') role = saved;
+  }catch(e){}
+  if(hash.indexOf('#hub-launch') === 0){
     var byRecord = false;
     try{
       var t = parseInt(localStorage.getItem(LAUNCH) || '0', 10);
       byRecord = !!t && (Date.now() - t) < 15000;
     }catch(e){}
     var byReferrer = /\/pickle-pc\/hub(\/|$|\?|#)/.test(document.referrer || '');
-    if(byRecord || byReferrer) unlocked = true;
+    if(byRecord || byReferrer) role = 'full';
   }
-  if(unlocked){
-    try{ sessionStorage.setItem(AUTH, '1'); }catch(e){}
+  if(role){
+    try{ sessionStorage.setItem(AUTH, role); }catch(e){}
     try{ localStorage.removeItem(LAUNCH); }catch(e){}
+  }else{
+    try{ sessionStorage.removeItem(AUTH); }catch(e){}
   }
   if(hash.indexOf('#hub-launch') === 0){
     try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
   }
-  window.__SDC_LOCKED__ = !unlocked;
-  if(!unlocked){ document.documentElement.className += ' locked'; }
+  window.__SDC_ROLE__ = role;
+  window.__SDC_LOCKED__ = !role;
+  if(role){ document.documentElement.setAttribute('data-role', role); }
+  else { document.documentElement.className += ' locked'; }
 })();
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23154F90'/%3E%3Cpath d='M25 18l22 14-22 14z' fill='%23fff'/%3E%3C/svg%3E">
@@ -553,6 +563,12 @@
   .sw:hover{ color:#fff; background:rgba(255,255,255,.08); }
   .sw[aria-current="true"]{ color:#0b1a2d; background:linear-gradient(180deg,#fff,#dbe8f8); box-shadow:0 6px 14px -10px rgba(160,200,245,.9); }
 
+  /* 0007(시연 전용 · demo) 권한: 홍보 동영상 진입점과 선택 화면을 감춘다 */
+  html[data-role="demo"] .modeswitch,
+  html[data-role="demo"] .pick-card[data-goto="promo"],
+  html[data-role="demo"] #viewChoose,
+  html[data-role="demo"] #viewPromo{ display:none !important; }
+
   .pick{
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px;
     margin:clamp(20px,2.6vw,30px) 0 0;
@@ -731,7 +747,7 @@
       <span class="lock-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>관계자용</span>
     </div>
     <h2 class="lock-title" id="lockTitle">SDC 데이터 분석 지원 AI<br>이용자 유형별 AI 활용 예시</h2>
-    <p class="lock-sub">비밀번호를 입력하면 홍보 동영상과 시연 동영상을 골라 볼 수 있습니다.</p>
+    <p class="lock-sub">비밀번호를 입력하면 시연 자료를 볼 수 있습니다.</p>
     <form class="lock-form" id="lockForm" novalidate>
       <label class="lock-label" for="lockPw">비밀번호</label>
       <div class="lock-row">
@@ -1080,9 +1096,17 @@
   var pSub = document.getElementById('pSub');
   var pStep = document.getElementById('pStep');
 
+  // 0007 은 시연 전용(demo), 7777 과 피클 런처는 전체 보기(full).
+  // 잠금 화면에서 비밀번호를 넣은 뒤 권한이 정해지므로 쓸 때마다 현재 권한을 읽는다.
+  function currentRole(){ return (window.__SDC_ROLE__ === 'full') ? 'full' : 'demo'; }
+  function isDemoOnly(){ return currentRole() !== 'full'; }
+
   /* ---------- 기본 화면 ---------- */
   function boot(){
+    var role = currentRole();
     document.documentElement.classList.remove('locked');
+    document.documentElement.setAttribute('data-role', role);
+    if(role !== 'full'){ try{ document.title = 'SDC 데이터 분석 지원 AI · 이용자 유형별 시연'; }catch(e){} }
 
     TYPES.slice(1).forEach(function(t){
       var b = document.createElement('button');
@@ -1337,6 +1361,7 @@
     var mode = 'choose';
 
     function setMode(m, fromHash, keepPlayer){
+      if(isDemoOnly() && m !== 'demo') m = 'demo';
       if(!viewEls[m]) m = 'choose';
       if(m !== 'promo') pausePromo();
       if(!keepPlayer && m === 'demo' && modal.classList.contains('open')) hide(true);
@@ -1348,7 +1373,8 @@
       });
       Array.prototype.forEach.call(document.querySelectorAll('.foot .keys i'), function(el){
         var only = String(el.getAttribute('data-only') || '').split(/\s+/);
-        el.style.display = (only.indexOf(m) >= 0) ? '' : 'none';
+        var show = only.indexOf(m) >= 0 && (!isDemoOnly() || only.indexOf('demo') >= 0);
+        el.style.display = show ? '' : 'none';
       });
       var footKeys = document.querySelector('.foot .keys');
       if(footKeys) footKeys.style.display = (m === 'choose') ? 'none' : '';
@@ -1361,6 +1387,7 @@
     }
 
     function goMode(m){
+      if(isDemoOnly() && m !== 'demo') m = 'demo';
       if(location.hash === '#' + m){ setMode(m, true); return; }
       if(m === 'choose' && !location.hash){ setMode('choose', true); return; }
       try{ location.hash = '#' + m; }catch(e){ setMode(m, false); }
@@ -1368,7 +1395,29 @@
 
     function route(){
       var h = String(location.hash || '');
+      if(h.indexOf('#hub-launch') === 0){
+        // 같은 탭에서 #hub-launch 로 넘어온 경우: 런처 기록이 최근이면 전체 보기로 올리고 새로 연다.
+        var launchOk = false;
+        try{
+          var lt = parseInt(localStorage.getItem('pickleHub.sdcLaunch.v1') || '0', 10);
+          launchOk = !!lt && (Date.now() - lt) < 15000;
+        }catch(e){}
+        if(launchOk){
+          try{ sessionStorage.setItem('sdcDemo.auth.v1', 'full'); localStorage.removeItem('pickleHub.sdcLaunch.v1'); }catch(e){}
+          try{ location.reload(); }catch(e){}
+          return;
+        }
+        try{ history.replaceState(null, '', location.pathname + location.search + '#demo'); }catch(e){}
+        h = '#demo';
+      }
       var m = /^#([0-4])$/.exec(h);
+      if(isDemoOnly()){
+        // 시연 전용 권한: 어떤 주소(#promo · #choose 등)로 들어와도 시연 화면에 머문다.
+        if(m){ setMode('demo', true, true); show(parseInt(m[1], 10), true); return; }
+        setMode('demo', true);
+        if(h !== '#demo'){ try{ history.replaceState(null, '', '#demo'); }catch(e){} }
+        return;
+      }
       if(m){ setMode('demo', true, true); show(parseInt(m[1], 10), true); return; }
       if(h === '#promo'){ setMode('promo', true); return; }
       if(h === '#demo'){ setMode('demo', true); return; }
@@ -1411,6 +1460,7 @@
       if(k === 'Escape'){
         if(isFs() || promoIsFs()){ /* 브라우저가 전체화면을 먼저 닫는다 */ return; }
         if(open){ e.preventDefault(); hide(); return; }
+        if(isDemoOnly()) return;
         if(mode === 'promo' || mode === 'demo'){ e.preventDefault(); goMode('choose'); }
         return;
       }
@@ -1425,7 +1475,7 @@
     });
 
     // 주소 해시로 화면 정하기 (#promo · #demo · #0 ~ #4)
-    setMode('choose', true);
+    setMode(isDemoOnly() ? 'demo' : 'choose', true);
     route();
     window.addEventListener('hashchange', route);
   }
@@ -1437,8 +1487,11 @@
   var lockPw = document.getElementById('lockPw');
   var lockErr = document.getElementById('lockErr');
 
-  function unlockNow(){
-    try{ sessionStorage.setItem(AUTH_KEY, '1'); }catch(e){}
+  function unlockNow(role){
+    var r = (role === 'full') ? 'full' : 'demo';
+    window.__SDC_ROLE__ = r;
+    try{ sessionStorage.setItem(AUTH_KEY, r); }catch(e){}
+    document.documentElement.setAttribute('data-role', r);
     document.documentElement.classList.remove('locked');
     boot();
   }
@@ -1457,9 +1510,10 @@
     }
     lockForm.addEventListener('submit', function(e){
       e.preventDefault();
-      if(String(lockPw.value || '').trim() === '0007'){
+      var pw = String(lockPw.value || '').trim();
+      if(pw === '0007' || pw === '7777'){
         lockErr.textContent = '';
-        unlockNow();
+        unlockNow(pw === '7777' ? 'full' : 'demo');
         return;
       }
       fail();
@@ -1478,7 +1532,7 @@
     }, 120);
   }
 
-  if(window.__SDC_LOCKED__){ startLocked(); } else { unlockNow(); }
+  if(window.__SDC_LOCKED__){ startLocked(); } else { unlockNow(window.__SDC_ROLE__); }
 })();
 </script>
 </body>
