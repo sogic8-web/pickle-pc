@@ -456,7 +456,7 @@
   .stage video{
     display:block; width:100%; height:auto;
     max-height:calc(94dvh - 210px);
-    aspect-ratio:1908 / 908;
+    aspect-ratio:16 / 9;
     object-fit:contain; background:#000;
   }
   .stage .status, .promo-stage .status{
@@ -476,6 +476,12 @@
     border:1px solid rgba(255,255,255,.24); background:rgba(255,255,255,.08); color:#fff; font-size:12px;
   }
   .status .retry[hidden]{ display:none; }
+  .stage .sound-hint{
+    position:absolute; right:12px; bottom:58px; z-index:2; display:none;
+    padding:8px 14px; border-radius:999px; cursor:pointer;
+    border:1px solid rgba(255,255,255,.32); background:rgba(8,19,35,.88); color:#fff; font-size:12.5px;
+  }
+  .stage .sound-hint.show{ display:inline-flex; align-items:center; gap:6px; }
 
   .qpanel{ min-width:0; display:flex; flex-direction:column; gap:10px; overflow:auto; padding-right:2px; }
   .qpanel h3{
@@ -937,6 +943,7 @@
           <span id="statusText">영상을 불러오는 중…</span>
           <button type="button" class="retry" id="retry" hidden>다시 시도</button>
         </div>
+        <button type="button" class="sound-hint" id="soundHint" aria-label="소리 켜기">🔇 소리 켜기</button>
       </div>
 
       <aside class="qpanel" id="qpanel">
@@ -1084,6 +1091,7 @@
   var statusText = document.getElementById('statusText');
   var spinner = document.getElementById('spinner');
   var retry = document.getElementById('retry');
+  var soundHint = document.getElementById('soundHint');
   var dots = document.getElementById('dots');
   var prevBtn = document.getElementById('prev');
   var nextBtn = document.getElementById('next');
@@ -1214,12 +1222,19 @@
       video.poster = posterOf(t);
       // 2026-12-30 새 시연 영상은 음성 해설이 들어 있어 소리를 켜고 재생한다.
       video.muted = false;
+      soundHint.classList.remove('show');
       video.src = srcOf(t);
       try{ video.load(); }catch(e){}
       var p = video.play();
       if(p && p.catch) p.catch(function(){
-        // 직접 링크로 열어 사용자 조작 없는 소리 자동 재생이 막히면 음소거로 재생을 시작한다(플레이어 컨트롤에서 소리를 켤 수 있다).
-        try{ video.muted = true; var p2 = video.play(); if(p2 && p2.catch) p2.catch(function(){}); }catch(e){}
+        // 직접 링크로 열거나 브라우저가 소리 자동 재생을 막으면 음소거로 재생을 시작하고 '소리 켜기' 버튼을 띄운다.
+        if(document.getElementById('modal').classList.contains('open') === false) return;
+        try{
+          video.muted = true;
+          var p2 = video.play();
+          if(p2 && p2.catch) p2.catch(function(){});
+          soundHint.classList.add('show');
+        }catch(e){}
       });
     }
 
@@ -1245,6 +1260,7 @@
         else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
       }
       modal.classList.remove('open');
+      soundHint.classList.remove('show');
       modal.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
       try{ video.pause(); }catch(e){}
@@ -1448,6 +1464,15 @@
     nextBtn.addEventListener('click', function(){ step(1); });
     fsBtn.addEventListener('click', toggleFs);
     retry.addEventListener('click', function(){ if(idx >= 0) play(TYPES[idx]); });
+    soundHint.addEventListener('click', function(){
+      try{
+        video.muted = false;
+        var p = video.play();
+        if(p && p.catch) p.catch(function(){});
+      }catch(e){}
+      soundHint.classList.remove('show');
+    });
+    video.addEventListener('volumechange', function(){ if(!video.muted) soundHint.classList.remove('show'); });
 
     modal.addEventListener('mousedown', function(e){ if(e.target === modal) hide(); });
 
